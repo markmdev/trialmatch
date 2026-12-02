@@ -49,7 +49,7 @@ async function run(kind) {
   try {
     await page.goto(`${o.trialmatch}/`);
     const vault = await vaultFrame(page);
-    await vault.waitForSelector('.finding[data-verdict="conflict"]');
+    await vault.waitForSelector('.finding[data-verdict="borderline"]');
     await page.waitForFunction(() => window.trialmatch.log.registryReads.filter((r) => r.kind === "detail").length >= 9, null, { timeout: 30_000 });
     await page.click("#sweep");
     await page.waitForFunction(() => window.trialmatch.log.sweep, null, { timeout: 60_000 });
@@ -77,7 +77,7 @@ async function run(kind) {
     await pickSample(vault, "synthetic-pathology-tm0412.pdf");
     await vault.click(".intake-actions .quiet");
     await vault.click(".intake-actions .primary");
-    await vault.waitForSelector('.finding[data-verdict="conflict"]');
+    await vault.waitForSelector('.finding[data-verdict="borderline"]');
     await page.screenshot({ path: save(`a1/${kind}-imported.png`, new Uint8Array()) });
     const importedVerdicts = await vault.evaluate(() => window.vault.rendered);
     const dossiers = [

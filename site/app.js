@@ -5,13 +5,13 @@ import { finishConnect, forgetKey, keepKey, tabKey } from "./key.js";
 import { STRATA, readJson, searchUrl, summaryRow } from "./registry.js";
 import { FIELDS, NOT_SENT, requestArgs, requestSlot } from "./request.js";
 import { readStudy, rulesetFromStudy } from "./rules.js";
-import { offersFrom, slotRequestPlan } from "./offers.js";
+import { liveChanges, offersFrom, slotRequestPlan } from "./offers.js";
 import { createSeam } from "./seam.js";
-import { judgeRouter, judgeStatus, takeJudgeToken } from "./judge.js";
+import { clearJudge, judgeRouter, judgeSession, judgeStatus } from "./judge.js";
 
 const $ = (id) => document.getElementById(id);
 const ADDED = "trialmatch-added-centers";
-const judge = takeJudgeToken(location.href);
+const judge = judgeSession(location.href, sessionStorage);
 if (judge.address !== null) history.replaceState(history.state, "", judge.address);
 const params = new URLSearchParams(location.search);
 const MODEL = params.get("model") ?? "";
@@ -38,6 +38,13 @@ function el(tag, props = {}, ...children) {
 
 const SITE = { open: "Open", paused: "Paused at this site", closed: "Closed at this site" };
 const shortDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : d;
+const CHANGE = {
+  status: (c) => `${SITE[c.from] ?? c.from} → ${SITE[c.to] ?? c.to}`,
+  slots_open: (c) => `${c.from} → ${c.to} slot${c.to === 1 ? "" : "s"}`,
+  first_visit: (c) => `first visit ${shortDate(c.from)} → ${shortDate(c.to)}`,
+  stipend: (c) => `stipend now: ${c.to}`,
+};
+const changeText = (update) => (update.added ? "New cohort" : update.removed ? "No longer offered" : update.changes.map((c) => CHANGE[c.field](c)).join(" · "));
 const title = (s) => s.charAt(0) + s.slice(1).toLowerCase().replaceAll("_", " ");
 
 function numberOf(offer) {
@@ -85,7 +92,7 @@ function renderSeam(pulse = false) {
   const { bytes, offers } = seam.counts;
   for (const node of document.querySelectorAll("[data-bytes-sent]")) node.textContent = bytes.toLocaleString("en-GB");
   $("meter").classList.toggle("breach", bytes > 0);
-  $("offers-in").textContent = offers;
+  for (const node of document.querySelectorAll("[data-offers-in]")) node.textContent = offers;
   if (!pulse || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const stacked = matchMedia("(max-width: 1180px)").matches;
   const frames = stacked
@@ -116,7 +123,7 @@ const SLIP_STATE = { prepared: "prepared", waiting: "prepared", asking: "asking"
 function slipRecord(center) {
   const records = center.records;
   if (!records) return host(center.origin);
-  const parts = [`Records ${records.records_version}`];
+  const parts = [center.earlier && center.earlier !== records.records_version ? `Records ${center.earlier} → ${records.records_version}` : `Records ${records.records_version}`];
   if (center.source === "live") parts.push(`asked live · ${(center.ms / 1000).toFixed(1)} s${center.evidence ? ` · ${center.evidence} memo quotes checked` : ""}`);
   else if (center.status === "asking") parts.push("asking its agent");
   else parts.push(center.source === "added" ? "added · not asked" : "prepared");
@@ -140,9 +147,10 @@ function centerCard(center) {
     const reg = state.registry.get(offer.trial.nct);
     const delta = reg && reg.status === "RECRUITING" && offer.cohort.status !== "open";
     const open = offer.cohort.status === "open";
-    const button = offer.requestable || (offer.historical && open) ? el("button", { className: "btn quiet request", type: "button", textContent: "Request slot", disabled: offer.historical || Boolean(reg?.status && reg.status !== "RECRUITING"), title: offer.historical ? "Records expired" : "" }) : null;
+    const button = offer.requestable || (offer.historical && open) ? el("button", { className: "btn quiet request", type: "button", textContent: "Preview demo slot request", disabled: offer.historical || Boolean(reg?.status && reg.status !== "RECRUITING"), title: offer.historical ? "Records expired" : "" }) : null;
     if (button) button.onclick = () => startRequest(center, offer);
-    const row = el("li", { className: "offer" },
+    const update = center.updates?.find((u) => u.offer_id === offer.offer_id);
+    const row = el("li", { className: `offer${update ? " updated" : ""}` },
       el("span", { className: "num", textContent: pad(numberOf(offer)) }),
       el("div", { className: "offer-main" },
         el("span", { className: "offer-t", title: offer.trial.short }, el("span", { className: "nct", textContent: offer.trial.nct }), offer.trial.short),
@@ -153,7 +161,12 @@ function centerCard(center) {
           el("span", { className: "visit", textContent: open ? `first visit ${shortDate(offer.cohort.first_visit)}` : "" }))),
       button,
       offer.cohort.stipend !== "none" ? el("span", { className: "stipend", textContent: offer.cohort.stipend }) : null,
-      delta ? el("p", { className: "delta", textContent: `Registry still lists this study as recruiting; this site says ${offer.cohort.status}.` }) : null);
+      delta ? el("p", { className: "delta", textContent: `Registry still lists this study as recruiting; this site says ${offer.cohort.status}.` }) : null,
+      update ? el("div", { className: "live-update" },
+        el("strong", { textContent: "Updated live from center agent" }),
+        el("span", { className: "change", textContent: changeText(update) }),
+        update.quote ? el("q", { textContent: update.quote.quote }) : null,
+        update.quote ? el("span", { className: "quote-check", textContent: `Memo ${update.quote.memo_id}, quoted word for word and checked against ${records.records_version}` }) : null) : null);
     row.dataset.offer = offer.offer_id;
     return row;
   });
@@ -164,7 +177,7 @@ function centerCard(center) {
 function renderCenters() {
   $("centers").replaceChildren(...[...state.centers.values()].map(centerCard));
   const all = [...state.centers.values()];
-  $("run-meta").textContent = `${all.length} centers · public`;
+  $("run-meta").textContent = `${all.length} test centers · simulated slots`;
   const note = state.mode === "prepared"
     ? "Prepared receipt from the centers' published records. Ask live to have each center's own agent answer."
     : state.mode === "running" ? "Each center's own agent is answering the public request. Offers are checked against the center's published records here."
@@ -354,15 +367,30 @@ function keySheet() {
   });
 }
 
+const OWN_KEY = $("consent-key").textContent;
+
+function endJudge() {
+  clearJudge(sessionStorage);
+  judge.token = null;
+  state.engine = null;
+  $("judge").hidden = true;
+  $("consent-key").textContent = OWN_KEY;
+}
+
 async function renderJudge() {
-  if (judge.address === null) return;
+  if (!judge.token && judge.address === null) return;
   const note = $("judge");
   note.hidden = false;
   const status = judge.token ? await judgeStatus(judge.token) : { active: false };
   note.dataset.state = status.active ? "active" : "refused";
-  note.textContent = status.active ? "Judge live access active" : "Judge link not recognised · Ask centers live uses your own Otari key";
+  $("judge-text").textContent = status.active ? "Judge live access active" : "Judge link not recognised · Ask centers live uses your own Otari key";
+  $("judge-clear").hidden = !status.active;
+  $("judge-clear").onclick = endJudge;
   if (status.active) $("consent-key").textContent = "Each center's own cohort desk runs in this tab on TrialMatch's judge access. It receives only this public request:";
-  else judge.token = null;
+  else {
+    clearJudge(sessionStorage);
+    judge.token = null;
+  }
 }
 
 function renderKey() {
@@ -422,7 +450,7 @@ async function askLive() {
       if (result.status === "answered") {
         const offers = result.read.offers;
         const complete = result.read.ok && !result.read.missing.length;
-        state.centers.set(c.id, { ...c, ...live, source: "live", offers, shown: true, ms: result.ms, at: Date.now(), evidence: offers.reduce((n, o) => n + o.evidence.length, 0), status: complete ? "live" : "partial", statusText: complete ? "Answered" : "Answered in part", reason: [...result.read.refusals, ...(result.read.missing.length ? [`Not offered by the agent: ${result.read.missing.join(", ")}`] : [])].join(" · ") || null });
+        state.centers.set(c.id, { ...c, ...live, source: "live", offers, updates: liveChanges(c.offers, offers), earlier: c.records?.records_version, shown: true, ms: result.ms, at: Date.now(), evidence: offers.reduce((n, o) => n + o.evidence.length, 0), status: complete ? "live" : "partial", statusText: complete ? "Answered" : "Answered in part", reason: [...result.read.refusals, ...(result.read.missing.length ? [`Not offered by the agent: ${result.read.missing.join(", ")}`] : [])].join(" · ") || null });
       } else {
         state.centers.set(c.id, { ...c, ...live, shown: false, offers: [], status: "unavailable", statusText: result.status === "refused" ? "Answer refused" : "Unavailable", reason: result.read ? result.read.refusals.join(" · ") : `${result.reason} No current offer from this center.` });
       }
@@ -434,8 +462,11 @@ async function askLive() {
     run.totalMs = Math.round(performance.now() - allowAt);
     run.outcome = "ran";
     const answered = run.centers.filter((c) => c.status === "answered").length;
-    setMode(answered ? "live" : "prepared", answered ? `Live · ${answered}/${picked.length} centers · ${(run.totalMs / 1000).toFixed(1)} s` : "No live answer");
+    const updates = picked.flatMap((c) => (state.centers.get(c.id).updates ?? []).map((u) => ({ center: state.centers.get(c.id), update: u })));
+    run.updates = updates.map(({ center, update }) => ({ center: center.id, ...update }));
+    setMode(answered ? "live" : "prepared", answered ? `Live · ${answered}/${picked.length} centers · ${(run.totalMs / 1000).toFixed(1)} s${updates.length ? ` · ${updates.length} update${updates.length === 1 ? "" : "s"}` : ""}` : "No live answer");
     renderCenters();
+    renderBanner(answered, picked.length, run.totalMs, updates);
   } finally {
     log.runs.push(run);
     state.liveBusy = false;
@@ -443,11 +474,28 @@ async function askLive() {
   }
 }
 
+function renderBanner(answered, asked, ms, updates) {
+  const banner = $("live-banner");
+  banner.hidden = false;
+  banner.dataset.state = answered === asked ? "live" : "partial";
+  const offerOf = (center, id) => center.offers.find((o) => o.offer_id === id) ?? center.offers[0];
+  banner.replaceChildren(...[
+    el("strong", { textContent: `${answered} of ${asked} centers answered live · ${(ms / 1000).toFixed(1)} s` }),
+    ...updates.map(({ center, update }) => {
+      const offer = offerOf(center, update.offer_id);
+      return el("span", { className: "banner-update" }, el("b", { textContent: "Updated live" }), ` ${center.records.center.name} · ${update.removed ? update.offer_id : `${offer.trial.nct} ${offer.cohort.label.split(" · ")[0]}`} · ${changeText(update)}`);
+    }),
+    updates.length ? null : el("span", { textContent: "No change from the prepared receipt" }),
+    el("span", { className: "banner-seal" }, el("b", { textContent: seam.counts.bytes.toLocaleString("en-GB") }), " report bytes sent"),
+  ].filter(Boolean));
+}
+
 function previewRequest(center, offer, args, check) {
   const dialog = $("request");
   const name = center.records.center.name;
   $("request-dest").replaceChildren(el("strong", { textContent: name }), ` · ${host(center.origin)}`, el("br"), `${offer.trial.nct} · ${offer.cohort.label} · first visit ${shortDate(offer.cohort.first_visit)}`);
   $("request-check").textContent = check;
+  $("request-demo").textContent = `${name} is a test publisher operated by TrialMatch. Its slots and visit dates are simulated; no hospital receives this request.`;
   $("request-fields").replaceChildren(...FIELDS.map((k) => el("tr", {}, el("th", { textContent: k }), el("td", { className: "mono", textContent: args[k] }))));
   $("request-not-sent").replaceChildren(...NOT_SENT.map((t) => el("li", { textContent: t })));
   $("request-go").textContent = `Continue to ${name}`;
@@ -478,7 +526,8 @@ function showRequestResult(center, offer, result) {
     ? `${result.message} Receipt ${result.receipt_id}.`
     : result.status === "unknown" ? `${result.message} It was not sent again. Look up the receipt in the center's window or on its site before trying again.` : result.message;
   card?.querySelector(".request-result")?.remove();
-  card?.append(el("div", { className: `request-result tone-${tone}`, role: "status" }, el("strong", { textContent: `${headline} · ${offer.trial.nct} ${offer.cohort.label}` }), el("p", { textContent: body })));
+  const next = result.status === "received" ? el("p", { className: "next-steps", textContent: "What happens next: in a real deployment, the center's research coordinator reviews the request and contacts the referring navigator to arrange pre-screening, with the physician dossier in hand. In this demo the test center only records the request in its ledger. Nobody is contacted and no slot is held." }) : null;
+  card?.append(el("div", { className: `request-result tone-${tone}`, role: "status" }, el("strong", { textContent: `${headline} · ${offer.trial.nct} ${offer.cohort.label}` }), el("p", { textContent: body }), next));
 }
 
 async function startRequest(center, offer) {

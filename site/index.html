@@ -30,12 +30,14 @@
         <button id="live" class="btn" type="button"><span class="live-dot" aria-hidden="true"></span>Ask centers live</button>
       </div>
     </header>
-    <p class="notice">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b> <span id="judge" class="judge" role="status" hidden></span></p>
+    <p class="notice">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b> <span id="judge" class="judge" hidden><span id="judge-text" role="status"></span><button id="judge-clear" class="link" type="button" hidden>Clear judge access</button></span></p>
   </div>
 
   <main class="desk">
+    <p class="strip" aria-label="Private workspace boundary"><span><b data-bytes-sent>0</b> report bytes out</span><span><b data-offers-in>0</b> offers in</span></p>
+    <p id="live-banner" class="live-banner" role="status" hidden></p>
     <section class="vault-frame" aria-label="Private workspace">
-      <iframe id="vault" title="Private workspace: the report and screening stay in this browser" sandbox="allow-scripts allow-downloads"></iframe>
+      <iframe id="vault" title="Private workspace: the report and screening stay in this browser" sandbox="allow-scripts allow-downloads allow-modals"></iframe>
       <span class="head-meter" title="Counted by this page: bytes in messages from the private workspace"><b data-bytes-sent>0</b> bytes sent</span>
     </section>
 
@@ -43,7 +45,7 @@
       <div class="meter" id="meter" title="Counted by this page: bytes in messages from the private workspace"><b data-bytes-sent id="bytes-sent">0</b><span>bytes sent</span></div>
       <div class="valve in" id="valve-in" title="Offers this page has passed into the workspace">
         <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M29 6H3M8 1.5 3 6l5 4.5"/></svg>
-        <b id="offers-in">0</b><span>offers in</span><i class="packet" id="packet" aria-hidden="true"></i>
+        <b id="offers-in" data-offers-in>0</b><span>offers in</span><i class="packet" id="packet" aria-hidden="true"></i>
       </div>
       <div class="valve out" title="The workspace has no network access and sends this page nothing">
         <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 6h17M24 1.5v9"/></svg>
@@ -77,8 +79,8 @@
         </div>
       </section>
       <footer class="wire-foot">
-        <p>Your report and screening answers stay in this browser. Requesting a slot sends only the fields shown.</p>
-        <p>The three centers are TrialMatch test centers. They wrap real ClinicalTrials.gov records with site operations written by the TrialMatch team.</p>
+        <p>Your report and screening answers stay in this browser. A demo slot request sends only the fields shown.</p>
+        <p>The three centers are test publishers operated by TrialMatch. They wrap real ClinicalTrials.gov records with simulated slots, visit dates and memos.</p>
         <p><a href="./agent-manifest.json">Agent manifest</a> · <a href="./trialmatch_planner.network.json">Planner network</a></p>
       </footer>
     </aside>
@@ -119,14 +121,15 @@
 
   <dialog id="request" class="sheet" aria-labelledby="request-title">
     <div class="sheet-in">
-      <h2 id="request-title">Request a pre-screen slot</h2>
+      <h2 id="request-title">Preview a demo slot request</h2>
       <p id="request-dest" class="dest"></p>
+      <p id="request-demo" class="demo-note"></p>
       <p id="request-check" class="w-small"></p>
       <span class="lab">Sent to the center</span>
       <table class="fields" id="request-fields"></table>
       <span class="lab">Not sent</span>
       <ul id="request-not-sent" class="not-sent"></ul>
-      <p class="w-small">Requesting a slot sends only the fields shown. The center confirms in its own window and checks the offer is still current.</p>
+      <p class="w-small">Your screening result for this trial stays in the private workspace. Check it there before you continue. The center confirms in its own window and checks the offer is still current.</p>
     </div>
     <div class="sheet-actions">
       <button id="request-cancel" type="button" class="btn quiet">Cancel</button>

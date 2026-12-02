@@ -26,7 +26,7 @@ try {
     await shot("1-pdf-read");
     await s.vault.click(".intake-actions .quiet");
     await s.vault.click(".intake-actions .primary");
-    await s.vault.waitForFunction(() => window.vault.rendered.caseId === "imported" && document.querySelector('.finding[data-verdict="conflict"]'));
+    await s.vault.waitForFunction(() => window.vault.rendered.caseId === "imported" && document.querySelector('.finding[data-verdict="borderline"]'));
     await shot("2-conflict");
     const run = await ask(s.page, ["thoracic", "biomarker", "regional"]);
     await s.vault.waitForFunction(() => /^Live/.test(document.getElementById("receipt").textContent));

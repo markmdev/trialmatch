@@ -21,7 +21,7 @@ try {
   });
   const page = await context.newPage();
   await page.goto(`${o.trialmatch}/`);
-  await (await vaultFrame(page)).waitForSelector('.finding[data-verdict="conflict"]');
+  await (await vaultFrame(page)).waitForSelector('.finding[data-verdict="borderline"]');
   await allowAll(page);
   await enterKey(page, "otk_stub_local_proof_key_not_real");
   await page.waitForFunction(() => window.trialmatch.log.runs.length === 1);

@@ -54,6 +54,7 @@ function confirmAndSend(args, callerOrigin) {
       screen(`Pre-screen request from ${who}`,
         el("p", { textContent: `${recs.center.label} · ${found.trial.nct} · ${found.cohort.label} · first visit ${found.cohort.first_visit}` }),
         el("p", { className: "quiet", textContent: "This site receives only these fields. No name, contact details, medical information or screening result is sent." }),
+        el("p", { className: "quiet", textContent: "Demo: this test publisher is operated by TrialMatch. Its slots are simulated; sending records the request in its ledger and nobody is contacted." }),
         fieldTable(args),
         el("div", { className: "actions" }, cancel, send));
       cancel.onclick = () => {

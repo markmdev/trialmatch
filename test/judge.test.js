@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JUDGE_MODEL, MemoryBudget, handlePlannerApi } from "../planner/api.js";
-import { takeJudgeToken } from "../site/judge.js";
+import { clearJudge, judgeSession, takeJudgeToken } from "../site/judge.js";
 
 const ORIGIN = "https://planner.test";
 const TOKEN = "a".repeat(64);
@@ -84,4 +84,29 @@ test("a judge link token is lifted out of the address before anything else reads
   assert.deepEqual(seen, { token: TOKEN, address: "/?model=x#top" });
   assert.deepEqual(takeJudgeToken(`${ORIGIN}/?judge=not-a-token`), { token: null, address: "/" });
   assert.deepEqual(takeJudgeToken(`${ORIGIN}/results`), { token: null, address: null });
+});
+
+class TabStorage {
+  constructor() { this.items = new Map(); }
+  getItem(key) { return this.items.has(key) ? this.items.get(key) : null; }
+  setItem(key, value) { this.items.set(key, String(value)); }
+  removeItem(key) { this.items.delete(key); }
+}
+
+test("judge access survives Screening → Results → Ask centers live in the same tab, and Clear judge access ends it", () => {
+  const tab = new TabStorage();
+  const landing = judgeSession(`${ORIGIN}/?judge=${TOKEN}`, tab);
+  assert.deepEqual([landing.token, landing.address], [TOKEN, "/"]);
+  const back = judgeSession(`${ORIGIN}/`, tab);
+  assert.deepEqual([back.token, back.address], [TOKEN, null]);
+  clearJudge(tab);
+  assert.equal(judgeSession(`${ORIGIN}/`, tab).token, null);
+});
+
+test("a new tab without the judge link has no judge access, and a malformed stored value is ignored", () => {
+  assert.equal(judgeSession(`${ORIGIN}/`, new TabStorage()).token, null);
+  const tampered = new TabStorage();
+  judgeSession(`${ORIGIN}/?judge=${TOKEN}`, tampered);
+  for (const [key] of tampered.items) tampered.setItem(key, "not-a-token");
+  assert.equal(judgeSession(`${ORIGIN}/`, tampered).token, null);
 });

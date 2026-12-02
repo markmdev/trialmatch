@@ -8,8 +8,8 @@ const FORBIDDEN = /\bbooked\b|ELIGIBLE|VERIFIED MATCH|HIPAA compliant|Not a Medi
 async function heroVisible(page, vault, viewport) {
   const frameBox = await (await page.$("#vault")).boundingBox();
   return vault.evaluate(({ top, height }) => {
-    const quote = document.querySelector('.finding[data-verdict="conflict"] blockquote[data-protocol-quote]');
-    const verdict = document.querySelector('.finding[data-verdict="conflict"] .verdict');
+    const quote = document.querySelector('.finding[data-verdict="borderline"] blockquote[data-protocol-quote]');
+    const verdict = document.querySelector('.finding[data-verdict="borderline"] .verdict');
     if (!quote || !verdict) return null;
     const card = quote.closest(".finding");
     if (getComputedStyle(card).opacity < 0.95) return null;

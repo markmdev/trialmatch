@@ -44,26 +44,36 @@ try {
     await page.click("#judge-link");
     await page.waitForSelector("#vault");
     const vault = await vaultFrame(page);
-    await vault.waitForSelector('.finding[data-verdict="conflict"]');
+    await vault.waitForSelector('.finding[data-verdict="borderline"]');
     await page.waitForSelector('#judge[data-state="active"]');
     const address = await page.evaluate(() => location.href);
-    const stored = await page.evaluate((t) => [JSON.stringify(localStorage), JSON.stringify(sessionStorage), document.documentElement.outerHTML].some((v) => v.includes(t)), token);
+    const exposure = (t) => ({ durable_or_dom: [JSON.stringify(localStorage), document.documentElement.outerHTML].some((v) => v.includes(t)), tab_session: JSON.stringify(sessionStorage).includes(t), address: location.href.includes(t) });
+    const stored = await page.evaluate(exposure, token);
     await page.waitForFunction(() => window.trialmatch.seam.offers === 10);
     await page.evaluate(() => { const sheet = document.getElementById("key"); window.keyOpened = false; new MutationObserver(() => { if (sheet.open) window.keyOpened = true; }).observe(sheet, { attributes: true }); });
     const run = await ask(page, ["thoracic", "biomarker", "regional"]);
     await Promise.all(calls.filter((c) => c.done).map((c) => c.done));
     await page.screenshot({ path: save(`judge/${name}-judge-live.png`, new Uint8Array()) });
     const seam = await page.evaluate(() => ({ ...window.trialmatch.seam }));
-    const judgeText = await page.locator("#judge").innerText();
+    const judgeText = await page.locator("#judge-text").innerText();
+    const banner = await page.locator("#live-banner").innerText();
+    const updated = await page.evaluate(() => [...document.querySelectorAll(".offer.updated")].map((li) => ({ offer: li.dataset.offer, change: li.querySelector(".live-update .change")?.textContent, quote: li.querySelector(".live-update q")?.textContent, check: li.querySelector(".quote-check")?.textContent })));
+    await page.click('.tabs a[href="./results"]');
+    await page.waitForURL(/\/results$/);
+    await page.click('.top-actions a.btn');
+    await page.waitForSelector('#judge[data-state="active"]');
+    const roundTrip = { judge_note: await page.locator("#judge-text").innerText(), ...(await page.evaluate(exposure, token)) };
+    await page.click("#judge-clear");
+    const cleared = await page.evaluate((t) => ({ note_hidden: document.getElementById("judge").hidden, tab_session: JSON.stringify(sessionStorage).includes(t) }), token);
     const summary = await vault.locator("#summary").innerText();
     const keyPrompt = await page.evaluate(() => window.keyOpened);
     const row = {
-      viewport: name, address_has_token: address.includes(token), judge_note: judgeText, key_prompt: keyPrompt, token_stored_or_in_dom: stored, token_leaks: leaks,
+      viewport: name, address_has_token: address.includes(token), judge_note: judgeText, key_prompt: keyPrompt, token_exposure: stored, token_leaks: leaks, banner, live_updates: updated, round_trip: roundTrip, cleared,
       centers: run.centers.map((c) => [c.id, c.status, c.paintMs, c.offers]), total_ms: run.totalMs, seam, summary: summary.split("\n")[0],
       relay_calls: calls.filter((c) => !c.direct).length, direct_otari_calls: calls.filter((c) => c.direct).length, statuses: calls.map((c) => c.status), models: [...new Set(calls.map((c) => c.model))],
       cost: calls.reduce((n, c) => n + Number(c.usage?.cost_usd ?? 0), 0), request_ids: calls.map((c) => c.request_id).filter(Boolean), errors,
     };
-    row.pass = !row.address_has_token && !keyPrompt && !stored && !leaks.length && run.centers.length === 3 && run.centers.every((c) => c.status === "answered") && seam.bytes === 0 && row.direct_otari_calls === 0 && row.relay_calls > 0 && row.statuses.every((s) => s === 200) && !errors.length;
+    row.pass = !row.address_has_token && !keyPrompt && !stored.durable_or_dom && stored.tab_session && !leaks.length && updated.length === 1 && /Updated live/.test(banner) && roundTrip.judge_note === "Judge live access active" && !roundTrip.durable_or_dom && !roundTrip.address && cleared.note_hidden && !cleared.tab_session && run.centers.length === 3 && run.centers.every((c) => c.status === "answered") && seam.bytes === 0 && row.direct_otari_calls === 0 && row.relay_calls > 0 && row.statuses.every((s) => s === 200) && !errors.length;
     out[name] = row;
     console.log(row.pass ? "PASS" : "FAIL", name, JSON.stringify({ ...row, request_ids: row.request_ids.length }));
     await context.close();

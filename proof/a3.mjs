@@ -19,7 +19,7 @@ async function session({ initScript } = {}) {
   const page = await context.newPage();
   await page.goto(`${o.trialmatch}/`);
   const vault = await vaultFrame(page);
-  await vault.waitForSelector('.finding[data-verdict="conflict"]');
+  await vault.waitForSelector('.finding[data-verdict="borderline"]');
   await page.waitForFunction(() => window.trialmatch.log.registryReads.length >= 9);
   return { context, page, vault, calls, egress };
 }

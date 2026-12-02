@@ -8,6 +8,17 @@ export function takeJudgeToken(href) {
   return { token: TOKEN.test(given) ? given : null, address: `${url.pathname}${url.search}${url.hash}` };
 }
 
+const KEPT = "trialmatch-judge-access";
+
+export function judgeSession(href, tab) {
+  const lifted = takeJudgeToken(href);
+  if (lifted.token) tab.setItem(KEPT, lifted.token);
+  const kept = tab.getItem(KEPT);
+  return { token: lifted.token ?? (TOKEN.test(kept ?? "") ? kept : null), address: lifted.address };
+}
+
+export const clearJudge = (tab) => tab.removeItem(KEPT);
+
 export const judgeRouter = (origin) => `${origin}/api/judge-otari`;
 
 export async function judgeStatus(token, fetchImpl = fetch) {

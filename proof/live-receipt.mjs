@@ -8,7 +8,7 @@ try {
   const count = async () => (await (await fetch(`${o.thoracic}/api/ledger-count`)).json()).count;
   const before = await count();
   await page.goto(`${o.trialmatch}/`);
-  await (await vaultFrame(page)).waitForSelector('.finding[data-verdict="conflict"]');
+  await (await vaultFrame(page)).waitForSelector('.finding[data-verdict="borderline"]');
   await page.locator('[data-center="thoracic"] .offer').first().locator("button.request").click();
   await page.waitForSelector("#request[open]");
   const preview = await page.locator("#request").innerText();
