@@ -267,7 +267,11 @@ async function loadPrepared() {
 
 function reveal(prepared) {
   const order = prepared.centers.map((c, i) => ({ c, delay: [250, 900, 1600][i] ?? 1600 + i * 500 }));
-  for (const { c } of order) state.centers.set(c.id, { ...centerFromRecords({ ...c, source: "prepared" }), shown: false, status: "waiting", statusText: "Prepared" });
+  for (const { c } of order) {
+    const center = centerFromRecords({ ...c, source: "prepared" });
+    center.offers.forEach(numberOf);
+    state.centers.set(c.id, { ...center, shown: false, status: "waiting", statusText: "Prepared" });
+  }
   renderCenters();
   for (const { c, delay } of order) {
     setTimeout(() => {
