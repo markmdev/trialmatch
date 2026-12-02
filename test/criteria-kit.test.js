@@ -100,3 +100,10 @@ test("a clean screen is not called clear while an unchecked clause mentions a fa
   assert.equal(run1.verdict, "unknown");
   assert.equal(run1.clears.length, 1);
 });
+
+test("a liver-metastasis allowance stated in another clause keeps a transaminase rule from calling a conflict", () => {
+  const record = { nct: "NCT00000000", version_date: "2026-12-02", eligibility_sha256: "0".repeat(64), eligibility: "Inclusion Criteria:\n\n* Aspartate Aminotransferase (AST) ≤ 1.5 × ULN\n\nExclusion Criteria:\n\n* AST or ALT > 1.5 × ULN. For patients with liver metastasis AST or ALT > 3 × ULN" };
+  const ast = compileRecord(record).criteria.find((c) => c.support === "compiled");
+  assert.equal(evaluateNode(ast.rule, facts({ ast: { value: "2", unit: "U/L", uln: "1" } })).value, "unknown");
+  assert.equal(evaluateNode(ast.rule, facts({ ast: { value: "1", unit: "U/L", uln: "1" } })).value, "true");
+});

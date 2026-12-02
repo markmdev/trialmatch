@@ -1,0 +1,1684 @@
+{
+ "blind_run_at": "2026-12-02T11:45:07.332Z",
+ "compiler_commit": "47b07c9",
+ "holdout_manifest_sha256": "847cc7a216efa3c4c287b8710c8edfadc638978b0f01d46f259d8f3db12213b5",
+ "auditor": "TrialMatch builder (one reviewer, not clinical)",
+ "summary": {
+  "records": 50,
+  "records_with_actionable_rule": 39,
+  "rules": 93,
+  "correct": 91,
+  "wrong": 2,
+  "records_with_wrong_rules": [
+   "NCT07504796"
+  ],
+  "accounted": 50
+ },
+ "rows": [
+  {
+   "n": 1,
+   "nct": "NCT06807632",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Age ≥ 18 years at the time of signing the ICF",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 2,
+   "nct": "NCT06807632",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* ECOG performance status 0 or 1",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 3,
+   "nct": "NCT06807632",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Absolute neutrophil count (ANC) ≥ 1.5 x 10\\^9/L (1500/µL)",
+   "rule": {
+    "type": "lab",
+    "analyte": "anc",
+    "op": ">=",
+    "value": "1.5",
+    "unit": "10^9/L"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 4,
+   "nct": "NCT06807632",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Hemoglobin ≥ 9 g/dL",
+   "rule": {
+    "type": "lab",
+    "analyte": "hemoglobin",
+    "op": ">=",
+    "value": "9",
+    "unit": "g/dL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 5,
+   "nct": "NCT06807632",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Creatinine clearance ≥ 30 mL/min as calculated using the Cockcroft-Gault equation",
+   "rule": {
+    "type": "lab",
+    "analyte": "crcl",
+    "op": ">=",
+    "value": "30",
+    "unit": "mL/min",
+    "methods": [
+     "cockcroft-gault"
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 6,
+   "nct": "NCT07509034",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Age \\>=18 years old.",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "ANC ≥ 750/mcL is plausible for this population and matches the clause exactly."
+  },
+  {
+   "n": 7,
+   "nct": "NCT07509034",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Eastern Cooperative Oncology Group Performance Status (ECOG PS) 0-2.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "2",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "ANC ≥ 750/mcL is plausible for this population and matches the clause exactly."
+  },
+  {
+   "n": 8,
+   "nct": "NCT07509034",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Total bilirubin \\<=2 X institutional ULN.",
+   "rule": {
+    "type": "lab",
+    "analyte": "bilirubin",
+    "op": "<=",
+    "value": "2",
+    "unit": "xULN"
+   },
+   "verdict": "correct",
+   "note": "ANC ≥ 750/mcL is plausible for this population and matches the clause exactly."
+  },
+  {
+   "n": 9,
+   "nct": "NCT07509034",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Absolute Neutrophil Count (ANC) \\>= 750/mcL.",
+   "rule": {
+    "type": "lab",
+    "analyte": "anc",
+    "op": ">=",
+    "value": "750",
+    "unit": "/mcL"
+   },
+   "verdict": "correct",
+   "note": "ANC ≥ 750/mcL is plausible for this population and matches the clause exactly."
+  },
+  {
+   "n": 10,
+   "nct": "NCT07509034",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Platelet count \\>= 75,000/mcL.",
+   "rule": {
+    "type": "lab",
+    "analyte": "platelets",
+    "op": ">=",
+    "value": "75000",
+    "unit": "/mcL"
+   },
+   "verdict": "correct",
+   "note": "ANC ≥ 750/mcL is plausible for this population and matches the clause exactly."
+  },
+  {
+   "n": 11,
+   "nct": "NCT07680764",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Participants must have an Eastern Cooperative Oncology Group Performance Status of 0 or 1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 12,
+   "nct": "NCT07739199",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "2. Age ≥18 years;",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 13,
+   "nct": "NCT07739199",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "7. Eastern Cooperative Oncology Group (ECOG) performance status score of 0 or 1;",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 14,
+   "nct": "NCT05099172",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* Eastern Cooperative Oncology Group (ECOG) performance status 0 or 1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 15,
+   "nct": "NCT05099172",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "2. Platelets ≥ 100 × 10\\^9 cells/L.",
+   "rule": {
+    "type": "lab",
+    "analyte": "platelets",
+    "op": ">=",
+    "value": "100",
+    "unit": "10^9/L"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 16,
+   "nct": "NCT07739186",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "2. Age ≥ 18 years;",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 17,
+   "nct": "NCT07739186",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "7. ECOG performance status score of 0 or 1;",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 18,
+   "nct": "NCT07947043",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* 2.Aged 18 to 75 years old, regardless of gender.",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": ">=",
+      "value": "18",
+      "unit": "years"
+     },
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": "<=",
+      "value": "75",
+      "unit": "years"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 19,
+   "nct": "NCT07947043",
+   "stratum": "lung",
+   "section": "inclusion",
+   "clause": "* 3.Eastern Cooperative Oncology Group (ECOG) performance status score of 0-1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 20,
+   "nct": "NCT07861932",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "* ECOG performance status 0 or 1",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 21,
+   "nct": "NCT06598046",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "1. Age ≥18 years old;",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 22,
+   "nct": "NCT07825454",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "1. Age ≥ 18 years at the time of informed consent",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 23,
+   "nct": "NCT07825454",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "7. ECOG PS 0-2",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "2",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 24,
+   "nct": "NCT07825454",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "1. Absolute neutrophil count ≥1,500/µL",
+   "rule": {
+    "type": "lab",
+    "analyte": "anc",
+    "op": ">=",
+    "value": "1500",
+    "unit": "/mcL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 25,
+   "nct": "NCT07825454",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "2. Hemoglobin ≥11.0 g/dL",
+   "rule": {
+    "type": "lab",
+    "analyte": "hemoglobin",
+    "op": ">=",
+    "value": "11.0",
+    "unit": "g/dL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 26,
+   "nct": "NCT07825454",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "3. Platelet count ≥100,000/µL",
+   "rule": {
+    "type": "lab",
+    "analyte": "platelets",
+    "op": ">=",
+    "value": "100000",
+    "unit": "/mcL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 27,
+   "nct": "NCT07825454",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "4. Serum creatinine ≤1.5× upper limit of normal (ULN) or eGFR ≥60 mL/min/1.73m2",
+   "rule": {
+    "type": "any",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "creatinine",
+      "op": "<=",
+      "value": "1.5",
+      "unit": "xULN"
+     },
+     {
+      "type": "lab",
+      "analyte": "egfr_rate",
+      "op": ">=",
+      "value": "60",
+      "unit": "mL/min/1.73m2"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 28,
+   "nct": "NCT07825454",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "6. AST and ALT ≤1.5× ULN",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "ast",
+      "op": "<=",
+      "value": "1.5",
+      "unit": "xULN"
+     },
+     {
+      "type": "lab",
+      "analyte": "alt",
+      "op": "<=",
+      "value": "1.5",
+      "unit": "xULN"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 29,
+   "nct": "NCT07955909",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "* ECOG performance status 0-1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 30,
+   "nct": "NCT07962630",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "4. Eastern Cooperative Oncology Group (ECOG) performance status of 0 or 1, assessed within 10 days of treatment initiation.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 31,
+   "nct": "NCT06993844",
+   "stratum": "breast",
+   "section": "inclusion",
+   "clause": "* An ECOG performance status score of 0 or 1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 32,
+   "nct": "NCT06841159",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Patient is 18-75 years old at the time of signing the informed consent form.",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": ">=",
+      "value": "18",
+      "unit": "years"
+     },
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": "<=",
+      "value": "75",
+      "unit": "years"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 33,
+   "nct": "NCT06841159",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* ECOG performance status 0-1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 34,
+   "nct": "NCT05482893",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "5. ECOG performance status of 0 or 1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Item 5 sits after the Part A-D descriptions as its own numbered item, so it applies to every part."
+  },
+  {
+   "n": 35,
+   "nct": "NCT06200831",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Age 18-80 years old.",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": ">=",
+      "value": "18",
+      "unit": "years"
+     },
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": "<=",
+      "value": "80",
+      "unit": "years"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Exclusion ECOG ≥ 3 excludes only at 3 or 4."
+  },
+  {
+   "n": 36,
+   "nct": "NCT06200831",
+   "stratum": "colorectal",
+   "section": "exclusion",
+   "clause": "* Eastern Cooperative Oncology Group (ECOG) Performance status ≥ 3.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": ">=",
+    "value": "3",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Exclusion ECOG ≥ 3 excludes only at 3 or 4."
+  },
+  {
+   "n": 37,
+   "nct": "NCT07166263",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "1. Aged ≥ 18 years, regardless of gender.",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 38,
+   "nct": "NCT07166263",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "6. ECOG performance status of 0-2.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "2",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 39,
+   "nct": "NCT07271355",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Age: ≥ 18 years",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 40,
+   "nct": "NCT07271355",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Eastern Cooperative Oncology Group (ECOG) performance status of 0 or 1",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 41,
+   "nct": "NCT05854498",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Patients must be ≥ 18 years of age",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 42,
+   "nct": "NCT06801665",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "5. Patients of both sexes, aged ≥18 years and ≤75 years.",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": ">=",
+      "value": "18",
+      "unit": "years"
+     },
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": "<=",
+      "value": "75",
+      "unit": "years"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 43,
+   "nct": "NCT06801665",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "6. ECOG PS 0-1;",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 44,
+   "nct": "NCT07448142",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Eastern Cooperative Oncology Group (ECOG) performance status 0-1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 45,
+   "nct": "NCT07448142",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Absolute neutrophil count ≥1.5 × 10⁹/L",
+   "rule": {
+    "type": "lab",
+    "analyte": "anc",
+    "op": ">=",
+    "value": "1.5",
+    "unit": "10^9/L"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 46,
+   "nct": "NCT07448142",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Platelet count ≥100 × 10⁹/L",
+   "rule": {
+    "type": "lab",
+    "analyte": "platelets",
+    "op": ">=",
+    "value": "100",
+    "unit": "10^9/L"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 47,
+   "nct": "NCT07448142",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Hemoglobin ≥90 g/L",
+   "rule": {
+    "type": "lab",
+    "analyte": "hemoglobin",
+    "op": ">=",
+    "value": "90",
+    "unit": "g/L"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 48,
+   "nct": "NCT07448142",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Total bilirubin ≤1.5 × upper limit of normal (ULN)",
+   "rule": {
+    "type": "lab",
+    "analyte": "bilirubin",
+    "op": "<=",
+    "value": "1.5",
+    "unit": "xULN"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 49,
+   "nct": "NCT07448142",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Aspartate aminotransferase (AST) and alanine aminotransferase (ALT) ≤2.5 × ULN",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "ast",
+      "op": "<=",
+      "value": "2.5",
+      "unit": "xULN"
+     },
+     {
+      "type": "lab",
+      "analyte": "alt",
+      "op": "<=",
+      "value": "2.5",
+      "unit": "xULN"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 50,
+   "nct": "NCT07448142",
+   "stratum": "colorectal",
+   "section": "inclusion",
+   "clause": "* Creatinine clearance ≥50 mL/min",
+   "rule": {
+    "type": "lab",
+    "analyte": "crcl",
+    "op": ">=",
+    "value": "50",
+    "unit": "mL/min"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 51,
+   "nct": "NCT06712927",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "2. Age ≥ 18 years",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 52,
+   "nct": "NCT07237594",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "2. Participants of any gender who are at least 18 years of age on the day of signing informed consent",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 53,
+   "nct": "NCT07237594",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Absolute Neutrophil Count (ANC) ≥ 1500/µL",
+   "rule": {
+    "type": "lab",
+    "analyte": "anc",
+    "op": ">=",
+    "value": "1500",
+    "unit": "/mcL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 54,
+   "nct": "NCT07237594",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Platelets ≥ 100,000/µL",
+   "rule": {
+    "type": "lab",
+    "analyte": "platelets",
+    "op": ">=",
+    "value": "100000",
+    "unit": "/mcL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 55,
+   "nct": "NCT06623461",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Participants must be at least 18 years of age.",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 56,
+   "nct": "NCT06623461",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Participants must have an ECOG performance status of 0, 1, or 2.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "2",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 57,
+   "nct": "NCT07086105",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Male or female participants aged 18 years or older at Screening.",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 58,
+   "nct": "NCT07086105",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* ECOG performance status of 0 or 1 at Screening.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 59,
+   "nct": "NCT05588453",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Hemoglobin (Hgb) \\>= 10 g/dL",
+   "rule": {
+    "type": "lab",
+    "analyte": "hemoglobin",
+    "op": ">=",
+    "value": "10",
+    "unit": "g/dL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 60,
+   "nct": "NCT05588453",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Creatinine =\\< 1.5 x upper limit of normal (ULN)",
+   "rule": {
+    "type": "lab",
+    "analyte": "creatinine",
+    "op": "<=",
+    "value": "1.5",
+    "unit": "xULN"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 61,
+   "nct": "NCT05588453",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Serum bilirubin \\< 1.5 x ULN unless due to Gilbert's syndrome",
+   "rule": {
+    "type": "any",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "bilirubin",
+      "op": "<",
+      "value": "1.5",
+      "unit": "xULN"
+     },
+     {
+      "type": "requirement",
+      "text": "unless due to Gilbert's syndrome"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 62,
+   "nct": "NCT05588453",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Eastern Cooperative Oncology Group (ECOG) performance status of 0-2",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "2",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 63,
+   "nct": "NCT07518043",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "2. Aged 18 to 70 years at the time of signing the ICF.",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": ">=",
+      "value": "18",
+      "unit": "years"
+     },
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": "<=",
+      "value": "70",
+      "unit": "years"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 64,
+   "nct": "NCT05839912",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "4. ECOG performance status of 0-2",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "2",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 65,
+   "nct": "NCT06887088",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Subjects aged ≥ 18 years.",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 66,
+   "nct": "NCT07230613",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "1. Patients ≥ 18 years old.",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 67,
+   "nct": "NCT07504796",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "1. Patient must be ≥ 18 years old.",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 68,
+   "nct": "NCT07504796",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Neutrophils ≥ 1500/μL",
+   "rule": {
+    "type": "lab",
+    "analyte": "anc",
+    "op": ">=",
+    "value": "1500",
+    "unit": "/mcL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 69,
+   "nct": "NCT07504796",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Platelets ≥ 100 × 10³/μL",
+   "rule": {
+    "type": "lab",
+    "analyte": "platelets",
+    "op": ">=",
+    "value": "100",
+    "unit": "10^9/L"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 70,
+   "nct": "NCT07504796",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Hemoglobin ≥ 9.0 g/dL",
+   "rule": {
+    "type": "lab",
+    "analyte": "hemoglobin",
+    "op": ">=",
+    "value": "9.0",
+    "unit": "g/dL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 71,
+   "nct": "NCT07504796",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Aspartate Aminotransferase (AST) ≤ 1.5 × ULN",
+   "rule": {
+    "type": "lab",
+    "analyte": "ast",
+    "op": "<=",
+    "value": "1.5",
+    "unit": "xULN"
+   },
+   "verdict": "wrong",
+   "note": "Faithful to its own line, but exclusion 10 of the same record (its laboratory list) allows AST/ALT up to 3 × ULN for liver metastases. A liver-metastasis patient at 1.5-3 × ULN would get a false conflict. Fixed after the blind run: a same-value exception anywhere in the record now turns the rule into one that can only clear or abstain."
+  },
+  {
+   "n": 72,
+   "nct": "NCT07504796",
+   "stratum": "melanoma",
+   "section": "inclusion",
+   "clause": "* Alanine Aminotransferase (ALT) ≤ 1.5 × ULN",
+   "rule": {
+    "type": "lab",
+    "analyte": "alt",
+    "op": "<=",
+    "value": "1.5",
+    "unit": "xULN"
+   },
+   "verdict": "wrong",
+   "note": "Faithful to its own line, but exclusion 10 of the same record (its laboratory list) allows AST/ALT up to 3 × ULN for liver metastases. A liver-metastasis patient at 1.5-3 × ULN would get a false conflict. Fixed after the blind run: a same-value exception anywhere in the record now turns the rule into one that can only clear or abstain."
+  },
+  {
+   "n": 73,
+   "nct": "NCT07504796",
+   "stratum": "melanoma",
+   "section": "exclusion",
+   "clause": "* Platelet count \\< 100,000/μL",
+   "rule": {
+    "type": "lab",
+    "analyte": "platelets",
+    "op": "<",
+    "value": "100000",
+    "unit": "/mcL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 74,
+   "nct": "NCT07504796",
+   "stratum": "melanoma",
+   "section": "exclusion",
+   "clause": "* Creatinine \\> 1.5 × ULN",
+   "rule": {
+    "type": "lab",
+    "analyte": "creatinine",
+    "op": ">",
+    "value": "1.5",
+    "unit": "xULN"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 75,
+   "nct": "NCT07795268",
+   "stratum": "prostate",
+   "section": "inclusion",
+   "clause": "7. Patients must have an ECOG performance status of 0 to 2.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "2",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 76,
+   "nct": "NCT07795268",
+   "stratum": "prostate",
+   "section": "inclusion",
+   "clause": "* Serum creatinine ≤1.5 x ULN and creatinine clearance ≥50 mL/min",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "creatinine",
+      "op": "<=",
+      "value": "1.5",
+      "unit": "xULN"
+     },
+     {
+      "type": "lab",
+      "analyte": "crcl",
+      "op": ">=",
+      "value": "50",
+      "unit": "mL/min"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 77,
+   "nct": "NCT07515651",
+   "stratum": "prostate",
+   "section": "inclusion",
+   "clause": "* Age ≥ 18 years old.",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">=",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 78,
+   "nct": "NCT07515651",
+   "stratum": "prostate",
+   "section": "inclusion",
+   "clause": "* ECOG 0-1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 79,
+   "nct": "NCT06582446",
+   "stratum": "prostate",
+   "section": "inclusion",
+   "clause": "* Age \\>18 years",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 80,
+   "nct": "NCT06582446",
+   "stratum": "prostate",
+   "section": "inclusion",
+   "clause": "* ECOG Performance score 0 or 1",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 81,
+   "nct": "NCT06180356",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "2. Female patients ≥ 18 years of age.",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": ">=",
+      "value": "18",
+      "unit": "years"
+     },
+     {
+      "type": "requirement",
+      "text": "Female only"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 82,
+   "nct": "NCT06180356",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "3. Eastern Cooperative Oncology Group (ECOG) performance status of 0-1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 83,
+   "nct": "NCT05460000",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "2. Female patient, age ≥ 18 years.",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": ">=",
+      "value": "18",
+      "unit": "years"
+     },
+     {
+      "type": "requirement",
+      "text": "Female only"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 84,
+   "nct": "NCT05460000",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "6. Eastern Cooperative Oncology Group (ECOG) performance status 0 or 1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 85,
+   "nct": "NCT05460000",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "1. Hemoglobin ≥ 10.0 g/dL independent of transfusion ≤ 14 days prior to screening hemoglobin assessment",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "hemoglobin",
+      "op": ">=",
+      "value": "10.0",
+      "unit": "g/dL"
+     },
+     {
+      "type": "requirement",
+      "text": "independent of transfusion ≤ 14 days prior to screening hemoglobin assessment"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 86,
+   "nct": "NCT05460000",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "6. Serum creatinine ≤ 1.5 x institutional ULN and creatinine clearance \\> 30 mL/min.",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "creatinine",
+      "op": "<=",
+      "value": "1.5",
+      "unit": "xULN"
+     },
+     {
+      "type": "lab",
+      "analyte": "crcl",
+      "op": ">",
+      "value": "30",
+      "unit": "mL/min"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 87,
+   "nct": "NCT05872204",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "5. Age \\> 18 years at time of study entry.",
+   "rule": {
+    "type": "lab",
+    "analyte": "age",
+    "op": ">",
+    "value": "18",
+    "unit": "years"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 88,
+   "nct": "NCT05872204",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "6. Eastern Cooperative Oncology Group (ECOG) performance status (PS) 0-1.",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 89,
+   "nct": "NCT06856499",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "3. Woman aged ≥18 years of age",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "age",
+      "op": ">=",
+      "value": "18",
+      "unit": "years"
+     },
+     {
+      "type": "requirement",
+      "text": "Woman only"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 90,
+   "nct": "NCT06856499",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "* Hemoglobin ≥ 10.0 g/dL with no blood transfusion in the past 28 days",
+   "rule": {
+    "type": "all",
+    "children": [
+     {
+      "type": "lab",
+      "analyte": "hemoglobin",
+      "op": ">=",
+      "value": "10.0",
+      "unit": "g/dL"
+     },
+     {
+      "type": "requirement",
+      "text": "with no blood transfusion in the past 28 days"
+     }
+    ]
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 91,
+   "nct": "NCT06856499",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "* Serum creatinine ≤ 1.5 x upper limit of normal (ULN)",
+   "rule": {
+    "type": "lab",
+    "analyte": "creatinine",
+    "op": "<=",
+    "value": "1.5",
+    "unit": "xULN"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 92,
+   "nct": "NCT07303894",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "* ECOG performance status \\<2",
+   "rule": {
+    "type": "lab",
+    "analyte": "ecog",
+    "op": "<=",
+    "value": "1",
+    "unit": ""
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  },
+  {
+   "n": 93,
+   "nct": "NCT07303894",
+   "stratum": "ovarian",
+   "section": "inclusion",
+   "clause": "* Platelet count \\> 50,000/mcL",
+   "rule": {
+    "type": "lab",
+    "analyte": "platelets",
+    "op": ">",
+    "value": "50000",
+    "unit": "/mcL"
+   },
+   "verdict": "correct",
+   "note": "Matches the clause; no cohort heading, qualifying parent line, run-on or modifying next line."
+  }
+ ]
+}

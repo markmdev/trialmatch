@@ -458,6 +458,29 @@ function reason(clean) {
   return "Free-text criterion";
 }
 
+const ANALYTE_TEXT = {
+  anc: /\b(?:neutrophils?|ANC)\b/i,
+  platelets: /\bplatelets?\b/i,
+  hemoglobin: /\b(?:ha?emoglobin|Hgb|Hb)\b/i,
+  bilirubin: /\bbilirubin\b/i,
+  ast: /\b(?:AST|SGOT|aspartate|transaminases?|aminotransferases?)\b/i,
+  alt: /\b(?:ALT|SGPT|alanine|transaminases?|aminotransferases?)\b/i,
+  creatinine: /\bcreatinine\b/i,
+  crcl: /\b(?:creatinine clearance|CrCl)\b/i,
+  egfr_rate: /\bGFR\b/i,
+};
+const ELSEWHERE = /\b(?:Gilbert|liver metasta|hepatic metasta|liver involvement|hepatic involvement|liver mets|bone marrow involvement|marrow infiltration|ha?emolysis)/i;
+const labLeaves = (node) => (node.type === "lab" ? [node] : (node.children ?? (node.child ? [node.child] : [])).flatMap(labLeaves));
+
+function guardElsewhere(criterion, criteria) {
+  const analytes = new Set(labLeaves(criterion.rule).map((l) => l.analyte));
+  const other = criteria.find((o) => o !== criterion && o.support !== "heading" && ELSEWHERE.test(o.text) && [...analytes].some((a) => ANALYTE_TEXT[a]?.test(o.text)));
+  if (!other) return;
+  const cond = requirement(`exception stated in another clause: ${normalize(other.text)}`);
+  criterion.rule = criterion.section === "exclusion" ? all(criterion.rule, not(cond)) : any(criterion.rule, cond);
+  criterion.reason = "Matched a strict single-requirement pattern; another clause states an exception for the same value, so it can only clear";
+}
+
 export function compileRecord(record, reviewed = REVIEWED[record.nct] ?? []) {
   const units = splitClauses(record.eligibility);
   const criteria = [];
@@ -501,6 +524,7 @@ export function compileRecord(record, reviewed = REVIEWED[record.nct] ?? []) {
     const why = !rule ? reason(clean) : modified ? "The next line modifies this clause" : continues ? "The clause runs on across lines" : scoped ? "Under an arm, cohort or part heading" : "The line introducing this group carries an exception";
     unsupported(why);
   });
+  for (const c of criteria) if (c.support === "compiled") guardElsewhere(c, criteria);
   return {
     contract: RULESET_VERSION,
     nct: record.nct,
