@@ -4,7 +4,7 @@ import { quoted } from "./screening.js";
 const INK = rgb(0.07, 0.08, 0.1);
 const MUTED = rgb(0.38, 0.41, 0.46);
 const COLORS = { conflict: rgb(0.71, 0.14, 0.09), clear: rgb(0.02, 0.38, 0.23), unknown: rgb(0.58, 0.22, 0.05) };
-const ascii = (s) => String(s).replace(/[≥]/g, ">=").replace(/[≤]/g, "<=").replace(/[×]/g, "x").replace(/[—–]/g, "-").replace(/[·]/g, "|").replace(/[⁹]/g, "9").replace(/[µ]/g, "u").replace(/[³]/g, "3").replace(/[²]/g, "2").replace(/[→]/g, "->").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").normalize("NFKC").replace(/[^\x20-\x7e]/g, "?");
+const ascii = (s) => String(s).replace(/[≥]/g, ">=").replace(/[≤]/g, "<=").replace(/[×]/g, "x").replace(/[—–]/g, "-").replace(/[·]/g, "|").replace(/[⁹]/g, "9").replace(/[µ]/g, "u").replace(/[³]/g, "3").replace(/[²]/g, "2").replace(/[→]/g, "->").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[○●•◦▪]/g, "-").replace(/α/g, "alpha").replace(/β/g, "beta").replace(/γ/g, "gamma").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "?");
 
 export async function buildDossier({ caseView, screenings, generatedAt }) {
   const pdf = await PDFDocument.create();
