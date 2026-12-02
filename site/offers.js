@@ -16,6 +16,21 @@ export function offersFrom(records, now = new Date()) {
   })));
 }
 
+const COMPARED = ["status", "slots_open", "stipend", "first_visit"];
+
+export function liveChanges(before, after) {
+  const earlier = new Map(before.map((o) => [o.offer_id, o]));
+  const now = new Set(after.map((o) => o.offer_id));
+  const updated = after.flatMap((offer) => {
+    const was = earlier.get(offer.offer_id);
+    const changes = was ? COMPARED.filter((field) => was.cohort[field] !== offer.cohort[field]).map((field) => ({ field, from: was.cohort[field], to: offer.cohort[field] })) : [];
+    if (was && !changes.length) return [];
+    return [{ offer_id: offer.offer_id, added: !was, changes, quote: offer.evidence?.[0] ?? null }];
+  });
+  const removed = before.filter((o) => !now.has(o.offer_id)).map((o) => ({ offer_id: o.offer_id, removed: true, changes: [], quote: null }));
+  return [...updated, ...removed];
+}
+
 export function requestProblem(offer, live, now = new Date()) {
   if (recordsExpired(live, now)) return `${live.center.name}'s records expired on ${live.valid_until}. This offer is historical; nothing was sent.`;
   if (live.records_version !== offer.offer_version) return `This offer is version ${offer.offer_version}; ${live.center.name} now publishes ${live.records_version}. Ask the centers live to refresh; nothing was sent.`;

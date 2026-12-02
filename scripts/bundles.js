@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resultsData } from "../benchmark/bundle.js";
 import { compileRecord } from "../criteria-kit/index.js";
 import { centerBundle, centerManifest, centerRecords, tree } from "../publisher/bundle.js";
@@ -11,6 +11,7 @@ const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 export const CENTER_IDS = ["thoracic", "biomarker", "regional"];
 export const spec = (id) => JSON.parse(text(`centers/${id}.json`));
+const preparedSpec = (id) => (existsSync(new URL(`centers/prepared/${id}.json`, root)) ? JSON.parse(text(`centers/prepared/${id}.json`)) : spec(id));
 
 export function frozenRegistry() {
   const out = {};
@@ -21,8 +22,8 @@ export function frozenRegistry() {
   return out;
 }
 
-export function centerFiles(id, origins, { registry = frozenRegistry(), patch = (s) => s, network = true } = {}) {
-  const s = patch(spec(id));
+export function centerFiles(id, origins, { registry = frozenRegistry(), patch = (s) => s, network = true, from = spec(id) } = {}) {
+  const s = patch(from);
   const records = centerRecords(s, registry);
   const files = centerBundle(records, registry, { callers: [origins.trialmatch], workerName: s.worker });
   if (!network) {
@@ -113,14 +114,14 @@ export function plannerManifest(origins) {
 
 export function prepared(origins, registry = frozenRegistry()) {
   const centers = CENTER_IDS.map((id) => {
-    const { records } = centerFiles(id, origins, { registry });
+    const { records } = centerFiles(id, origins, { registry, from: preparedSpec(id) });
     return { id, link: link(origins, id), records, manifest: centerManifest(records, { callers: [origins.trialmatch] }) };
   });
   const ncts = [...new Set(centers.flatMap((c) => c.records.trials.map((t) => t.nct)))];
   return {
     contract: "trialmatch-prepared/v1",
     published: centers[0].records.published,
-    note: "Built from the centers' published records and frozen ClinicalTrials.gov text. No agent was called.",
+    note: "Built from snapshots of the centers' published records and frozen ClinicalTrials.gov text. No agent was called; a center may have published newer records since.",
     centers,
     rulesets: ncts.map((nct) => compileRecord(registry[nct])),
   };
@@ -140,7 +141,7 @@ function vaultCsp(origin) {
     "base-uri 'none'",
     `frame-ancestors ${origin}`,
     "worker-src 'none'",
-    "sandbox allow-scripts allow-downloads",
+    "sandbox allow-scripts allow-downloads allow-modals",
   ].join("; ");
 }
 

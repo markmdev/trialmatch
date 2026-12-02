@@ -23,7 +23,7 @@ const DELTAS = {
   },
   biomarker: {
     offer: "biomarker:NCT07100080:cohort-b",
-    expect: { before: { status: "Open", slots: "3 slots", visit: "first visit 20 Jan" }, after: { status: "Open", slots: "1 slot", visit: "first visit 27 Jan" } },
+    expect: { before: { status: "Open", slots: "4 slots", visit: "first visit 15 Jan" }, after: { status: "Open", slots: "1 slot", visit: "first visit 27 Jan" } },
     patch: (s) => {
       Object.assign(cohortOf(s, "NCT07100080", "cohort-b"), { slots_open: 1, first_visit: "2027-01-27" });
       memo(s, "B1", "NCT07100080 Cohort B (after third-generation TKI) has 1 pre-screen slot left, first visits from 27 January. Travel stipend up to $400 per screening visit.");
@@ -51,7 +51,7 @@ async function snapshot(browser, label) {
   const page = await context.newPage();
   await page.goto(`${o.trialmatch}/`);
   const vault = await vaultFrame(page);
-  await vault.waitForSelector('.finding[data-verdict="conflict"]');
+  await vault.waitForSelector('.finding[data-verdict="borderline"]');
   await allowAll(page);
   await enterKey(page, "otk_stub_local_proof_key_not_real");
   await page.waitForFunction(() => window.trialmatch.log.runs.length === 1, null, { timeout: 30_000 });
