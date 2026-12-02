@@ -1,0 +1,46 @@
+{
+ "nct": "NCT07100080",
+ "title": "Study of Izalontamab Brengitecan (BMS-986507) Versus Platinum-based Chemotherapy With or Without Amivantamab for EGFR-mutated Non-small Cell Lung Cancer After Failure of EGFR TKI Therapy (IZABRIGHT-Lung01)",
+ "status": "RECRUITING",
+ "study_type": "INTERVENTIONAL",
+ "phases": [
+  "PHASE2",
+  "PHASE3"
+ ],
+ "conditions": [
+  "Non-Small Cell Lung Cancer"
+ ],
+ "sponsor": "Bristol-Myers Squibb",
+ "last_update": "2026-11-12",
+ "sites": 187,
+ "sites_recruiting": 46,
+ "arms": [
+  {
+   "label": "Arm A",
+   "description": ""
+  },
+  {
+   "label": "Arm B",
+   "description": ""
+  },
+  {
+   "label": "Arm C",
+   "description": ""
+  },
+  {
+   "label": "Arm D",
+   "description": ""
+  },
+  {
+   "label": "Arm E",
+   "description": ""
+  }
+ ],
+ "eligibility": "Inclusion Criteria:\n\n* Non-squamous NSCLC, not amenable to treatment in curative intent.\n* Documented evidence of EGFR mutation (exon 19 deletion, L858R mutation).\n* Progressive disease on a 3rd-generation (such as osimertinib, furmonertinib, lazertinib,...) EGFR-TKI-based mono- or combination therapy regimen as the most recent line of therapy in an adjuvant, locally advanced, or metastatic treatment setting.\n* Eligible to receive a platinum-based doublet chemotherapy regimen (either cisplatin or carboplatin) in combination with pemetrexed with or without amivantamab.\n\nExclusion criteria:\n\n* Inadequate organ function and/or bone marrow reserve.\n* Leptomeningeal metastases or spinal cord compression.\n* Poorly controlled systemic medical conditions.\n* Other protocol-defined inclusion/exclusion criteria apply.",
+ "minimum_age": "18 Years",
+ "sex": "ALL",
+ "version_date": "2026-11-12",
+ "source": "https://clinicaltrials.gov/study/NCT07100080",
+ "fetched_at": "2026-12-02T10:15:16.262Z",
+ "eligibility_sha256": "c005f27cb74b7078de64bc97f1885db4b50261141df142968d4eb0137b1fd513"
+}

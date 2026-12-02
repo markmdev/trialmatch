@@ -1,0 +1,24 @@
+{
+  "name": "trialmatch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TrialMatch: oncology trial pre-screening across independent center agents, with the patient's report kept in the browser.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": {
+    "trial-node": "./trial-node/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node scripts/build.mjs origins.local.json",
+    "serve": "node scripts/serve.mjs origins.local.json",
+    "deploy": "node scripts/deploy.mjs origins.live.json"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438"
+  }
+}

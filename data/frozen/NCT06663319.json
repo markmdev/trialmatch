@@ -1,0 +1,50 @@
+{
+ "nct": "NCT06663319",
+ "title": "A Study of JNJ-89402638 for Metastatic Colorectal and Gastric Cancers",
+ "status": "RECRUITING",
+ "study_type": "INTERVENTIONAL",
+ "phases": [
+  "PHASE1"
+ ],
+ "conditions": [
+  "Colorectal Neoplasms",
+  "Gastrointestinal Neoplasms"
+ ],
+ "sponsor": "Janssen Research & Development, LLC",
+ "last_update": "2026-12-01",
+ "sites": 12,
+ "sites_recruiting": 12,
+ "arms": [
+  {
+   "label": "Part 1 (Dose Expansion)",
+   "description": "Participants with unresectable metastatic colorectal adenocarcinoma (mCRC) will receive JNJ-89402638 in Part 1 (Dose escalation) of the study and the dose levels will be escalated sequentially until the recommended Phase 2 Dose(s) (RP2D) and optimal route(s) of administration for JNJ-89402638 monotherapy have been identified."
+  },
+  {
+   "label": "Part 2 (Dose Expansion): Arm A",
+   "description": "Participants with mCRC will receive JNJ-89402638 at the RP2D(s) and route as determined in Part 1 as a monotherapy."
+  },
+  {
+   "label": "Part 2 (Dose Expansion): Arm B",
+   "description": "Participants with mCRC will receive JNJ-89402638 at the RP2D(s) determined in Part 1 along with bevacizumab or biosimilar."
+  },
+  {
+   "label": "Part 2 (Dose Expansion): Arm C",
+   "description": "Participants with mCRC will receive JNJ-89402638 at the RP2D(s) determined in Part 1 along with bevacizumab or biosimilar and FOLFOX."
+  },
+  {
+   "label": "Part 2 (Dose Expansion): Arm D",
+   "description": "Participants with mCRC will receive JNJ-89402638 at the RP2D(s) determined in Part 1 in combination with bevacizumab or biosimilar and FOLFIRI."
+  },
+  {
+   "label": "Part 2 (Dose Expansion): Arm E",
+   "description": "Participants with metastatic gastric adenocarcinoma (mGAC) will receive JNJ-89402638 at the RP2D(s) and route as determined in Part 1."
+  }
+ ],
+ "eligibility": "Inclusion Criteria:\n\n* For Part 1 (dose escalation), Part 2 (Arm A \\[JNJ-89402638 monotherapy\\]): Have histologically or cytologically confirmed diagnosis of colorectal adenocarcinoma (CRC) progressing after 2 or more prior lines of standard therapy in the metastatic/unresectable setting; For Part 2 Arm B (JNJ-89402638 + bevacizumab or biosimilar): Have histologically or cytologically confirmed diagnosis of CRC progressing after 2 or more prior lines of standard therapy in the metastatic/unresectable setting; For Part 2 Arm C (JNJ-89402638 + FOLFOX/bevacizumab or biosimilar): Have histologically or cytologically confirmed diagnosis of microsatellite stable (MSS) or proficient mismatch repair (pMMR) CRC progressing after 1 or more prior lines of standard therapy in the metastatic/unresectable setting. Participants must have previously received a fluoropyrimidine and irinotecan doublet (such as FOLFIRI); For Part 2 Arm D (JNJ-89402638 + FOLFIRI/bevacizumab or biosimilar): Have histologically or cytologically confirmed diagnosis of MSS or pMMR CRC progressing after 1 prior line of standard therapy in the metastatic/unresectable setting. Must not have received irinotecan previously for metastatic disease; For Part 2 Arm E (JNJ-89402638 monotherapy in mGAC): Have histologically or cytologically confirmed diagnosis of gastric adenocarcinoma or gastroesophageal junction adenocarcinoma progressing after 1 or more prior lines of standard therapy in the metastatic/unresectable setting\n* Have evaluable or measurable disease per response evaluation criteria in solid tumors (RECIST) version 1.1\n\n  1. Part 1: Must have either measurable or evaluable disease\n  2. Part 2: Must have at least 1 measurable lesion\n* Eastern Cooperative Oncology Group (ECOG) performance status of 0-1\n* Have an estimated or measured glomerular filtration rate (GFR) greater than or equal to (\\>=) 30 milliliter per minute (mL/min) based on modification of diet in renal disease (MDRD) 4-variable formula\n\nExclusion Criteria:\n\n* Active (new or progressive) brain metastases, leptomeningeal disease, or untreated spinal cord compression\n* Toxicity from prior anticancer therapy that has not resolved to Grade less than or equal to (\\<=)1 (except alopecia, vitiligo, Grade \\<= 2 peripheral neuropathy, or endocrinopathies that are stable on hormone replacement). For Part 2 Arm C: Grade 2 or higher peripheral neuropathy is considered exclusionary\n* Has a prior or concurrent second malignancy (other than the disease under study) unless natural history or treatment is unlikely to interfere with any study endpoints of safety or the efficacy of the study treatment\n* Received glucocorticoids (doses \\>10 mg/day prednisone or equivalent) within 7 days prior to the first dose of study drug\n* Received or plans to receive any live, attenuated vaccine within 4 weeks before the first dose of study treatment or within 4 weeks after the last dose of study treatment",
+ "minimum_age": "18 Years",
+ "sex": "ALL",
+ "version_date": "2026-12-01",
+ "source": "https://clinicaltrials.gov/study/NCT06663319",
+ "fetched_at": "2026-12-02T10:15:16.262Z",
+ "eligibility_sha256": "a0e091899a99af0f6e50c8f7af3b39b80d8f536b100013dad24b08180755c494"
+}

@@ -1,0 +1,29 @@
+{
+ "nct": "NCT06106802",
+ "title": "Lazertinib & Tepotinib for EGFR Mutant NSCLC in MET Overexpressed or Amplified Who Progressed After Lazertinib Treatment",
+ "status": "RECRUITING",
+ "study_type": "INTERVENTIONAL",
+ "phases": [
+  "PHASE2"
+ ],
+ "conditions": [
+  "Non-Small Cell Lung Cancer Metastatic"
+ ],
+ "sponsor": "Sehhoon Park",
+ "last_update": "2026-09-10",
+ "sites": 1,
+ "sites_recruiting": 1,
+ "arms": [
+  {
+   "label": "single arm",
+   "description": "Patients will be treated with Lazertinib + tepotinib based on the MET FISH results.\n\nLazertinib 240mg daily Tepotinib 500mg daily"
+  }
+ ],
+ "eligibility": "Inclusion Criteria:\n\n1. Histologically or cytologically confirmed locally advanced or metastatic non-small cell lung cancer which is not amenable to treatment with a curative aim (e.g., surgery or radiation)\n2. Confirmed EGFR mutations (exon 19 deletion, L858R) with acquired resistance after first-line lazertinib treatment (either partial response, complete response or stable disease last more than 6 months after initiation of Lazertinib) - patient can maintain the treatment with prior EGFR treatment as beyond progression until the patient start the treatment per this protocol\n3. First-line cytotoxic chemotherapy received as palliative treatment is acceptable after the failure of Lazertinib (Patients with disease progression after adjuvant or neoadjuvant chemotherapy within 6 months are eligible to participate)\n4. Patient with MET amplification FISH GCN ≥5 and/or MET/CEP7 ≥ 2 (If additional resistance mechanism to lazertinib, such as C797S, is observed with MET amplification, the recruitment needs to be discussed in advance with the principal investigator)\n5. Available tissue for MET FISH\n6. Age of 19 or more\n7. Performance status of Eastern Cooperative Oncology Group 0 to 2\n8. Expected minimum life expectancy of 12 weeks\n9. Adequate organ function\n\n   1. Absolute neutrophil count (ANC) ≥1500cells/mm3\n   2. Platelet count ≥100,000cells/mm3\n   3. Total bilirubin ≤1.5 x upper limit of normal(ULN)\n   4. Aspartate transaminase (AST) and alanine transaminase (ALT) ≤ 2.5 x ULN (or ≤5.0 x ULN, if liver metastasis is present)\n   5. Creatinine level ≤1.5 x upper limit of normal (ULN) or creatinine clearance ≥ 45mL/min (Calculated with Cockcroft- Gault equation)\n10. Available to provide the adequate tissue and blood for the genomic tests\n\n    \\- At least 20 unstained slide and 20 cc of blood at baseline and disease progression (If not, participant must be confirmed by the principal investigator\n11. Agreed to perform re-biopsy at the timepoint of disease progression\n12. Female subjects must either be of non-reproductive potential\n13. Subject willing and able to comply with the protocol\n14. Signed written informed consent\n\nExclusion Criteria:\n\n1. Previously treatment with any kind of EGFR TKI other than lazertinib\n2. All concurrent and/or other active malignant tumors requiring systemic therapy within 2 years prior to the initial administration of the investigational drug (However, the patient may participate if previous malignant tumor has been cured, and no further treatment is required)\n3. Uncontrolled central nervous system metastases\n4. Spinal cord compression, leptomeningeal carcinomatosis\n5. Uncontrolled systemic illness, including uncontrolled hypertension, active bleeding, or active infection\n6. Radiotherapy with a wide field of radiation within 2 weeks or radiotherapy with a limited field of radiation (localized radiotherapy or gamma knife surgery) for palliation within 1 week\n7. Any unresolved toxicities from prior therapy, greater than CTCAE grade 1\n8. Prior history of interstitial lung disease (ILD) or ILD like symptoms\n9. Mean QT interval corrected for heart rate (QTc) ≥ 470 ms\n10. No measurable lesion\n11. Unable to swallow the product due to refractory nausea, vomiting or chronic gastrointestinal disease",
+ "minimum_age": "19 Years",
+ "sex": "ALL",
+ "version_date": "2026-09-10",
+ "source": "https://clinicaltrials.gov/study/NCT06106802",
+ "fetched_at": "2026-12-02T10:15:16.262Z",
+ "eligibility_sha256": "21998654f872521acd0b725cdd7ad7bae7e664a06c9a0d9762b7e89e52bbdf5b"
+}

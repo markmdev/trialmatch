@@ -1,0 +1,37 @@
+{
+ "nct": "NCT06109558",
+ "title": "The Efficacy and Safety of LMV-12 Combined With Osimertinib in NSCLC",
+ "status": "RECRUITING",
+ "study_type": "INTERVENTIONAL",
+ "phases": [
+  "PHASE1",
+  "PHASE2"
+ ],
+ "conditions": [
+  "Non Small Cell Lung Cancer",
+  "RET Gene Mutation",
+  "MET Amplification",
+  "EGF-R Positive Non-Small Cell Lung Cancer"
+ ],
+ "sponsor": "Hunan Province Tumor Hospital",
+ "last_update": "2024-05-30",
+ "sites": 1,
+ "sites_recruiting": 1,
+ "arms": [
+  {
+   "label": "Cohort A",
+   "description": "Patients with MET amplication（by FISH, NGS or IHC）"
+  },
+  {
+   "label": "Cohort B",
+   "description": "Patients with RET fusion."
+  }
+ ],
+ "eligibility": "Inclusion Criteria:\n\n* Eligible subjects selected for this study must meet all of the following criteria:\n\n  1. Sign written informed consent before implementing any trial-related procedures;\n  2. Age ≥18 years old;\n  3. No limit on the gender;\n  4. Histological or cytological confirmed advanced or metastatic non-small cell lung cancer, ineligible for radical surgery, relapse after failure of previous treatment with first-line (including first, second, and third generation)EGFR inhibitors.\n\n     Cohort A：MET amplification,(by FISH, NGS or IHC) Cohort B：RET fusion.\n  5. Laboratory tests for organ function levels must meet the following requirements:\n\n     1. Absolute neutrophil count ≥ 1.5 × 109/L;\n     2. Platelet count ≥ 100 × 109/L;\n     3. Hemoglobin ≥ 9 g/dL;\n     4. Bilirubin ≤1.5 times ULN; e) AST and ALT ≤2.5 times ULN (total bilirubin ≤3 times the upper limit of normal and AST and ALT ≤5 times the upper limit of normal are permitted if hepatic metastases are present);\n\n     f) Serum creatinine ≤ 1.5 times ULN or creatinine clearance ≥ 60 mL/min (according to the Cockcroft-Gault formula);\n  6. For premenopausal women of childbearing potential a pregnancy test must be performed within 7 days prior to initiation of treatment, a serum pregnancy test must be negative, and they must be non-lactating; all enrolled patients (whether male or female) should use adequate barrier contraception throughout the treatment period and for 3 months after completion of treatment.\n\nExclusion Criteria:\n\n1. Subjects treated with CYP isozyme inducers or inhibitors (see Appendix 4 for details) within 3 weeks prior to enrollment;\n2. Pregnant or lactating women;\n3. History of immunodeficiency or other acquired, congenital immunodeficiency diseases;\n4. Patients with prior bone marrow transplantation or prior solid organ transplantation;\n5. Patients with a combination of gastrointestinal perforation, gastrointestinal fistula, or non-gastrointestinal fistula;\n6. Prior history of interstitial lung disease, drug-induced interstitial lung disease, radiation pneumonitis requiring steroid therapy, or any evidence of clinically active interstitial lung disease.\n7. Hepatitis B, hepatitis C, or human immunodeficiency virus (HIV-positive). Hepatitis B is eligible for this study at \\<500 IU/mL (or 2500 cps/mL) by quantitative HBV-DNA testing, and hepatitis C (HCV) antibody-positive patients are eligible for this study only if the polymerase chain reaction shows HCV RNA negativity;\n8. Fulfillment of any of the following cardiac criteria: (i) Bazetts' mean corrected QT interval (QTc) derived from electrocardiogram (ECG) examination at rest \\>470 msec (women) or \\>450 msec (men) (in the case of the 1st abnormality, retested once within 48 h and calculated by averaging the results of the 2 times); and (ii) a wide variety of clinically significant rhythmic, conduction, and resting ECG morphologic Abnormalities, such as complete left bundle branch block, grade III conduction block, grade II conduction block, PR interval \\>250 msec; (iii) Myocardial ischemia or myocardial infarction of grade I or higher, or congestive heart failure of grade ≥2 (New York Heart Association (NYHA) classification); (iv) Factors that may increase the risk of prolongation of QTc or the risk of arrhythmic events, such as coronary artery disease, heart failure hypokalemia, congenital long QT syndrome, family history of a first-degree relative with long QT syndrome or sudden unexplained death before the age of 40, and ongoing use of any medication known to prolong the QT interval;",
+ "minimum_age": "18 Years",
+ "sex": "ALL",
+ "version_date": "2024-05-30",
+ "source": "https://clinicaltrials.gov/study/NCT06109558",
+ "fetched_at": "2026-12-02T10:15:16.262Z",
+ "eligibility_sha256": "31752f76ac0578d5c8e3ca278feab5c48f0b7ad5338fd8fce9c4ffac841b961e"
+}

@@ -1,0 +1,34 @@
+{
+ "nct": "NCT07793253",
+ "title": "Phase 2 Study of Daraxonrasib in Recurrent KRAS-Mutant Biliary Tract Cancer",
+ "status": "RECRUITING",
+ "study_type": "INTERVENTIONAL",
+ "phases": [
+  "PHASE2"
+ ],
+ "conditions": [
+  "Biliary Tract Cancers",
+  "Intrahepatic Cholangiocarcinoma (Icc)",
+  "Extrahepatic Cholangiocarcinoma",
+  "Gallbladder Carcinoma",
+  "Ampulla of Vater Carcinoma",
+  "Ampullary Carcinoma"
+ ],
+ "sponsor": "Sidney Kimmel Comprehensive Cancer Center at Johns Hopkins",
+ "last_update": "2026-12-01",
+ "sites": 1,
+ "sites_recruiting": 1,
+ "arms": [
+  {
+   "label": "Daraxonrasib",
+   "description": ""
+  }
+ ],
+ "eligibility": "Inclusion Criteria:\n\n* Unresectable locally advanced or metastatic histologically or cytologically confirmed biliary tract cancer\n* Must have documented disease progression or intolerance of one prior systemic chemotherapy regimen (with or without immunotherapy) for unresectable and/or advanced stage disease.\n* Age ≥ 18 years\n* Eastern Cooperative Oncology Group (ECOG) performance status 0 - 1.\n* Have measurable disease based on RECIST 1.1.\n* Documented KRAS mutation\n* Adequate organ and marrow function defined by study-specified laboratory tests and procedures.\n* Willingness to provide serial tissue and blood samples for mandatory translational research.\n* Evidence of post-menopausal status or a negative pregnancy test in women of childbearing potential (WOCBP).\n* All participants must agree to use acceptable form of birth control while on study.\n* Ability to take oral medications and willingness to keep daily adherence record in a medication diary.\n* Must understand the study regimen, its requirements, risks and discomforts and is able and willing to sign the informed consent form in accordance with regulatory and institutional guidelines.\n\nExclusion Criteria:\n\n* Any systemic anti-cancer therapy for advanced BTC within 3 weeks of enrollment or 5 half-lives of the drug, whichever is shorter.\n* Prior treatment with any KRAS, RTK, or MEK inhibitor or other RAS-pathway targeting signal transduction inhibitor agents\n* Major surgery, extended field radiotherapy, or local regional therapy within 4 weeks from first dose of study drug, limited field radiotherapy within 2 weeks of first dose, or failure to recover from side effects of these prior therapies\n* Known additional malignancy that is progressing and requires active treatment.\n* Receiving concomitant medications that interfere with Daraxonrasib.\n* Significant cardiovascular disease.\n* Significant cardiac conduction abnormalities.\n* Impaired gastrointestinal function.\n* Active autoimmune disease\n* Clinically active ascites.\n* Active uncontrolled infection requiring systemic therapy within 72 hours prior to C1D1.\n* Known history of human immunodeficiency virus (HIV).\n* Active or chronic hepatitis B or hepatitis C.\n* Known history of central nervous system (CNS) metastases and/or history of uncontrolled seizures.\n* Any uncontrolled acute or chronic medical illness.\n* History or current evidence of any condition, therapy, or laboratory abnormality that might confound the results of the study, interfere with the subject's participation for the full duration of the study, or is not in the best interest of the subject to participate, in the opinion of the treating investigator.\n* Pregnant or breastfeeding\n* Patient is unwilling or unable to follow the study schedule for any reason.\n* Has known psychiatric or substance use disorder that would interfere with cooperation with the requirements of the trial.",
+ "minimum_age": "18 Years",
+ "sex": "ALL",
+ "version_date": "2026-12-01",
+ "source": "https://clinicaltrials.gov/study/NCT07793253",
+ "fetched_at": "2026-12-02T10:15:16.262Z",
+ "eligibility_sha256": "f9e8ea1877b8bee6fd113940497a399714611eaa2b3220da5c0df74ad422ab3a"
+}

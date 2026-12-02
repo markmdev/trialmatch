@@ -1,0 +1,29 @@
+{
+ "nct": "NCT06864624",
+ "title": "Perioperative Treatment of Sunvozertinib in Stage II-IIIB NSCLC",
+ "status": "RECRUITING",
+ "study_type": "INTERVENTIONAL",
+ "phases": [
+  "PHASE2"
+ ],
+ "conditions": [
+  "NSCLC"
+ ],
+ "sponsor": "Tang-Du Hospital",
+ "last_update": "2025-07-25",
+ "sites": 3,
+ "sites_recruiting": 1,
+ "arms": [
+  {
+   "label": "sunvozertinib",
+   "description": "Patients will receive neoadjuvant sunvozertinib for 12 weeks, and continue adjuvant sunvozertinib after surgery until disease relapse, unacceptable toxicity, or the end of 2-years adjuvant treatment."
+  }
+ ],
+ "eligibility": "Inclusion Criteria:\n\n1. Patients must understand the requirements and content of the clinical trial and provide a handwritten signed and dated informed consent.\n2. Age ≥ 18 years old.\n3. Non-small cell lung cancer confirmed by histopathology or cytology, clinical stage II, IIIA or IIIB (N2) assessed by the investigator according to AJCC 8th edition.\n4. EGFR exon 20 insertion mutation confirmed by an approved local laboratory.\n5. No disease progression in the past two weeks of signing the informed consent form and a score of 0-1 according to the ECOG criteria, and no significant progression within 2 weeks before the first dose.\n6. At least one measurable target lesion according to RECIST v1.1.\n7. Adequate bone marrow and other organ reserve:\n\n   * Absolute neutrophil count (ANC) ≥ 1.5 × 109/L\n   * Platelets ≥ 100 × 109/L\n   * Hemoglobin ≥ 9 g/dL\n   * Total bilirubin ≤ 1.5 ×ULN; in patients with Gilbert syndrome, total bilirubin ≤ 3 × ULN\n   * ALT≤ 2.5 × ULN and AST≤ 2.5 × ULN\n   * Creatinine ≤ 1.5 × ULN, and creatinine clearance calculated the Cockcroft-Gault method ≥ 60 mL/min\n   * International normalized ratio (INR) ≤ 1.5 × ULN\n   * Partial thromboplastin time (APTT) ≤ 1.5 × ULN\n8. Male patients who wish to have children should use barrier contraception (such as condoms) during the clinical trial period and 6 months after the last dose. Male patients should not donate sperm during the clinical trial period and 6 months after the last dose.\n9. Female patients should take contraceptive measures from the start of screening to the 6 weeks after last dose, should not breastfeed, and should have a negative pregnancy test (blood or urine β-human chorionic gonadotropin) at screening.\n\nExclusion Criteria:\n\n1. Patients who have received the following treatments must be excluded:\n\n   * Any systemic anti-tumor treatment, including radiotherapy;\n   * Other drugs in the development stage, if the medication does not exceed 28 days and has not undergone any tumor assessment, the medication must be stopped for more than 5 half-lives and the patient can be enrolled after consultation with the investigator.\n   * Traditional Chinese medicine and other drugs with strong P450 (CYP)3A4 inhibitory or inducing effects are currently being used or cannot be stopped. There must be a washout period of at least 1 week before the first dose.\n2. A history of other malignant tumors other than lung cancer within 2 years (except for basal cell carcinoma of the skin or in situ cervical cancer that has been adequately treated and has no evidence of recurrence during the screening period).\n3. Before the first dose, there are adverse events of CTCAE \\> 1 grade (except for any degree of alopecia) caused by previous treatment (such as diagnostic puncture, use of other drugs, etc.).\n4. History of stroke or intracranial hemorrhage within 6 months before the first dose.\n5. According to the investigator's judgment, the presence of any severe or poorly controlled systemic disease, including any of the following poorly controlled heart-related diseases or abnormalities:\n\n   * The resting electrocardiogram shows a calibrated QTc interval (QTcF) \\> 470 msec\n   * The resting electrocardiogram shows any serious abnormalities in heart rhythm, conduction or pattern, such as complete left bundle branch block, third-degree heart block, second-degree heart block, PR interval \\> 250 msec\n   * Any factors that can cause QTcF prolongation or arrhythmia, such as heart failure, hypokalemia, congenital long QT syndrome, family history of QT syndrome or other sudden death diseases under 40 years old, or other diseases known to cause QT prolongation\n   * Suffering from atrial fibrillation (except for drug-induced and recovered after discontinuation of the drug)\n   * Myocardial infarction within 6 months before the first dose, New York Heart Association grade 2 congestive heart failure, or arrhythmias that are not well controlled by drugs\n6. Patients with a history of interstitial lung disease, drug-induced interstitial lung disease, radiation pneumonitis requiring steroid hormone treatment, or any clinically active interstitial lung disease, or immune pneumonitis caused by immunotherapy.\n7. Patients with refractory nausea and vomiting, chronic gastrointestinal diseases, difficulty in swallowing medication, or previous intestinal resection that prevents adequate absorption of sunvozertinib.\n8. Women who are breastfeeding or pregnant.\n9. Patients who are allergic to the drug components of sunvozertinib.\n10. Patients who are assessed by the investigator as being unable to undergo clinical trials, unable to tolerate surgery, or who may lack compliance with clinical trials should not participate in this study.",
+ "minimum_age": "18 Years",
+ "sex": "ALL",
+ "version_date": "2025-07-25",
+ "source": "https://clinicaltrials.gov/study/NCT06864624",
+ "fetched_at": "2026-12-02T10:15:16.262Z",
+ "eligibility_sha256": "d7e4b8ae7cc7325949c5e996c673f515d31b798def7d7b04ea4a476dbff7f185"
+}
