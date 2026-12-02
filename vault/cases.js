@@ -1,5 +1,6 @@
 const common = {
   as_of: "2026-12-02",
+  tumor: { site: "lung", histology: "nsclc", label: "NSCLC" },
   genomics: {
     tested_genes: ["EGFR", "KRAS", "ALK", "ROS1", "MET", "RET", "BRAF", "ERBB2"],
     detected: [

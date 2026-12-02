@@ -1,6 +1,7 @@
 import { addDays, compare, daysBetween, holds, isDecimal, multiply } from "./decimal.js";
 import { ANALYTES, canonical } from "./units.js";
-import { describe, matchesAlteration } from "./variants.js";
+import { EXONS, describe, matchesAlteration } from "./variants.js";
+import { tumorCheck } from "./tumor.js";
 
 export const T = "true";
 export const F = "false";
@@ -16,7 +17,7 @@ const and = (values) => (values.includes(F) ? F : values.includes(U) ? U : T);
 const or = (values) => (values.includes(T) ? T : values.includes(U) ? U : F);
 const negate = (value) => (value === T ? F : value === F ? T : U);
 const OP_TEXT = { ">=": "≥", ">": ">", "<=": "≤", "<": "<" };
-const result = (value, why, used = []) => ({ value, why, used });
+const result = (value, why, used = [], finding) => ({ value, why, used, ...(finding ? { finding } : {}) });
 
 const ANCHOR_LABEL = { registration: "registration", enrollment: "enrollment", first_dose: "first dose", randomization: "randomization" };
 
@@ -35,54 +36,60 @@ function lab(rule, profile) {
   const methods = rule.methods?.length ? ` (${rule.methods.map((m) => METHOD[m]).join(" or ")})` : "";
   const threshold = rule.unit === "xULN" ? `${OP_TEXT[rule.op]} ${rule.value} × ULN` : `${OP_TEXT[rule.op]} ${rule.value}${rule.unit ? ` ${unitText(rule.unit)}` : ""}${methods}`;
   const fact = facts[rule.analyte];
+  const base = { kind: "lab", analyte: rule.analyte, label, operator: rule.op, threshold: rule.value, unit: rule.unit, methods: rule.methods ?? [] };
+  const seen = (extra) => ({ ...base, value: fact.value, value_unit: fact.unit ?? "", method: fact.method ?? null, ...extra });
   if (!fact) {
-    if (rule.analyte === "crcl" && facts.egfr_rate) return result(U, `Needs creatinine clearance ${threshold}; only an eGFR is on file (${facts.egfr_rate.value} ${unitText(facts.egfr_rate.unit)}, ${METHOD[facts.egfr_rate.method] ?? facts.egfr_rate.method}), which is a different measure`);
-    if (rule.analyte === "egfr_rate" && facts.crcl) return result(U, `Needs an eGFR ${threshold}; only a creatinine clearance is on file (${facts.crcl.value} ${unitText(facts.crcl.unit)}), which is a different measure`);
-    return result(U, `No confirmed ${label.toLowerCase()} on file (needs ${threshold})`);
+    if (rule.analyte === "crcl" && facts.egfr_rate) return result(U, `Needs creatinine clearance ${threshold}; only an eGFR is on file (${facts.egfr_rate.value} ${unitText(facts.egfr_rate.unit)}, ${METHOD[facts.egfr_rate.method] ?? facts.egfr_rate.method}), which is a different measure`, [], { ...base, value: null, value_unit: null, method: null });
+    if (rule.analyte === "egfr_rate" && facts.crcl) return result(U, `Needs an eGFR ${threshold}; only a creatinine clearance is on file (${facts.crcl.value} ${unitText(facts.crcl.unit)}), which is a different measure`, [], { ...base, value: null, value_unit: null, method: null });
+    return result(U, `No confirmed ${label.toLowerCase()} on file (needs ${threshold})`, [], { ...base, value: null, value_unit: null, method: null });
   }
   const observed = `${fact.value}${fact.unit ? ` ${unitText(fact.unit)}` : ""}${fact.method ? ` (${METHOD[fact.method] ?? fact.method})` : ""}`;
-  if (["crcl", "egfr_rate"].includes(rule.analyte) && !methodOk(rule, fact)) return result(U, `${label} ${observed} was not measured the way the protocol names (${threshold})`, [rule.analyte]);
+  if (["crcl", "egfr_rate"].includes(rule.analyte) && !methodOk(rule, fact)) return result(U, `${label} ${observed} was not measured the way the protocol names (${threshold})`, [rule.analyte], seen());
   let have;
   let need;
   let limitText = "";
   if (rule.unit === "xULN") {
-    if (!fact.uln) return result(U, `${label} ${observed} has no upper limit of normal on file (needs ${threshold})`, [rule.analyte]);
+    if (!fact.uln) return result(U, `${label} ${observed} has no upper limit of normal on file (needs ${threshold})`, [rule.analyte], seen());
     have = fact.value;
     need = multiply(rule.value, fact.uln);
     limitText = ` (${rule.value} × ULN ${fact.uln} = ${need} ${fact.unit})`;
   } else {
     const h = canonical(rule.analyte, fact.value, fact.unit ?? "");
     const n = canonical(rule.analyte, rule.value, rule.unit);
-    if (h.unit !== n.unit) return result(U, `${label} ${observed} is in a unit this check does not convert (needs ${threshold})`, [rule.analyte]);
+    if (h.unit !== n.unit) return result(U, `${label} ${observed} is in a unit this check does not convert (needs ${threshold})`, [rule.analyte], seen());
     have = h.value;
     need = n.value;
   }
   const ok = holds(have, rule.op, need);
-  return result(ok ? T : F, ok ? `${label} ${observed} meets ${threshold}${limitText}` : `${label} ${observed} — needs ${threshold}${limitText}`, [rule.analyte]);
+  const compared = { value: have, threshold: need, unit: rule.unit === "xULN" ? fact.unit ?? "" : canonical(rule.analyte, rule.value, rule.unit).unit, ...(rule.unit === "xULN" ? { uln: fact.uln } : {}) };
+  return result(ok ? T : F, ok ? `${label} ${observed} meets ${threshold}${limitText}` : `${label} ${observed} — needs ${threshold}${limitText}`, [rule.analyte], seen({ compared }));
 }
 
 function variant(rule, profile) {
   const genomics = profile.genomics ?? { tested_genes: [], detected: [] };
   const wanted = rule.any_of.map((a) => describe(rule.gene, a)).join(" or ");
+  const ofGene = genomics.detected.filter((d) => d.gene === rule.gene);
+  const exons = (ids) => (rule.gene === "EGFR" ? [...new Set(ids.map((id) => EXONS[id]).filter(Boolean))] : []);
+  const finding = (found, extra = {}) => ({ kind: "variant", gene: rule.gene, found: found.map((d) => d.alteration), found_detail: found.map((d) => d.detail ?? null), tested: genomics.tested_genes.includes(rule.gene), required: [...rule.any_of], exon: exons(found.map((d) => d.alteration))[0] ?? null, required_exons: exons(rule.any_of), ...extra });
   if (rule.specimen && profile.facts?.specimen?.value !== rule.specimen) {
-    if (!profile.facts?.specimen) return result(U, `${wanted} must be found in ${rule.specimen}; the report's specimen type is not on file`, ["genomics"]);
+    if (!profile.facts?.specimen) return result(U, `${wanted} must be found in ${rule.specimen}; the report's specimen type is not on file`, ["genomics"], finding(ofGene));
   }
   const hits = genomics.detected.filter((d) => d.gene === rule.gene && rule.any_of.some((a) => matchesAlteration(a, d.alteration)));
   if (hits.length) {
     if (rule.min_copy_number) {
       const cn = hits.find((h) => h.copy_number && isDecimal(h.copy_number));
-      if (!cn) return result(U, `${wanted} needs copy number ≥ ${rule.min_copy_number}; none on file`, ["genomics"]);
+      if (!cn) return result(U, `${wanted} needs copy number ≥ ${rule.min_copy_number}; none on file`, ["genomics"], finding(hits));
       const ok = compare(cn.copy_number, rule.min_copy_number) >= 0;
-      return result(ok ? T : F, `${wanted} copy number ${cn.copy_number} ${ok ? "meets" : "is below"} ${rule.min_copy_number}`, ["genomics"]);
+      return result(ok ? T : F, `${wanted} copy number ${cn.copy_number} ${ok ? "meets" : "is below"} ${rule.min_copy_number}`, ["genomics"], finding(hits, { copy_number: cn.copy_number, min_copy_number: rule.min_copy_number }));
     }
-    if (rule.specimen && profile.facts?.specimen?.value !== rule.specimen) return result(U, `${wanted} found, but in ${profile.facts.specimen.value}, not ${rule.specimen}`, ["genomics"]);
-    return result(T, `${hits.map((h) => describe(h.gene, h.alteration)).join(", ")} documented`, ["genomics"]);
+    if (rule.specimen && profile.facts?.specimen?.value !== rule.specimen) return result(U, `${wanted} found, but in ${profile.facts.specimen.value}, not ${rule.specimen}`, ["genomics"], finding(hits));
+    return result(T, `${hits.map((h) => describe(h.gene, h.alteration)).join(", ")} documented`, ["genomics"], finding(hits));
   }
   if (genomics.tested_genes.includes(rule.gene)) {
-    const found = genomics.detected.filter((d) => d.gene === rule.gene).map((d) => describe(d.gene, d.alteration));
-    return result(F, `${rule.gene} was tested: ${found.length ? found.join(", ") : "no alteration reported"}; not ${wanted}`, ["genomics"]);
+    const found = ofGene.map((d) => describe(d.gene, d.alteration));
+    return result(F, `${rule.gene} was tested: ${found.length ? found.join(", ") : "no alteration reported"}; not ${wanted}`, ["genomics"], finding(ofGene));
   }
-  return result(U, `${rule.gene} is not on the tested panel, so ${wanted} not found is not a negative result`, ["genomics"]);
+  return result(U, `${rule.gene} is not on the tested panel, so ${wanted} not found is not a negative result`, ["genomics"], finding([]));
 }
 
 function therapyMatches(item, rule) {
@@ -96,9 +103,10 @@ function priorTherapy(rule, profile) {
   const except = (rule.except_agents ?? []).map((a) => a.toLowerCase());
   const hits = history.items.filter((item) => therapyMatches(item, rule) && !except.includes(item.agent.toLowerCase()));
   const what = `${rule.class}${except.length ? ` other than ${rule.except_agents.join(", ")}` : ""}`;
-  if (hits.length) return result(T, `Prior ${what}: ${hits.map((h) => h.agent).join(", ")}`, ["therapies"]);
-  if (history.history_complete) return result(F, `Confirmed complete treatment history has no ${what}`, ["therapies"]);
-  return result(U, `No ${what} in the report, but the treatment history is not confirmed complete`, ["therapies"]);
+  const finding = { kind: "therapy", class: rule.class, except: rule.except_agents ?? [], agents: hits.map((h) => h.agent), history_complete: history.history_complete };
+  if (hits.length) return result(T, `Prior ${what}: ${hits.map((h) => h.agent).join(", ")}`, ["therapies"], finding);
+  if (history.history_complete) return result(F, `Confirmed complete treatment history has no ${what}`, ["therapies"], finding);
+  return result(U, `No ${what} in the report, but the treatment history is not confirmed complete`, ["therapies"], finding);
 }
 
 function mostRecentProgression(rule, profile) {
@@ -107,10 +115,11 @@ function mostRecentProgression(rule, profile) {
   const latest = [...history.items].sort((a, b) => String(b.start).localeCompare(String(a.start)))[0];
   const matches = latest.class === rule.class && (rule.generation === undefined || latest.generation === rule.generation);
   const what = `${rule.generation ? `generation-${rule.generation} ` : ""}${rule.class}`;
-  if (!history.history_complete && !matches) return result(U, `Latest line on file is ${latest.agent}; history not confirmed complete`, ["therapies"]);
-  if (!matches) return result(F, `Most recent line is ${latest.agent}, not a ${what}`, ["therapies"]);
-  if (latest.outcome !== "progression") return result(U, `Most recent line ${latest.agent} has no documented progression`, ["therapies"]);
-  return result(T, `Most recent line ${latest.agent} (${what}) ended with documented progression`, ["therapies"]);
+  const finding = { kind: "progression", class: rule.class, generation: rule.generation ?? null, agent: latest.agent, outcome: latest.outcome ?? null, end: latest.end ?? null };
+  if (!history.history_complete && !matches) return result(U, `Latest line on file is ${latest.agent}; history not confirmed complete`, ["therapies"], finding);
+  if (!matches) return result(F, `Most recent line is ${latest.agent}, not a ${what}`, ["therapies"], finding);
+  if (latest.outcome !== "progression") return result(U, `Most recent line ${latest.agent} has no documented progression`, ["therapies"], finding);
+  return result(T, `Most recent line ${latest.agent} (${what}) ended with documented progression`, ["therapies"], finding);
 }
 
 function washout(rule, profile, context) {
@@ -138,23 +147,28 @@ function washout(rule, profile, context) {
   return result(U, `${gap} days since the last ${what}: outside ${rule.days} days, but the 5-half-life window may be longer and the drug's half-life is not on file`, ["therapies"]);
 }
 
+const lead = (parts) => {
+  const found = parts.find((p) => p.finding);
+  return found ? { finding: found.finding } : {};
+};
+
 export function evaluateNode(node, profile, context = {}) {
   switch (node.type) {
     case "all": {
       const parts = node.children.map((c) => evaluateNode(c, profile, context));
       const value = and(parts.map((p) => p.value));
       const deciding = value === T ? parts : parts.filter((p) => p.value === value);
-      return { value, why: deciding.map((p) => p.why).join("; "), parts };
+      return { value, why: deciding.map((p) => p.why).join("; "), parts, ...lead(deciding) };
     }
     case "any": {
       const parts = node.children.map((c) => evaluateNode(c, profile, context));
       const value = or(parts.map((p) => p.value));
       const deciding = value === F ? parts : parts.filter((p) => p.value === value);
-      return { value, why: deciding.map((p) => p.why).join(value === F ? "; and " : "; or "), parts };
+      return { value, why: deciding.map((p) => p.why).join(value === F ? "; and " : "; or "), parts, ...lead(deciding) };
     }
     case "not": {
       const inner = evaluateNode(node.child, profile, context);
-      return { value: negate(inner.value), why: `not (${inner.why})`, parts: [inner] };
+      return { value: negate(inner.value), why: `not (${inner.why})`, parts: [inner], ...lead([inner]) };
     }
     case "lab": return lab(node, profile);
     case "variant": return variant(node, profile);
@@ -169,7 +183,7 @@ export function evaluateNode(node, profile, context = {}) {
     case "discretion": {
       const inner = evaluateNode(node.condition, profile, context);
       if (inner.value === T) return result(U, `Investigator exception may apply: ${node.text}`);
-      return { value: inner.value === F ? F : U, why: inner.value === F ? `Exception does not apply (${inner.why})` : `Exception unresolved (${inner.why})`, parts: [inner] };
+      return { value: inner.value === F ? F : U, why: inner.value === F ? `Exception does not apply (${inner.why})` : `Exception unresolved (${inner.why})`, parts: [inner], ...lead([inner]) };
     }
     case "cohorts": {
       const names = Object.keys(node.branches);
@@ -181,8 +195,8 @@ export function evaluateNode(node, profile, context = {}) {
       }
       const parts = names.map((n) => ({ name: n, ...evaluateNode(node.branches[n], profile, context) }));
       const values = new Set(parts.map((p) => p.value));
-      if (values.size === 1) return { value: parts[0].value, why: parts.map((p) => `${p.name}: ${p.why}`).join("; "), parts };
-      return { value: U, why: `Depends on the cohort — ${parts.map((p) => `${p.name}: ${p.why}`).join("; ")}`, parts };
+      if (values.size === 1) return { value: parts[0].value, why: parts.map((p) => `${p.name}: ${p.why}`).join("; "), parts, ...lead(parts) };
+      return { value: U, why: `Depends on the cohort — ${parts.map((p) => `${p.name}: ${p.why}`).join("; ")}`, parts, ...lead(parts) };
     }
     case "requirement": return result(U, `Not checkable from the report: ${node.text}`);
     default: throw new Error(`Unknown rule type ${node.type}`);
@@ -197,7 +211,7 @@ export function judge(criterion, profile, context = {}) {
   const evaluated = evaluateNode(criterion.rule, profile, context);
   const met = criterion.section === "exclusion" ? negate(evaluated.value) : evaluated.value;
   const outcome = met === T ? "clear" : met === F ? "conflict" : "unknown";
-  return { ...base, outcome, why: evaluated.why };
+  return { ...base, outcome, why: evaluated.why, ...(evaluated.finding ? { finding: evaluated.finding } : {}) };
 }
 
 export function screen(ruleset, profile, context = {}) {
@@ -205,13 +219,15 @@ export function screen(ruleset, profile, context = {}) {
     ? `Rules were compiled from the ${ruleset.version_date} record; ClinicalTrials.gov now shows ${context.current_version}. Recompile before relying on this check.`
     : null;
   const judged = ruleset.criteria.map((c) => judge(c, profile, { ...context, stale }));
-  const conflicts = judged.filter((j) => j.outcome === "conflict");
-  const unknowns = judged.filter((j) => j.outcome === "unknown");
-  const clears = judged.filter((j) => j.outcome === "clear");
+  const tumor = tumorCheck(ruleset, profile, stale);
+  const checked = tumor ? [tumor, ...judged] : judged;
+  const conflicts = checked.filter((j) => j.outcome === "conflict");
+  const unknowns = checked.filter((j) => j.outcome === "unknown");
+  const clears = checked.filter((j) => j.outcome === "clear");
   const unchecked = judged.filter((j) => j.outcome === "unchecked");
   const bearing = ruleset.criteria.filter((c) => c.touches?.length);
   const verdict = conflicts.length ? "conflict" : unknowns.length || bearing.length || !clears.length ? "unknown" : "clear";
-  return { nct: ruleset.nct, version_date: ruleset.version_date, verdict, label: LABELS[verdict], conflicts, unknowns, clears, unchecked, bearing: bearing.map((c) => c.id), judged };
+  return { nct: ruleset.nct, version_date: ruleset.version_date, verdict, label: LABELS[verdict], conflicts, unknowns, clears, unchecked, bearing: bearing.map((c) => c.id), judged, tumor };
 }
 
 export function screenSpan(ruleset, profile, span, context = {}) {

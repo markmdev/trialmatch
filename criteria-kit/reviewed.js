@@ -44,6 +44,14 @@ export const REVIEWED = {
       },
     },
   ],
+  NCT06908304: [
+    { clause: "○ Creatinine clearance (CrCl) ≥ 60 mL/min calculated by the Cockcroft-Gault formula using actual body weight (see Table 18) or 24-hour urine collection.", note: BUILDER, rule: crcl(">=", "60", ["cockcroft-gault", "measured-24h"]) },
+    {
+      clause: "5. Prior treatment with a targeted therapy for an epidermal growth factor receptor (EGFR) mutation.",
+      note: BUILDER,
+      rule: { type: "any", children: [{ type: "prior_therapy", class: "EGFR-TKI" }, { type: "requirement", text: "another targeted therapy for an EGFR mutation, such as an EGFR antibody" }] },
+    },
+  ],
   NCT07793253: [
     { clause: "* Any systemic anti-cancer therapy for advanced BTC within 3 weeks of enrollment or 5 half-lives of the drug, whichever is shorter.", note: BUILDER, rule: { type: "washout", class: "systemic-anticancer", days: 21, anchor: "enrollment", window: "shorter_of_half_lives" } },
   ],

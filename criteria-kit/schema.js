@@ -87,11 +87,13 @@ export function checkNode(node, path = "rule", depth = 0) {
 
 export function checkRuleset(ruleset) {
   if (!ruleset || ruleset.contract !== RULESET_VERSION) throw new Error(`Rules must be ${RULESET_VERSION}`);
-  only(ruleset, ["contract", "nct", "version_date", "eligibility_sha256", "source", "criteria", "cohort_labels"], "ruleset");
+  only(ruleset, ["contract", "nct", "version_date", "eligibility_sha256", "source", "criteria", "cohort_labels", "conditions"], "ruleset");
   if (!/^NCT\d{8}$/.test(ruleset.nct)) fail("ruleset.nct", "bad NCT ID");
   if (!DATE.test(ruleset.version_date)) fail("ruleset.version_date", "bad date");
   if (!/^[0-9a-f]{64}$/.test(ruleset.eligibility_sha256)) fail("ruleset.eligibility_sha256", "bad hash");
   text(ruleset.source, "ruleset.source", 200);
+  if (ruleset.conditions !== undefined && (!Array.isArray(ruleset.conditions) || ruleset.conditions.length > 40)) fail("ruleset.conditions", "bad list");
+  ruleset.conditions?.forEach((c, i) => text(c, `ruleset.conditions[${i}]`, 300));
   if (!Array.isArray(ruleset.criteria) || ruleset.criteria.length > 400) fail("ruleset.criteria", "bad list");
   ruleset.criteria.forEach((c, i) => {
     const path = `ruleset.criteria[${i}]`;

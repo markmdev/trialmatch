@@ -531,6 +531,7 @@ export function compileRecord(record, reviewed = REVIEWED[record.nct] ?? []) {
     version_date: record.version_date ?? record.last_update,
     eligibility_sha256: record.eligibility_sha256,
     source: `https://clinicaltrials.gov/study/${record.nct}`,
+    conditions: (record.conditions ?? []).map((c) => String(c).trim()).filter(Boolean).slice(0, 40),
     criteria,
   };
 }

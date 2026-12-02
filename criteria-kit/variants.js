@@ -48,4 +48,6 @@ export const ALTERATION_LABELS = {
   fusion: "fusion",
 };
 
+export const EXONS = { exon19del: 19, exon20ins: 20, L858R: 21, T790M: 20, C797S: 20 };
+
 export const describe = (gene, id) => `${gene} ${ALTERATION_LABELS[id] ?? id}`;

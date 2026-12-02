@@ -6,7 +6,7 @@
   "kind": "Community oncology · test publisher",
   "disclosure": "A TrialMatch test center. It wraps real ClinicalTrials.gov records with site operations written by the TrialMatch team. It is not a hospital and is not affiliated with any sponsor or trial site.",
   "network": "regional_cohorts",
-  "records_version": "regional-2026-12-02.1",
+  "records_version": "regional-2026-12-02.2",
   "published": "2026-12-02",
   "valid_until": "2026-12-16",
   "trials": [
@@ -49,12 +49,12 @@
       ]
     },
     {
-      "nct": "NCT06845319",
-      "short": "NeoCARD · neoadjuvant TNBC",
+      "nct": "NCT04780568",
+      "short": "Osimertinib + tegavivint · first-line EGFR-mutant NSCLC",
       "cohorts": [
         {
           "cohort_id": "main",
-          "label": "Neoadjuvant cohort",
+          "label": "Phase I · first line",
           "status": "open",
           "slots_open": 2,
           "stipend": "Parking and travel covered",
@@ -74,7 +74,7 @@
     },
     {
       "id": "C3",
-      "text": "NCT06845319 has 2 slots. Parking and travel covered."
+      "text": "NCT04780568 has 2 slots for first-line patients. Parking and travel covered."
     },
     {
       "id": "C4",

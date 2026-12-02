@@ -1,4 +1,5 @@
 import { alteration, GENES, describe } from "../criteria-kit/variants.js";
+import { sitesOf } from "../criteria-kit/tumor.js";
 
 const THERAPY_CLASSES = {
   osimertinib: { class: "EGFR-TKI", generation: 3 }, furmonertinib: { class: "EGFR-TKI", generation: 3 }, lazertinib: { class: "EGFR-TKI", generation: 3 }, aumolertinib: { class: "EGFR-TKI", generation: 3 },
@@ -76,6 +77,11 @@ function interpret(key, label, value, reportDate) {
       return known && { therapy: { agent: t[1].toLowerCase(), ...known, setting: "metastatic", start: t[2], end: t[3], outcome: t[4].toLowerCase(), investigational: false, systemic: true }, display: `${t[1]} ${t[2]} → ${t[3]}, ${t[4].toLowerCase()}` };
     }
     case "history": return /^(yes|no)$/i.test(value) && { history_complete: /^yes$/i.test(value), display: `Treatment history complete: ${value.toLowerCase()}` };
+    case "diagnosis": {
+      const site = sitesOf(value)[0];
+      const short = { nsclc: "NSCLC", sclc: "SCLC" }[site?.histology] ?? `${site?.site} cancer`;
+      return site && { tumor: { site: site.site, histology: site.histology, label: short }, display: `Diagnosis ${short}` };
+    }
     default: return null;
   }
 }
@@ -140,6 +146,7 @@ export function profileFrom(confirmed, { asOf }) {
     }
     if (c.therapy) profile.therapies.items.push(c.therapy);
     if (c.history_complete !== undefined) profile.therapies.history_complete = c.history_complete;
+    if (c.tumor) profile.tumor = c.tumor;
   }
   return profile;
 }
