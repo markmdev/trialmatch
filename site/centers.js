@@ -32,13 +32,15 @@ export function composition({ signal, onAgentCall }) {
   return { remoteCalls: 0, peerCalls: new Map(), maxRemoteCalls: 1, maxCallsPerPeer: 1, agentCalls: 0, maxAgentCalls: 6, deadline: Date.now() + 30_000, signal, onAgentCall };
 }
 
-export async function askCenter({ engine, center, signal, now = () => new Date() }) {
+export async function askCenter({ engine, id, link, opened, signal, now = () => new Date() }) {
   const started = performance.now();
-  const done = (result) => ({ ...result, center: center.id, origin: center.origin, ms: Math.round(performance.now() - started) });
+  const { origin } = splitLink(link);
+  const done = (result) => ({ ...result, center: id, origin, ms: Math.round(performance.now() - started) });
   const chain = [`${engine.top.base}::${engine.top.network.name}`];
   let session;
+  let center;
   try {
-    session = await engine.resolveRemote(center.link, chain, undefined, engine.top.manifest);
+    [session, center] = await Promise.all([engine.resolveRemote(link, chain, undefined, engine.top.manifest), opened]);
   } catch (error) {
     return done({ status: "unavailable", reason: error.message });
   }

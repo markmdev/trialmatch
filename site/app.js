@@ -353,27 +353,20 @@ async function askLive() {
     }
     renderCenters();
     await Promise.all(picked.map(async (c) => {
-      let opened;
-      try {
-        opened = await openCenter(c.link);
-      } catch (error) {
-        state.centers.set(c.id, { ...c, shown: false, offers: [], status: "unavailable", statusText: "Unavailable", reason: `${error.message} No current offer from this center.` });
-        run.centers.push({ id: c.id, status: "unavailable", reason: error.message, paintMs: Math.round(performance.now() - allowAt) });
-        renderCenters();
-        postVault();
-        return;
-      }
-      const result = await askCenter({ engine, center: { id: c.id, ...opened } });
+      const opened = openCenter(c.link);
+      const result = await askCenter({ engine, id: c.id, link: c.link, opened });
+      const live = result.status === "unavailable" ? null : await opened;
       if (result.status === "answered") {
         const offers = result.read.offers;
-        state.centers.set(c.id, { ...c, ...opened, source: "live", offers, shown: true, ms: result.ms, at: Date.now(), evidence: offers.reduce((n, o) => n + o.evidence.length, 0), status: result.read.ok && !result.read.missing.length ? "live" : "partial", statusText: result.read.ok && !result.read.missing.length ? "Answered" : "Answered in part", reason: [...result.read.refusals, ...(result.read.missing.length ? [`Not offered by the agent: ${result.read.missing.join(", ")}`] : [])].join(" · ") || null });
-        await readRegistry(offers.map((o) => o.trial.nct));
+        const complete = result.read.ok && !result.read.missing.length;
+        state.centers.set(c.id, { ...c, ...live, source: "live", offers, shown: true, ms: result.ms, at: Date.now(), evidence: offers.reduce((n, o) => n + o.evidence.length, 0), status: complete ? "live" : "partial", statusText: complete ? "Answered" : "Answered in part", reason: [...result.read.refusals, ...(result.read.missing.length ? [`Not offered by the agent: ${result.read.missing.join(", ")}`] : [])].join(" · ") || null });
       } else {
-        state.centers.set(c.id, { ...c, ...opened, shown: false, offers: [], status: "unavailable", statusText: result.status === "refused" ? "Answer refused" : "Unavailable", reason: result.read ? result.read.refusals.join(" · ") : result.reason });
+        state.centers.set(c.id, { ...c, ...live, shown: false, offers: [], status: "unavailable", statusText: result.status === "refused" ? "Answer refused" : "Unavailable", reason: result.read ? result.read.refusals.join(" · ") : `${result.reason} No current offer from this center.` });
       }
       renderCenters();
       postVault();
       run.centers.push({ id: c.id, status: result.status, ms: result.ms, paintMs: Math.round(performance.now() - allowAt), offers: result.read?.offers.length ?? 0, refusals: result.read?.refusals ?? [], missing: result.read?.missing ?? [], reason: result.reason ?? null });
+      if (result.status === "answered") await readRegistry(result.read.offers.map((o) => o.trial.nct));
     }));
     run.totalMs = Math.round(performance.now() - allowAt);
     run.outcome = "ran";
