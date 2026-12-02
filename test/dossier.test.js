@@ -42,7 +42,7 @@ test("the dossier's confirmed facts include the diagnosis the tumor check used",
 });
 
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-const RECEIPT = "Prepared receipt · center records published 2 Dec · no agent called";
+const RECEIPT = "Prepared receipt · records published 2 Dec · no agent called";
 
 async function dossierPages(profile) {
   const { offers, rulesets } = demoOffers();

@@ -70,7 +70,7 @@ function vaultOffer(offer) {
 function receiptLabel() {
   const centers = [...state.centers.values()];
   const live = centers.filter((c) => c.source === "live");
-  if (!live.length) return `Prepared receipt · center records published ${shortDate(state.prepared?.published ?? "")} · no agent called`;
+  if (!live.length) return `Prepared receipt · records published ${shortDate(state.prepared?.published ?? "")} · no agent called`;
   return `Live · ${live.length} of ${centers.length} centers answered · ${new Date(Math.max(...live.map((c) => c.at))).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
 }
 

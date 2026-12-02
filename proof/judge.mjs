@@ -55,6 +55,8 @@ try {
     await Promise.all(calls.filter((c) => c.done).map((c) => c.done));
     await page.screenshot({ path: save(`judge/${name}-judge-live.png`, new Uint8Array()) });
     const seam = await page.evaluate(() => ({ ...window.trialmatch.seam }));
+    const keyPrompt = await page.evaluate(() => window.keyOpened);
+    const summary = await vault.locator("#summary").innerText();
     const judgeText = await page.locator("#judge-text").innerText();
     const banner = await page.locator("#live-banner").innerText();
     const updated = await page.evaluate(() => [...document.querySelectorAll(".offer.updated")].map((li) => ({ offer: li.dataset.offer, change: li.querySelector(".live-update .change")?.textContent, quote: li.querySelector(".live-update q")?.textContent, check: li.querySelector(".quote-check")?.textContent })));
@@ -65,8 +67,6 @@ try {
     const roundTrip = { judge_note: await page.locator("#judge-text").innerText(), ...(await page.evaluate(exposure, token)) };
     await page.click("#judge-clear");
     const cleared = await page.evaluate((t) => ({ note_hidden: document.getElementById("judge").hidden, tab_session: JSON.stringify(sessionStorage).includes(t) }), token);
-    const summary = await vault.locator("#summary").innerText();
-    const keyPrompt = await page.evaluate(() => window.keyOpened);
     const row = {
       viewport: name, address_has_token: address.includes(token), judge_note: judgeText, key_prompt: keyPrompt, token_exposure: stored, token_leaks: leaks, banner, live_updates: updated, round_trip: roundTrip, cleared,
       centers: run.centers.map((c) => [c.id, c.status, c.paintMs, c.offers]), total_ms: run.totalMs, seam, summary: summary.split("\n")[0],

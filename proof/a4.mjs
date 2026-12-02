@@ -45,6 +45,21 @@ if (sections.has("conformance")) {
 
 const browser = await launch("chromium");
 try {
+  if (sections.has("cold")) {
+    const runs = [];
+    for (const center of CENTERS) {
+      const s = await livePage(browser, o.trialmatch, key);
+      const run = await ask(s.page, [center]);
+      const closed = await closeSession(s);
+      runs.push({ kind: "cold", center, status: run.centers[0].status, offers: run.centers[0].offers, refusals: run.centers[0].refusals, missing: run.centers[0].missing, paint_ms: run.centers[0].paintMs, model: closed.calls.map((c) => c?.response_model), cost: costOf(closed.calls.filter(Boolean)), reasoning_effort: closed.calls.map((c) => c?.reasoning_effort), privacy: closed });
+    }
+    out.timing = {
+      runs: runs.map(({ privacy, ...r }) => r),
+      answered: runs.filter((r) => r.status === "answered").length,
+      privacy: { privateLeaks: runs.flatMap((r) => r.privacy.privateLeaks), keyLeaks: runs.flatMap((r) => r.privacy.keyLeaks), keyInLocalStorage: runs.some((r) => r.privacy.keyInLocalStorage), messagesFromVault: runs.reduce((n, r) => n + r.privacy.messagesFromVault, 0) },
+    };
+  }
+
   if (sections.has("timing")) {
     const runs = [];
     for (let i = 0; i < 5; i += 1) {
