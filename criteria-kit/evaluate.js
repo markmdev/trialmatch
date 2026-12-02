@@ -25,28 +25,39 @@ function methodOk(rule, fact) {
   return rule.methods.some((m) => m === fact.method || (m === "calculated" && fact.method === "cockcroft-gault"));
 }
 
+const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", calculated: "calculated", "ckd-epi-2021": "CKD-EPI 2021", mdrd: "MDRD" };
+const UNIT_TEXT = { "10^9/L": "×10⁹/L", "/mcL": "/µL", "/mm3": "/mm³", "mL/min/1.73m2": "mL/min/1.73 m²" };
+const unitText = (u) => UNIT_TEXT[u] ?? u;
+
 function lab(rule, profile) {
   const facts = profile.facts ?? {};
   const label = ANALYTES[rule.analyte].label;
-  const threshold = `${OP_TEXT[rule.op]} ${rule.value}${rule.unit === "xULN" ? " × ULN" : rule.unit ? ` ${rule.unit}` : ""}`;
+  const methods = rule.methods?.length ? ` (${rule.methods.map((m) => METHOD[m]).join(" or ")})` : "";
+  const threshold = rule.unit === "xULN" ? `${OP_TEXT[rule.op]} ${rule.value} × ULN` : `${OP_TEXT[rule.op]} ${rule.value}${rule.unit ? ` ${unitText(rule.unit)}` : ""}${methods}`;
   const fact = facts[rule.analyte];
   if (!fact) {
-    if (rule.analyte === "crcl" && facts.egfr_rate) return result(U, `${label} ${threshold} needs a creatinine clearance; the eGFR on file (${facts.egfr_rate.value} ${facts.egfr_rate.unit}, ${facts.egfr_rate.method}) is a different measure`);
-    return result(U, `No confirmed ${label.toLowerCase()} on file for ${label} ${threshold}`);
+    if (rule.analyte === "crcl" && facts.egfr_rate) return result(U, `Needs creatinine clearance ${threshold}; only an eGFR is on file (${facts.egfr_rate.value} ${unitText(facts.egfr_rate.unit)}, ${METHOD[facts.egfr_rate.method] ?? facts.egfr_rate.method}), which is a different measure`);
+    return result(U, `No confirmed ${label.toLowerCase()} on file (needs ${threshold})`);
   }
-  if (rule.analyte === "crcl" && !methodOk(rule, fact)) return result(U, `${label} ${threshold} by ${rule.methods.join(" or ")}; the value on file is by ${fact.method}`, [rule.analyte]);
-  let observed;
+  const observed = `${fact.value}${fact.unit ? ` ${unitText(fact.unit)}` : ""}${fact.method ? ` (${METHOD[fact.method] ?? fact.method})` : ""}`;
+  if (rule.analyte === "crcl" && !methodOk(rule, fact)) return result(U, `${label} ${observed} was not measured the way the protocol names (${threshold})`, [rule.analyte]);
+  let have;
+  let need;
+  let limitText = "";
   if (rule.unit === "xULN") {
-    if (!fact.uln) return result(U, `${label} ${threshold} needs the lab's upper limit of normal`, [rule.analyte]);
-    observed = { value: fact.value, limit: multiply(rule.value, fact.uln), text: `${fact.value} ${fact.unit} against ${rule.value} × ULN ${fact.uln} = ${multiply(rule.value, fact.uln)} ${fact.unit}` };
+    if (!fact.uln) return result(U, `${label} ${observed} has no upper limit of normal on file (needs ${threshold})`, [rule.analyte]);
+    have = fact.value;
+    need = multiply(rule.value, fact.uln);
+    limitText = ` (${rule.value} × ULN ${fact.uln} = ${need} ${fact.unit})`;
   } else {
-    const have = canonical(rule.analyte, fact.value, fact.unit ?? "");
-    const need = canonical(rule.analyte, rule.value, rule.unit);
-    if (have.unit !== need.unit) return result(U, `${label} ${threshold}; the value on file is in ${fact.unit}, which this check does not convert`, [rule.analyte]);
-    observed = { value: have.value, limit: need.value, text: `${fact.value}${fact.unit ? ` ${fact.unit}` : ""}${fact.method ? ` (${fact.method})` : ""} against ${threshold}` };
+    const h = canonical(rule.analyte, fact.value, fact.unit ?? "");
+    const n = canonical(rule.analyte, rule.value, rule.unit);
+    if (h.unit !== n.unit) return result(U, `${label} ${observed} is in a unit this check does not convert (needs ${threshold})`, [rule.analyte]);
+    have = h.value;
+    need = n.value;
   }
-  const ok = holds(observed.value, rule.op, observed.limit);
-  return result(ok ? T : F, `${label} ${observed.text}: ${ok ? "meets" : "does not meet"} it`, [rule.analyte]);
+  const ok = holds(have, rule.op, need);
+  return result(ok ? T : F, ok ? `${label} ${observed} meets ${threshold}${limitText}` : `${label} ${observed} — needs ${threshold}${limitText}`, [rule.analyte]);
 }
 
 function variant(rule, profile) {
@@ -130,11 +141,15 @@ export function evaluateNode(node, profile, context = {}) {
   switch (node.type) {
     case "all": {
       const parts = node.children.map((c) => evaluateNode(c, profile, context));
-      return { value: and(parts.map((p) => p.value)), why: parts.map((p) => p.why).join("; and "), parts };
+      const value = and(parts.map((p) => p.value));
+      const deciding = value === T ? parts : parts.filter((p) => p.value === value);
+      return { value, why: deciding.map((p) => p.why).join("; "), parts };
     }
     case "any": {
       const parts = node.children.map((c) => evaluateNode(c, profile, context));
-      return { value: or(parts.map((p) => p.value)), why: parts.map((p) => p.why).join("; or "), parts };
+      const value = or(parts.map((p) => p.value));
+      const deciding = value === F ? parts : parts.filter((p) => p.value === value);
+      return { value, why: deciding.map((p) => p.why).join(value === F ? "; and " : "; or "), parts };
     }
     case "not": {
       const inner = evaluateNode(node.child, profile, context);
@@ -193,7 +208,7 @@ export function screen(ruleset, profile, context = {}) {
   const unknowns = judged.filter((j) => j.outcome === "unknown");
   const clears = judged.filter((j) => j.outcome === "clear");
   const unchecked = judged.filter((j) => j.outcome === "unchecked");
-  const verdict = conflicts.length ? "conflict" : unknowns.length ? "unknown" : "clear";
+  const verdict = conflicts.length ? "conflict" : unknowns.length || !clears.length ? "unknown" : "clear";
   return { nct: ruleset.nct, version_date: ruleset.version_date, verdict, label: LABELS[verdict], conflicts, unknowns, clears, unchecked, judged };
 }
 
