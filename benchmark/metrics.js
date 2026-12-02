@@ -10,6 +10,20 @@ export function confusion(rows, arm) {
 
 const ratio = (num, den) => ({ num, den, value: den ? num / den : null });
 
+export const percent = (r) => (r.value === null ? "N/A" : `${Number((r.value * 100).toFixed(1))}%`);
+export const share = (r) => `${r.num}/${r.den} (${percent(r)})`;
+
+export function scoreRows(data, hybridRuns) {
+  const hybrid = new Map(hybridRuns.map((h) => [h.pair, h]));
+  const raw = new Map(data.raw.receipts.map((r) => [r.pair, r]));
+  return data.pairs.map((p) => ({
+    pair: p.id, kind: p.kind, cluster: p.cluster, category: p.category, quote: p.quote,
+    oracle: data.oracle.labels[p.id].label,
+    raw: raw.get(p.id)?.verdict ?? "unknown", raw_reason: raw.get(p.id)?.reason ?? "No recorded answer",
+    hybrid: hybrid.get(p.id).verdict, hybrid_why: hybrid.get(p.id).why,
+  }));
+}
+
 export function rates(rows, arm) {
   const count = (test) => rows.filter(test).length;
   const armClears = count((r) => r[arm] === "clear");

@@ -1,5 +1,5 @@
 import { runHybrid } from "../benchmark/hybrid.js";
-import { STATES, caught, clusterIntervals, confusion, rates } from "../benchmark/metrics.js";
+import { STATES, caught, clusterIntervals, confusion, percent, rates, scoreRows, share } from "../benchmark/metrics.js";
 import { VERDICTS } from "../benchmark/protocol.js";
 
 function el(tag, props = {}, ...children) {
@@ -10,13 +10,12 @@ function el(tag, props = {}, ...children) {
 
 const NAMES = { raw: "Raw model", hybrid: "TrialMatch hybrid" };
 const SHORT = { conflict: "Conflict", unknown: "Oncologist check", clear: "No conflict" };
-const pct = (r) => (r.value === null ? "n/a" : `${(r.value * 100).toFixed(r.value === 0 || r.value === 1 ? 0 : 1)}%`);
 const frac = (r) => `${r.num} / ${r.den}`;
 const interval = (i) => (i ? `${(i.low * 100).toFixed(0)}–${(i.high * 100).toFixed(0)}%` : "n/a");
 const chip = (state) => el("span", { className: `chip chip-${state}` }, el("i", { className: "mk", ariaHidden: "true" }), SHORT[state]);
 
 function upper(r) {
-  return r.num === 0 && r.den ? ` · rule-of-three upper bound ${(Math.min(1, 3 / r.den) * 100).toFixed(0)}%` : "";
+  return r.num === 0 && r.den ? ` · rule-of-three upper bound ${(Math.min(1, 3 / r.den) * 100).toFixed(0)}% (rough pair-level reference, not cluster-adjusted)` : "";
 }
 
 const ROWS = [
@@ -31,32 +30,48 @@ const ROWS = [
   ["false_clears_on_oracle_unknown", "Cleared an open pair", "Said no conflict where the key needs an oncologist", true],
 ];
 
+function claim(main, pairs) {
+  const fc = main.rates.hybrid.false_clear;
+  return `${fc.num ? `${fc.num} false clears` : "No false clears observed"} on ${pairs} synthetic trial–profile pairs`;
+}
+
+function figures(main) {
+  const h = main.rates.hybrid;
+  const cp = h.clear_precision;
+  return [
+    `Conflict precision: ${share(h.conflict_precision)}`,
+    `Conflicts found: ${share(h.conflict_recall)}`,
+    `Abstained: ${share(h.unknown_rate)}`,
+    `Clear precision: ${cp.den ? share(cp) : `N/A (${cp.den} clear calls)`}`,
+  ].map((text) => el("li", { textContent: text }));
+}
+
 function headline(main, stress) {
   const card = (title, metric, note, harm) => el("article", { className: `stat${harm ? " harm" : ""}` },
     el("h2", { className: "lab", textContent: title }),
     el("div", { className: "stat-row" },
       ...["hybrid", "raw"].map((arm) => el("div", { className: `stat-arm arm-${arm}` },
         el("span", { className: "stat-value", textContent: frac(main.rates[arm][metric]) }),
-        el("span", { className: "stat-label", textContent: `${NAMES[arm]} · ${pct(main.rates[arm][metric])}` })))),
+        el("span", { className: "stat-label", textContent: `${NAMES[arm]} · ${percent(main.rates[arm][metric])}` })))),
     el("p", { className: "stat-note", textContent: note }));
   return [
     card("False clears", "false_clear", "Pairs called “No conflict in checks run” that break a criterion on file.", true),
-    card("False conflicts", "false_conflict", "Pairs called a conflict that the answer key clears.", true),
-    card("Conflict precision", "conflict_precision", "Of the conflicts each arm called, how many the answer key agrees with."),
+    card("Conflicts found", "conflict_recall", "Answer-key conflicts each arm called a conflict."),
+    card("Abstained", "unknown_rate", "Pairs sent to oncologist review instead of answered."),
     el("article", { className: "stat" },
       el("h2", { className: "lab", textContent: "Stress pairs" }),
       el("div", { className: "stat-row" }, ...["hybrid", "raw"].map((arm) => el("div", { className: `stat-arm arm-${arm}` },
         el("span", { className: "stat-value", textContent: `${stress[arm]} / ${stress.total}` }),
         el("span", { className: "stat-label", textContent: `${NAMES[arm]} · matches the key` })))),
-      el("p", { className: "stat-note", textContent: "One quoted criterion each: exact limits, omissions, negation, cohorts and date arithmetic." })),
+      el("p", { className: "stat-note", textContent: "A separate clause-level set, not part of the main pairs: exact limits, omissions, negation, cohorts and date arithmetic." })),
   ];
 }
 
 function caughtNote(main) {
   const c = main.caught;
-  return c.denominator
-    ? `The hybrid caught ${c.blocked + c.abstained} of the raw model's ${c.denominator} false clears: ${c.blocked} blocked, ${c.abstained} sent to an oncologist, ${c.still_false_cleared} still cleared. It sends ${pct(main.rates.hybrid.unknown_rate)} of all pairs to an oncologist and clears none, so these are catches by abstaining, not by finding the conflict.`
-    : "The raw model made no false clears on the main set.";
+  if (!c.denominator) return "The raw model made no false clears on the main set.";
+  const how = c.blocked === 0 && c.abstained > 0 ? " The hybrid caught these by abstaining, not by finding the conflict." : "";
+  return `Of the raw model's ${c.denominator} false clears, the hybrid sent ${c.abstained} to oncologist review, called ${c.blocked} a conflict and still cleared ${c.still_false_cleared}.${how} It made ${main.rates.hybrid.clear_precision.den} clear calls on the main set.`;
 }
 
 function compareTable(main, ci) {
@@ -64,7 +79,7 @@ function compareTable(main, ci) {
   const rows = ROWS.map(([key, label, hint, lowerBetter]) => {
     const cells = ["raw", "hybrid"].map((arm) => {
       const r = main.rates[arm][key];
-      return el("td", {}, el("strong", { textContent: pct(r) }), el("span", { className: "sub", textContent: ` ${frac(r)}` }), el("div", { className: "ci", textContent: `95% CI ${interval(ci.intervals[arm][key])}${lowerBetter ? upper(r) : ""}` }));
+      return el("td", {}, el("strong", { textContent: percent(r) }), el("span", { className: "sub", textContent: ` ${frac(r)}` }), el("div", { className: "ci", textContent: `95% CI ${interval(ci.intervals[arm][key])}${lowerBetter ? upper(r) : ""}` }));
     });
     return el("tr", {}, el("th", { scope: "row" }, el("span", { textContent: label }), el("div", { className: "hint", textContent: hint })), ...cells);
   });
@@ -111,15 +126,7 @@ function pairsTable(rows, onlyDiff) {
 async function main() {
   const started = performance.now();
   const data = await (await fetch("./results/benchmark.json", { cache: "no-store" })).json();
-  const pairs = data.pairs.map((p) => ({ ...p, record: data.records[p.cluster] }));
-  const hybrid = new Map(runHybrid(pairs).map((h) => [h.pair, h]));
-  const raw = new Map(data.raw.receipts.map((r) => [r.pair, r]));
-  const rows = pairs.map((p) => ({
-    pair: p.id, kind: p.kind, cluster: p.cluster, category: p.category, quote: p.quote,
-    oracle: data.oracle.labels[p.id].label,
-    raw: raw.get(p.id)?.verdict ?? "unknown", raw_reason: raw.get(p.id)?.reason ?? "No recorded answer",
-    hybrid: hybrid.get(p.id).verdict, hybrid_why: hybrid.get(p.id).why,
-  }));
+  const rows = scoreRows(data, runHybrid(data.pairs.map((p) => ({ ...p, record: data.records[p.cluster] }))));
   const mainRows = rows.filter((r) => r.kind === "main");
   const stressRows = rows.filter((r) => r.kind === "stress");
   const main = { rates: { raw: rates(mainRows, "raw"), hybrid: rates(mainRows, "hybrid") }, caught: caught(mainRows) };
@@ -127,6 +134,9 @@ async function main() {
   const ms = Math.round(performance.now() - started);
 
   const right = (arm) => stressRows.filter((r) => r[arm] === r.oracle).length;
+  document.getElementById("claim").textContent = claim(main, mainRows.length);
+  document.getElementById("counterweight").replaceChildren(el("strong", { textContent: percent(main.rates.hybrid.unknown_rate) }), " sent to oncologist review");
+  document.getElementById("figures").replaceChildren(...figures(main));
   document.getElementById("headline").replaceChildren(...headline(main, { raw: right("raw"), hybrid: right("hybrid"), total: stressRows.length }));
   document.getElementById("caught-note").textContent = caughtNote(main);
   document.getElementById("compare").replaceChildren(...compareTable(main, ci));
@@ -136,13 +146,14 @@ async function main() {
   document.getElementById("caught").replaceChildren(...[caughtBlock(main.caught, mainRows)].flat());
   document.getElementById("caught-meta").textContent = "Denominator: raw-model clears on pairs the key calls a conflict";
   document.getElementById("stress").replaceChildren(...stressTable(stressRows));
-  document.getElementById("stress-meta").textContent = `Matches the key: raw ${right("raw")} / ${stressRows.length} · hybrid ${right("hybrid")} / ${stressRows.length}`;
+  document.getElementById("stress-meta").textContent = `Not part of the ${mainRows.length} main pairs · matches the key: hybrid ${right("hybrid")} / ${stressRows.length} · raw ${right("raw")} / ${stressRows.length}`;
   const a2 = data.compiler;
   document.getElementById("compiler").replaceChildren(el("div", { className: "a2" },
     el("div", { className: "a2-stat" }, el("strong", { textContent: `${a2.records_with_actionable_rule} / ${a2.records}` }), el("span", { textContent: "trials with at least one actionable compiled rule" })),
     el("div", { className: "a2-stat" }, el("strong", { textContent: `${a2.accounted} / ${a2.records}` }), el("span", { textContent: "trials with every line accounted for" })),
     el("div", { className: "a2-stat" }, el("strong", { textContent: `${a2.correct} / ${a2.rules}` }), el("span", { textContent: `rules correct on a line-by-line audit; ${a2.wrong} wrong in ${a2.records_with_wrong_rules.join(", ")}, fixed after the blind run` }))));
-  document.getElementById("compiler-meta").textContent = `One blind run, ${a2.blind_run_at.slice(0, 16).replace("T", " ")} UTC`;
+  document.getElementById("compiler-meta").textContent = `Historical blind run, ${a2.blind_run_at.slice(0, 16).replace("T", " ")} UTC`;
+  document.getElementById("compiler-foot").textContent = `One non-clinical reviewer audited this run. ${a2.records_with_actionable_rule} / ${a2.records} counts trials with at least one actionable compiler rule. It is not whole-trial accuracy.`;
   const toggle = document.getElementById("only-diff");
   const drawPairs = () => document.getElementById("pairs").replaceChildren(...pairsTable(mainRows, toggle.checked));
   toggle.addEventListener("change", drawPairs);

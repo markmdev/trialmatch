@@ -34,17 +34,20 @@
   </div>
   <main id="results" class="results" aria-busy="true">
     <section class="intro">
-      <span class="lab">Blind benchmark · 50 recruiting oncology trials · recomputed in this tab</span>
-      <h1>Never clears what it can't check, and every conflict it calls is right.</h1>
-      <p class="lede">Fifty recruiting oncology trials frozen before the compiler changed, three seeded synthetic profiles each, and fifteen stress pairs. Both arms read the same public eligibility text: one through a pinned language model, the other through TrialMatch's rule compiler. The answer key came from two independent reviewers who never saw either arm.</p>
+      <span class="lab">Blind benchmark · recruiting oncology trials · synthetic profiles · recomputed in this tab</span>
+      <h1 id="claim">Recomputing the benchmark in this browser</h1>
+      <p id="counterweight" class="counterweight"></p>
+      <ul id="figures" class="figures" aria-label="TrialMatch hybrid on the main set"></ul>
+      <p class="lede">Fifty recruiting oncology trials frozen before the compiler changed, three seeded synthetic profiles each, and fifteen stress pairs. Both arms read the same public eligibility text: one through a pinned language model, the other through TrialMatch's rule compiler. The answer key came from two independent reviewers who did not see either arm's output. They are not clinicians.</p>
+      <p class="lede">This measures rule matching on synthetic profiles. It says nothing about clinical eligibility, outcomes or a zero false-negative rate.</p>
       <p id="provenance" class="provenance"></p>
     </section>
-    <section id="headline" class="headline" aria-label="Headline numbers"></section>
+    <section id="headline" class="headline" aria-label="TrialMatch hybrid against the raw model"></section>
     <p id="caught-note" class="caught-note"></p>
     <section class="panel" aria-labelledby="compare-title">
       <div class="panel-head"><h2 id="compare-title">Main set · 150 pairs across 50 trials</h2><span id="compare-meta" class="meta"></span></div>
       <div class="table-wrap"><table id="compare" class="grid"></table></div>
-      <p class="foot">Intervals are 95% percentile intervals from 2,000 bootstrap resamples of whole trials, so the three profiles on one trial move together. A rate with no events is never read as zero risk.</p>
+      <p class="foot">Intervals are 95% percentile intervals from 2,000 bootstrap resamples of whole trials, so the three profiles on one trial move together. A rate with no events does not mean zero risk. The rule-of-three bound is a rough pair-level reference, not cluster-adjusted.</p>
     </section>
     <section class="split">
       <section class="panel" aria-labelledby="matrix-raw-title"><div class="panel-head"><h2 id="matrix-raw-title">Raw model</h2><span class="meta">rows: answer key · columns: arm</span></div><div id="matrix-raw"></div></section>
@@ -55,12 +58,13 @@
       <div id="caught"></div>
     </section>
     <section class="panel" aria-labelledby="stress-title">
-      <div class="panel-head"><h2 id="stress-title">Stress pairs · one quoted criterion each</h2><span id="stress-meta" class="meta"></span></div>
+      <div class="panel-head"><h2 id="stress-title">Stress pairs · separate clause-level set</h2><span id="stress-meta" class="meta"></span></div>
       <div class="table-wrap"><table id="stress" class="grid rows"></table></div>
     </section>
     <section class="panel" aria-labelledby="compiler-title">
       <div class="panel-head"><h2 id="compiler-title">Compiler coverage on the blind holdout</h2><span id="compiler-meta" class="meta"></span></div>
       <div id="compiler"></div>
+      <p id="compiler-foot" class="foot"></p>
     </section>
     <section class="panel" aria-labelledby="pairs-title">
       <div class="panel-head"><h2 id="pairs-title">Every pair</h2><label class="filter"><input id="only-diff" type="checkbox" checked> Only pairs where an arm missed the key</label></div>
