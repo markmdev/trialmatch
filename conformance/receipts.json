@@ -8,14 +8,14 @@
     "revision": "f8a4713",
     "caller": "run from outside Cloudflare as a foreign caller, against each live HTTPS origin"
   },
-  "planner_version": "d43a22ab-9255-4f8d-a499-cc2729421d92",
+  "planner_version": "8a0e1bcd-e447-4155-b77b-64eae74050dc",
   "workers": [
     {
       "id": "trialmatch",
       "name": "TrialMatch planner",
       "network": "trialmatch_planner",
       "note": "Each bound link slot allows that center's origin for the whole page; those origins are already in allowed_peers.",
-      "version": "d43a22ab-9255-4f8d-a499-cc2729421d92",
+      "version": "8a0e1bcd-e447-4155-b77b-64eae74050dc",
       "exit": 0,
       "warnings": 3
     },
@@ -23,7 +23,7 @@
       "id": "thoracic",
       "name": "Thoracic Center A",
       "network": "thoracic_cohorts",
-      "version": "7c549046-878c-468d-b314-f8a54a2e1a2e",
+      "version": "8f077ef1-f135-494d-b496-0bceef03c6c2",
       "exit": 0,
       "warnings": 0
     },
@@ -31,7 +31,7 @@
       "id": "biomarker",
       "name": "Biomarker Center B",
       "network": "biomarker_cohorts",
-      "version": "34fe705d-0fb3-4651-acf1-698e3b570f09",
+      "version": "9bdfbc3f-36e3-495e-aa1f-a60e28fdccb5",
       "exit": 0,
       "warnings": 0
     },
@@ -39,7 +39,7 @@
       "id": "regional",
       "name": "Regional Oncology C",
       "network": "regional_cohorts",
-      "version": "04b4e3de-8fa8-4690-9d78-3456932c38b9",
+      "version": "00f00cea-7b55-4a43-80a7-f4e3e6f0b6d2",
       "exit": 0,
       "warnings": 0
     }
@@ -52,7 +52,7 @@
     },
     {
       "check": "Load and run that network in a browser with the site's published default router and model; if BYOK is offered, also demonstrate the user-selected path.",
-      "evidence": "Default model google/gemini-3.1-flash-lite through the site's judge access, no visitor key: 3 of 3 centers answered in 3.0 s, 3 model calls through the planner, 0 straight to Otari. Visitor key (BYOK): 3 cold asks answered on google/gemini-3.1-flash-lite with reasoning none.",
+      "evidence": "Default model google/gemini-3.1-flash-lite through the site's judge access, no visitor key: 3 of 3 centers answered in 3.2 s, 3 model calls through the planner, 0 straight to Otari. Visitor key (BYOK): 3 cold asks answered on google/gemini-3.1-flash-lite with reasoning none.",
       "result": "pass"
     },
     {
@@ -81,7 +81,7 @@
       "result": "pass"
     }
   ],
-  "spend": "$0.0152",
+  "spend": "$0.0060",
   "trial_node": {
     "command": "node trial-node/cli.mjs <NCT ID> --out <new or empty folder> --caller <planner origin>",
     "what": "Reads one live ClinicalTrials.gov record and writes a cited center bundle: published records, site memo, agent network, a registry copy and the compiled rules. Slot requests stay off unless the study is recruiting. The site operations it writes (slots, stipend, first visit) are simulated placeholders, not availability from an authorized site.",
