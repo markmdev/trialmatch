@@ -54,13 +54,18 @@ function screenOffer(offer, profile) {
 const SITE_STATUS = { open: "Open", paused: "Paused at this site", closed: "Closed at this site" };
 const shortDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : d;
 
-function card(offer, run, index) {
+const shownCards = new Set();
+let newIndex = 0;
+
+function card(offer, run) {
   const status = offer.cohort.status;
   const verdict = run?.verdict ?? "pending";
   const lead = run?.conflicts[0] ?? run?.unknowns[0] ?? null;
-  const article = el("article", { className: `card verdict-${verdict} site-${status}` });
+  const fresh = !shownCards.has(offer.offer_id);
+  shownCards.add(offer.offer_id);
+  const article = el("article", { className: `card verdict-${verdict} site-${status}${fresh ? " is-new" : ""}` });
   article.dataset.offer = offer.offer_id;
-  article.style.setProperty("--i", index);
+  article.style.setProperty("--i", fresh ? newIndex++ : 0);
   const label = run ? run.label : "Waiting for rules";
   const ops = [`${offer.center.name}`, offer.cohort.label, SITE_STATUS[status], status === "open" ? `${offer.cohort.slots_open} slot${offer.cohort.slots_open === 1 ? "" : "s"}` : null, offer.cohort.stipend !== "none" ? offer.cohort.stipend : null].filter(Boolean).join(" · ");
   article.append(
@@ -116,7 +121,8 @@ function render() {
   const sorted = [...runs].sort((a, b) => (a.offer.cohort.status === "open" ? 0 : 2) - (b.offer.cohort.status === "open" ? 0 : 2) || (order[a.run?.verdict] ?? 3) - (order[b.run?.verdict] ?? 3));
   $("summary").replaceWith(Object.assign(summary(runs), { id: "summary" }));
   const open = new Set([...document.querySelectorAll(".card details[open]")].map((d) => d.closest(".card").dataset.offer));
-  $("cards").replaceChildren(...sorted.map(({ offer, run }, i) => card(offer, run, i)));
+  newIndex = 0;
+  $("cards").replaceChildren(...sorted.map(({ offer, run }) => card(offer, run)));
   for (const d of document.querySelectorAll(".card details")) if (open.has(d.closest(".card").dataset.offer)) d.open = true;
   $("export").disabled = !profile || !runs.length;
   window.vault.rendered = { caseId: state.caseId, verdicts: Object.fromEntries(runs.map(({ offer, run }) => [offer.offer_id, run?.verdict ?? "pending"])) };

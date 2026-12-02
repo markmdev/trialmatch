@@ -88,12 +88,16 @@ function statusPill(status) {
   return el("span", { className: `pill pill-${status}`, textContent: SITE[status] ?? status });
 }
 
+const shownCenters = new Set();
+
 function centerCard(center) {
   const records = center.records;
   const head = el("div", { className: "center-head" },
     el("div", {}, el("strong", { textContent: records?.center.name ?? host(center.origin) }), el("span", { className: "tag", textContent: "Test center" })),
     el("span", { className: `center-state state-${center.status}`, textContent: center.statusText }));
-  const card = el("article", { className: `center center-${center.status}` }, head);
+  const fresh = !shownCenters.has(`${center.id}:${center.shown}`);
+  shownCenters.add(`${center.id}:${center.shown}`);
+  const card = el("article", { className: `center center-${center.status}${fresh ? " is-new" : ""}` }, head);
   card.dataset.center = center.id;
   if (center.reason) card.append(el("p", { className: "center-reason", textContent: center.reason }));
   if (!center.shown) return card;

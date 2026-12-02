@@ -36,9 +36,10 @@ select { font: inherit; font-weight: 650; font-size: 15px; color: var(--ink); bo
 .summary .counts, .summary .next { margin: 3px 0 0; color: var(--ink-2); font-size: 12.5px; }
 .summary .next { color: var(--clear); font-weight: 560; }
 .cards { display: grid; gap: 10px; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px 11px; animation: enter 260ms var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px 11px; }
+.card.is-new { animation: enter 260ms var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
-@media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .card.is-new { animation: none; } }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .verdict { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; padding: 3px 9px 3px 7px; border-radius: 999px; border: 1px solid var(--line); }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }

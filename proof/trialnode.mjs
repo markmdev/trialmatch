@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { readFileSync, readdirSync } from "node:fs";
 import { origins, save } from "./lib.mjs";
 import { ask, costOf, launch, livePage, settled } from "./live.mjs";
@@ -8,8 +9,8 @@ import { serve, serveAll, stopAll } from "../scripts/serve.mjs";
 
 const o = origins("origins.local.json");
 const NODES = [
-  { nct: "NCT07586202", port: 8094 },
-  { nct: "NCT05026983", port: 8095 },
+  { nct: "NCT07885319", port: 8094 },
+  { nct: "NCT06406465", port: 8095 },
   { nct: "NCT05068102", port: 8096 },
 ];
 const root = new URL("../", import.meta.url);
@@ -41,9 +42,10 @@ try {
     let exit = 0;
     let text;
     try {
-      text = execFileSync(process.execPath, [process.env.CHECK_PARTNER, url, "--origin", o.trialmatch], { encoding: "utf8" });
+      text = (await promisify(execFile)(process.execPath, [process.env.CHECK_PARTNER, url, "--origin", o.trialmatch], { encoding: "utf8" })).stdout;
     } catch (error) {
-      exit = error.status;
+      if (typeof error.code !== "number") throw error;
+      exit = error.code;
       text = `${error.stdout}${error.stderr}`;
     }
     save(`a4/trial-node-check-${b.nct}.txt`, text);

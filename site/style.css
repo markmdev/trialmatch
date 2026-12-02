@@ -46,9 +46,10 @@ button.primary:active:not(:disabled), button.quiet:active:not(:disabled) { trans
 .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .run-note { margin: 0 0 10px; color: var(--ink-2); font-size: 12.5px; }
 .centers { display: grid; gap: 10px; }
-.center { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; animation: enter 260ms var(--ease) both; }
+.center { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.center.is-new { animation: enter 260ms var(--ease) both; }
 @keyframes enter { from { opacity: 0; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { .center { animation: none; } .pulse, .mode .dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .center.is-new { animation: none; } .pulse, .mode .dot { animation: none; } }
 .center-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .center-head strong { font-weight: 650; }
 .tag { margin-left: 6px; font-size: 10.5px; font-weight: 600; color: #8a4b0f; background: #fff4e5; border: 1px solid #f3d9b5; border-radius: 999px; padding: 0 6px; vertical-align: 1px; }
