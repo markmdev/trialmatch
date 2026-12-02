@@ -82,7 +82,8 @@ function direction(analyte, op, section) {
 function labClause(text, section) {
   const m = new RegExp(`^(.+?)\\s?${OP}\\s?${NUM}\\s?(.*)$`).exec(text);
   if (!m) return null;
-  const [, nameText, opText, numText, unitText] = m;
+  const [, rawName, opText, numText, unitText] = m;
+  const nameText = rawName.replace(/ of$/i, "");
   for (const [analyte, pattern] of ANALYTE_NAMES) {
     const named = pattern.exec(nameText.trim());
     if (!named) continue;
@@ -165,6 +166,7 @@ function washoutClause(text) {
 const PATTERNS = [labClause, combined, ecogClause, ageClause, variantClause, therapyClause, washoutClause];
 const STEP_PREFIX = /^(?:PRE-REGISTRATION|REGISTRATION|PRE-SCREENING|SCREENING) \(STEP \d\): /i;
 const MODIFIER = /^(?:note\b|except\b|unless\b|however\b|exception\b|patients? with .{0,80} (?:may|are permitted|is permitted|allowed)|for (?:patients?|subjects?|participants?) with\b|if\b)/i;
+const QUALIFIER = /\b(?:unless|except|exception|investigator|discretion|if not|attributable|permitted|allowed)\b/i;
 const SCOPED_HEADING = /\b(?:arm|cohort|part|phase (?:i|ii|1|2|ib|iia|iib)|stage \d|dose escalation|expansion)\b/i;
 
 export function compileClause(text, section = "inclusion") {
@@ -192,15 +194,18 @@ export function compileRecord(record, reviewed = REVIEWED[record.nct] ?? []) {
   const units = splitClauses(record.eligibility);
   const criteria = [];
   let scoped = false;
+  let qualified = false;
   units.forEach((unit, i) => {
     const id = `${record.nct}:${i + 1}`;
     const base = { id, section: unit.section, start: unit.start, end: unit.end, text: unit.text };
     if (unit.heading) {
-      scoped = false;
+      scoped = SCOPED_HEADING.test(unit.text);
+      qualified = false;
       criteria.push({ ...base, support: "heading", reason: "Section heading" });
       return;
     }
     const clean = normalize(unit.text);
+    if (/:$|\bthe following\b|\bas follows\b|\bbelow\b/i.test(clean)) qualified = QUALIFIER.test(clean);
     const review = reviewed.find((r) => r.clause === unit.text);
     if (review) {
       checkNode(review.rule);
@@ -219,11 +224,12 @@ export function compileRecord(record, reviewed = REVIEWED[record.nct] ?? []) {
     const next = units[i + 1];
     const modified = next && !next.heading && MODIFIER.test(normalize(next.text));
     const rule = compileClause(unit.text, unit.section);
-    if (rule && !modified && !scoped) {
+    if (rule && !modified && !scoped && !qualified) {
       criteria.push({ ...base, support: "compiled", reason: "Matched a strict single-requirement pattern", rule });
       return;
     }
-    criteria.push({ ...base, support: "unsupported", reason: rule ? (modified ? "The next line modifies this clause" : "Under an arm, cohort or part heading") : reason(clean) });
+    const why = !rule ? reason(clean) : modified ? "The next line modifies this clause" : scoped ? "Under an arm, cohort or part heading" : "The line introducing this group carries an exception";
+    criteria.push({ ...base, support: "unsupported", reason: why });
   });
   return {
     contract: RULESET_VERSION,
