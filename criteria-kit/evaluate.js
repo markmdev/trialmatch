@@ -1,6 +1,6 @@
 import { addDays, compare, daysBetween, holds, isDecimal, multiply } from "./decimal.js";
 import { ANALYTES, canonical } from "./units.js";
-import { describe } from "./variants.js";
+import { describe, matchesAlteration } from "./variants.js";
 
 export const T = "true";
 export const F = "false";
@@ -22,10 +22,10 @@ const ANCHOR_LABEL = { registration: "registration", enrollment: "enrollment", f
 
 function methodOk(rule, fact) {
   if (!rule.methods?.length) return true;
-  return rule.methods.some((m) => m === fact.method || (m === "calculated" && fact.method === "cockcroft-gault"));
+  return rule.methods.some((m) => m === fact.method || (m === "calculated" && fact.method === "cockcroft-gault") || (m === "ckd-epi" && /^ckd-epi/.test(fact.method ?? "")));
 }
 
-const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", calculated: "calculated", "ckd-epi-2021": "CKD-EPI 2021", mdrd: "MDRD" };
+const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", calculated: "calculated", "ckd-epi-2021": "CKD-EPI 2021", "ckd-epi-2009": "CKD-EPI 2009", "ckd-epi": "CKD-EPI", mdrd: "MDRD", "measured-gfr": "measured GFR" };
 const UNIT_TEXT = { "10^9/L": "×10⁹/L", "/mcL": "/µL", "/mm3": "/mm³", "mL/min/1.73m2": "mL/min/1.73 m²" };
 const unitText = (u) => UNIT_TEXT[u] ?? u;
 
@@ -37,10 +37,11 @@ function lab(rule, profile) {
   const fact = facts[rule.analyte];
   if (!fact) {
     if (rule.analyte === "crcl" && facts.egfr_rate) return result(U, `Needs creatinine clearance ${threshold}; only an eGFR is on file (${facts.egfr_rate.value} ${unitText(facts.egfr_rate.unit)}, ${METHOD[facts.egfr_rate.method] ?? facts.egfr_rate.method}), which is a different measure`);
+    if (rule.analyte === "egfr_rate" && facts.crcl) return result(U, `Needs an eGFR ${threshold}; only a creatinine clearance is on file (${facts.crcl.value} ${unitText(facts.crcl.unit)}), which is a different measure`);
     return result(U, `No confirmed ${label.toLowerCase()} on file (needs ${threshold})`);
   }
   const observed = `${fact.value}${fact.unit ? ` ${unitText(fact.unit)}` : ""}${fact.method ? ` (${METHOD[fact.method] ?? fact.method})` : ""}`;
-  if (rule.analyte === "crcl" && !methodOk(rule, fact)) return result(U, `${label} ${observed} was not measured the way the protocol names (${threshold})`, [rule.analyte]);
+  if (["crcl", "egfr_rate"].includes(rule.analyte) && !methodOk(rule, fact)) return result(U, `${label} ${observed} was not measured the way the protocol names (${threshold})`, [rule.analyte]);
   let have;
   let need;
   let limitText = "";
@@ -66,7 +67,7 @@ function variant(rule, profile) {
   if (rule.specimen && profile.facts?.specimen?.value !== rule.specimen) {
     if (!profile.facts?.specimen) return result(U, `${wanted} must be found in ${rule.specimen}; the report's specimen type is not on file`, ["genomics"]);
   }
-  const hits = genomics.detected.filter((d) => d.gene === rule.gene && rule.any_of.includes(d.alteration));
+  const hits = genomics.detected.filter((d) => d.gene === rule.gene && rule.any_of.some((a) => matchesAlteration(a, d.alteration)));
   if (hits.length) {
     if (rule.min_copy_number) {
       const cn = hits.find((h) => h.copy_number && isDecimal(h.copy_number));
@@ -87,7 +88,7 @@ function variant(rule, profile) {
 function therapyMatches(item, rule) {
   if (rule.class === "investigational") return item.investigational === true;
   if (rule.class === "systemic-anticancer") return item.systemic === true;
-  return item.class === rule.class;
+  return item.class === rule.class || (item.classes ?? []).includes(rule.class);
 }
 
 function priorTherapy(rule, profile) {
@@ -208,8 +209,9 @@ export function screen(ruleset, profile, context = {}) {
   const unknowns = judged.filter((j) => j.outcome === "unknown");
   const clears = judged.filter((j) => j.outcome === "clear");
   const unchecked = judged.filter((j) => j.outcome === "unchecked");
-  const verdict = conflicts.length ? "conflict" : unknowns.length || !clears.length ? "unknown" : "clear";
-  return { nct: ruleset.nct, version_date: ruleset.version_date, verdict, label: LABELS[verdict], conflicts, unknowns, clears, unchecked, judged };
+  const bearing = ruleset.criteria.filter((c) => c.touches?.length);
+  const verdict = conflicts.length ? "conflict" : unknowns.length || bearing.length || !clears.length ? "unknown" : "clear";
+  return { nct: ruleset.nct, version_date: ruleset.version_date, verdict, label: LABELS[verdict], conflicts, unknowns, clears, unchecked, bearing: bearing.map((c) => c.id), judged };
 }
 
 export function screenSpan(ruleset, profile, span, context = {}) {

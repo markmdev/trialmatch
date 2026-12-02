@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkRuleset, compileClause, compileRecord, screen } from "../criteria-kit/index.js";
+import { checkRuleset, compileClause, compileRecord, evaluateNode, screen } from "../criteria-kit/index.js";
 import { holds, multiply } from "../criteria-kit/decimal.js";
 import { frozen, readJson } from "./support.js";
 
@@ -49,4 +49,54 @@ test("screening always lists the clauses it did not check beside a no-conflict r
   assert.notEqual(run.verdict, "conflict");
   assert.ok(run.unchecked.length > 0);
   assert.ok(run.unchecked.some((u) => /Inadequate organ function/.test(u.text)));
+});
+
+const facts = (extra) => ({ facts: { ...extra } });
+const run = (text, section, profile) => evaluateNode(compileClause(text, section), profile).value;
+
+test("an exclusion list joined by commas and a final 'or' excludes on any one value", () => {
+  const rule = compileClause("Absolute neutrophil count (ANC) < 1.5 x 10^9/L, hemoglobin < 9 g/dL, or platelet count < 100 x 10^9/L", "exclusion");
+  assert.equal(rule.type, "any");
+  assert.equal(evaluateNode(rule, facts({ anc: { value: "1.2", unit: "10^9/L" }, hemoglobin: { value: "12", unit: "g/dL" }, platelets: { value: "200", unit: "10^9/L" } })).value, "true");
+});
+
+test("a clause mixing 'and' with 'or' at the top level is not promoted", () => {
+  assert.equal(compileClause("ANC ≥ 1.5 x 10^9/L and platelets ≥ 100 x 10^9/L or hemoglobin ≥ 9 g/dL"), null);
+});
+
+test("a Gilbert's or liver-metastasis exception can never produce a conflict inside its own allowance", () => {
+  const text = "Total bilirubin ≤ 1.5 × ULN (≤ 3 × ULN for participants with Gilbert's syndrome)";
+  const bili = (value) => facts({ bilirubin: { value, unit: "mg/dL", uln: "1" } });
+  assert.equal(run(text, "inclusion", bili("1.2")), "true");
+  assert.equal(run(text, "inclusion", bili("2.4")), "unknown");
+  assert.equal(run(text, "inclusion", bili("3.1")), "false");
+  assert.equal(compileClause("Total bilirubin ≤ 1.5 × ULN (≤ 1.2 × ULN for participants with Gilbert's syndrome)"), null);
+});
+
+test("an eGFR rule never accepts a creatinine clearance, and a CKD-EPI rule never accepts Cockcroft-Gault", () => {
+  const rule = compileClause("eGFR ≥ 60 mL/min/1.73 m² (CKD-EPI)");
+  assert.equal(evaluateNode(rule, facts({ crcl: { value: "90", unit: "mL/min", method: "cockcroft-gault" } })).value, "unknown");
+  assert.equal(evaluateNode(rule, facts({ egfr_rate: { value: "59", unit: "mL/min/1.73m2", method: "ckd-epi-2021" } })).value, "false");
+  assert.equal(compileClause("eGFR ≥ 60 mL/min/1.73 m² calculated by Cockcroft-Gault"), null);
+});
+
+test("a legal-age alternative or a single-sex limit keeps an age rule from clearing", () => {
+  const adult = facts({ age: { value: "40", unit: "years" } });
+  assert.equal(run("Age ≥ 18 years (or the legal adult age in the country, whichever is older)", "inclusion", adult), "unknown");
+  assert.equal(run("Female patients aged 18 to 70 years", "inclusion", adult), "unknown");
+  assert.equal(run("Female patients aged 18 to 70 years", "inclusion", facts({ age: { value: "71", unit: "years" } })), "false");
+});
+
+test("a line that runs on into the next with 'or' or a dangling operator is not promoted", () => {
+  const record = (eligibility) => ({ nct: "NCT00000000", version_date: "2026-12-02", eligibility_sha256: "0".repeat(64), eligibility });
+  const compiled = (text) => compileRecord(record(text)).criteria.filter((c) => c.support === "compiled").map((c) => c.text);
+  assert.deepEqual(compiled("Inclusion Criteria:\n\n* Serum creatinine ≤ 1.5 x ULN OR\n* creatinine clearance ≥ 40 mL/min"), []);
+  assert.deepEqual(compiled("Inclusion Criteria:\n\n* Total bilirubin ≤ 1.5 x ULN with direct bilirubin ≤\n* AST/ALT ≤ 3 × ULN"), []);
+});
+
+test("a clean screen is not called clear while an unchecked clause mentions a fact on the profile", () => {
+  const record = { nct: "NCT00000000", version_date: "2026-12-02", eligibility_sha256: "0".repeat(64), eligibility: "Inclusion Criteria:\n\n* ECOG performance status of 0 or 1\n* Platelets adequate per investigator" };
+  const run1 = screen(compileRecord(record), facts({ ecog: { value: "1" } }));
+  assert.equal(run1.verdict, "unknown");
+  assert.equal(run1.clears.length, 1);
 });

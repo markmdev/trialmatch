@@ -4,8 +4,9 @@ import { ALTERATION_LABELS, GENES } from "./variants.js";
 
 export const RULESET_VERSION = "trialmatch-rules/v1";
 const OPS = [">=", ">", "<=", "<"];
-const METHODS = ["cockcroft-gault", "measured-24h", "calculated", "ckd-epi-2021", "mdrd"];
-const THERAPY_CLASSES = ["EGFR-TKI", "KRAS-G12C-inhibitor", "investigational", "systemic-anticancer", "PD-1/PD-L1", "platinum"];
+const METHODS = ["cockcroft-gault", "measured-24h", "calculated", "ckd-epi-2021", "ckd-epi", "mdrd", "measured-gfr"];
+export const THERAPY_CLASSES = ["EGFR-TKI", "KRAS-G12C-inhibitor", "investigational", "systemic-anticancer", "PD-1/PD-L1", "CTLA-4", "immune-checkpoint-inhibitor", "platinum", "taxane", "CDK4/6-inhibitor", "PARP-inhibitor", "BRAF-inhibitor", "MEK-inhibitor"];
+const SCOPE = ["labs", "ecog", "age", "genomics", "therapy"];
 const ANCHORS = ["registration", "enrollment", "first_dose", "randomization"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -94,13 +95,14 @@ export function checkRuleset(ruleset) {
   if (!Array.isArray(ruleset.criteria) || ruleset.criteria.length > 400) fail("ruleset.criteria", "bad list");
   ruleset.criteria.forEach((c, i) => {
     const path = `ruleset.criteria[${i}]`;
-    only(c, ["id", "section", "start", "end", "text", "support", "reason", "rule"], path);
+    only(c, ["id", "section", "start", "end", "text", "support", "reason", "rule", "touches"], path);
     if (!["inclusion", "exclusion", "unknown"].includes(c.section)) fail(path, "bad section");
     if (!Number.isInteger(c.start) || !Number.isInteger(c.end) || c.end <= c.start) fail(path, "bad span");
     text(c.text, `${path}.text`, 8000);
     if (!["compiled", "reviewed", "unsupported", "heading"].includes(c.support)) fail(path, "bad support");
     if (c.support === "compiled" || c.support === "reviewed") checkNode(c.rule, `${path}.rule`);
     else if (c.rule !== undefined) fail(path, "unsupported clauses carry no rule");
+    if (c.touches !== undefined && (c.support !== "unsupported" || !Array.isArray(c.touches) || c.touches.some((t) => !SCOPE.includes(t)))) fail(path, "bad touches");
   });
   return ruleset;
 }
