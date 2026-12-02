@@ -1,0 +1,84 @@
+{
+  "id": "regional",
+  "worker": "regional-oncology-test",
+  "name": "Regional Oncology C",
+  "label": "Regional Oncology C (test center)",
+  "kind": "Community oncology · test publisher",
+  "disclosure": "A TrialMatch test center. It wraps real ClinicalTrials.gov records with site operations written by the TrialMatch team. It is not a hospital and is not affiliated with any sponsor or trial site.",
+  "network": "regional_cohorts",
+  "records_version": "regional-2026-12-02.1",
+  "published": "2026-12-02",
+  "valid_until": "2026-12-16",
+  "trials": [
+    {
+      "nct": "NCT06109558",
+      "short": "LMV-12 + osimertinib · MET or RET after EGFR TKI",
+      "cohorts": [
+        {
+          "cohort_id": "cohort-a",
+          "label": "Cohort A · MET amplification",
+          "status": "paused",
+          "slots_open": 0,
+          "stipend": "none",
+          "first_visit": "none",
+          "protocol_cohort": "Cohort A"
+        },
+        {
+          "cohort_id": "cohort-b",
+          "label": "Cohort B · RET fusion",
+          "status": "closed",
+          "slots_open": 0,
+          "stipend": "none",
+          "first_visit": "none",
+          "protocol_cohort": "Cohort B"
+        }
+      ]
+    },
+    {
+      "nct": "NCT06106802",
+      "short": "Lazertinib + tepotinib · after first-line lazertinib",
+      "cohorts": [
+        {
+          "cohort_id": "main",
+          "label": "Single-arm Phase II",
+          "status": "open",
+          "slots_open": 1,
+          "stipend": "none",
+          "first_visit": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "nct": "NCT06845319",
+      "short": "NeoCARD · neoadjuvant TNBC",
+      "cohorts": [
+        {
+          "cohort_id": "main",
+          "label": "Neoadjuvant cohort",
+          "status": "open",
+          "slots_open": 2,
+          "stipend": "Parking and travel covered",
+          "first_visit": "2026-12-09"
+        }
+      ]
+    }
+  ],
+  "memo": [
+    {
+      "id": "C1",
+      "text": "NCT06109558 Cohort A is paused at this site until drug resupply; no new pre-screens. Cohort B is closed here."
+    },
+    {
+      "id": "C2",
+      "text": "NCT06106802 has 1 slot."
+    },
+    {
+      "id": "C3",
+      "text": "NCT06845319 has 2 slots. Parking and travel covered."
+    },
+    {
+      "id": "C4",
+      "text": "Site memos do not change protocol eligibility. The study team confirms eligibility against the full protocol."
+    }
+  ]
+}

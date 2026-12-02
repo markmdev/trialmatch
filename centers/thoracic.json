@@ -1,0 +1,41 @@
+{
+  "id": "thoracic",
+  "worker": "thoracic-center-test",
+  "name": "Thoracic Center A",
+  "label": "Thoracic Center A (test center)",
+  "kind": "Thoracic oncology · test publisher",
+  "disclosure": "A TrialMatch test center. It wraps real ClinicalTrials.gov records with site operations written by the TrialMatch team. It is not a hospital and is not affiliated with any sponsor or trial site.",
+  "network": "thoracic_cohorts",
+  "records_version": "thoracic-2026-12-02.1",
+  "published": "2026-12-02",
+  "valid_until": "2026-12-16",
+  "trials": [
+    {
+      "nct": "NCT07087223",
+      "short": "Vebreltinib + furmonertinib · MET-amplified NSCLC after EGFR TKI",
+      "cohorts": [
+        { "cohort_id": "phase-ii", "label": "Phase II expansion", "status": "open", "slots_open": 2, "stipend": "none", "first_visit": "2026-12-09" }
+      ]
+    },
+    {
+      "nct": "NCT06908304",
+      "short": "THIO + cemiplimab · third-line advanced NSCLC",
+      "cohorts": [
+        { "cohort_id": "randomized", "label": "Randomized Phase III", "status": "open", "slots_open": 1, "stipend": "none", "first_visit": "2026-12-14" }
+      ]
+    },
+    {
+      "nct": "NCT06864624",
+      "short": "Perioperative sunvozertinib · EGFR exon 20 insertion",
+      "cohorts": [
+        { "cohort_id": "periop", "label": "Perioperative cohort", "status": "open", "slots_open": 1, "stipend": "none", "first_visit": "2026-12-11" }
+      ]
+    }
+  ],
+  "memo": [
+    { "id": "A1", "text": "NCT07087223 Phase II expansion is pre-screening at this site with 2 slots for first visits from 9 December." },
+    { "id": "A2", "text": "NCT06908304 has 1 pre-screen slot; the randomized cohort is open." },
+    { "id": "A3", "text": "NCT06864624 perioperative cohort has 1 slot. Surgical consult is booked separately." },
+    { "id": "A4", "text": "Site memos do not change protocol eligibility. The study team confirms eligibility against the full protocol." }
+  ]
+}

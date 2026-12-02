@@ -1,0 +1,20 @@
+:root { color-scheme: light; --ink: #14181f; --muted: #5d6470; --line: #e4e4e0; --paper: #fbfbf9; --accent: #12343b; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+body { margin: 0; }
+.owner { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 24px; letter-spacing: -0.01em; margin: 8px 0 12px; outline: none; }
+h2 { font-size: 15px; margin: 24px 0 6px; }
+a { color: var(--accent); }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: #8a4b0f; background: #fff4e5; border: 1px solid #f3d9b5; border-radius: 999px; padding: 2px 10px; margin: 0; }
+.meta, .quiet { color: var(--muted); font-size: 13px; }
+.trial { border-top: 1px solid var(--line); }
+ul, ol { padding-left: 20px; }
+.memo-id { font: 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); margin-right: 6px; }
+.fields { border-collapse: collapse; width: 100%; margin: 16px 0; font: 13px ui-monospace, "SF Mono", Menlo, monospace; }
+.fields th, .fields td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; overflow-wrap: anywhere; }
+.fields th { color: var(--muted); font-weight: 500; width: 34%; }
+.actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+button { font: inherit; font-weight: 550; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 9px 16px; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: 0.5; cursor: default; }
+input { font: 13px ui-monospace, "SF Mono", Menlo, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px; width: 100%; box-sizing: border-box; margin: 6px 0; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
