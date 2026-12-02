@@ -51,7 +51,7 @@ async function main() {
   $("profile-meta").textContent = `${data.profile.filter((p) => p.result === "pass").length} of ${data.profile.length} pass · live run ${data.checked_on}`;
 
   $("partner").replaceChildren(
-    el("thead", {}, el("tr", {}, ...["Origin", "Network", "Worker version", "Exit", "Warnings"].map((t) => el("th", { textContent: t })))),
+    el("thead", {}, el("tr", {}, ...["Origin", "Network", "Version checked", "Exit", "Warnings"].map((t) => el("th", { textContent: t })))),
     el("tbody", {}, data.workers.map((w) => el("tr", {},
       el("th", { scope: "row" }, w.name, el("div", { className: "hint", textContent: host(w.origin) })),
       el("td", {}, el("code", { textContent: `${w.network}` })),

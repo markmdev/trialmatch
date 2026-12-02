@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "../vendor/pdf-lib.esm.min.js";
+import { quoted } from "./screening.js";
 
 const INK = rgb(0.07, 0.08, 0.1);
 const MUTED = rgb(0.38, 0.41, 0.46);
@@ -43,12 +44,12 @@ export async function buildDossier({ caseView, screenings, generatedAt }) {
     line(s.label, { f: bold, color: COLORS[s.verdict] ?? INK });
     for (const c of s.conflicts) {
       line(`Conflict: ${c.why}`, { indent: 8 });
-      line(`Source (${c.section}): "${c.text}"`, { indent: 16, color: MUTED });
+      line(`Source (${c.section}): "${quoted(c.text)}"`, { indent: 16, color: MUTED });
     }
     for (const c of s.clears) line(`Checked, no conflict: ${c.why}`, { indent: 8 });
     for (const c of s.unknowns) {
       line(`Needs oncologist check: ${c.why}`, { indent: 8 });
-      line(`Source (${c.section}): "${c.text}"`, { indent: 16, color: MUTED });
+      line(`Source (${c.section}): "${quoted(c.text)}"`, { indent: 16, color: MUTED });
     }
     line(`Not checked by TrialMatch (${s.unchecked.length} clauses):`, { indent: 8 });
     for (const u of s.unchecked) line(`- ${u.text}`, { indent: 16, color: MUTED, size: 8, gap: 2 });

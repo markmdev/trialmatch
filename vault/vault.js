@@ -3,7 +3,7 @@ import { ALTERATION_LABELS } from "../criteria-kit/variants.js";
 import { CASES } from "./cases.js";
 import { extractFacts, profileFrom, readPdf } from "./intake.js";
 import { SAMPLES } from "./samples.js";
-import { SECTION, SUPPORT, checksRun, leadOf, present, screenOffers, summarize, unitText } from "./screening.js";
+import { SECTION, SUPPORT, checksRun, leadOf, present, quoted, screenOffers, summarize, unitText } from "./screening.js";
 
 const PLANNER = "TRIALMATCH_ORIGIN";
 const SVG = "http://www.w3.org/2000/svg";
@@ -29,7 +29,6 @@ function svg(tag, attrs = {}, ...children) {
 }
 
 const pad = (n) => String(n).padStart(2, "0");
-const quoted = (text) => text.trim().replace(/\\([<>\[\]^*_~#.()=-])/g, "$1");
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const currentCase = () => (state.caseId === "imported" ? state.imported : CASES[state.caseId]);
 

@@ -8,6 +8,7 @@ const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour 
 export const SECTION = { inclusion: "Inclusion", exclusion: "Exclusion", conditions: "Conditions studied", unknown: "Criteria" };
 export const SUPPORT = { reviewed: "hand-mapped rule", compiled: "compiled rule", registry: "registry conditions" };
 
+export const quoted = (text) => text.trim().replace(/\\([<>\[\]^*_~#.()=-])/g, "$1");
 export const unitText = (u) => UNIT[u] ?? u ?? "";
 const alt = (id) => ALTERATION_LABELS[id] ?? id;
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;

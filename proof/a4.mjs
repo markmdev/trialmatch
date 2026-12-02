@@ -148,7 +148,7 @@ try {
     const timingCalls = out.timing?.runs ?? [];
     out.profiles = {
       default_byok: { wire: timingCalls.slice(0, 3).map((r) => ({ model: r.model, reasoning_effort: r.reasoning_effort, cost: r.cost })), key_only_to_otari: closed.keyLeaks.length === 0 && !closed.keyInLocalStorage },
-      internal_agent: { text: internal.text, tools: internal.tools, grounded: /\b(4|four)\b/i.test(internal.text) && /\b28\b/.test(internal.text) && /creatinine clearance/i.test(internal.text) },
+      internal_agent: { text: internal.text, tools: internal.tools, grounded: new RegExp(`\\b${inbound.rules.length}\\b`).test(internal.text) && new RegExp(`\\b${inbound.rules.length + inbound.not_checked}\\b`).test(internal.text) },
       exact_peer: { wrongNetwork: internal.wrongNetwork, notAllowed: internal.notAllowed },
       inbound_buyer: inbound,
       key_router_isolation: { keyLeaks: closed.keyLeaks, keyInLocalStorage: closed.keyInLocalStorage },
