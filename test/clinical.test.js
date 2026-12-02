@@ -3,11 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { compileRecord, screen, sitesOf, tumorCheck } from "../criteria-kit/index.js";
 import { CASES } from "../vault/cases.js";
-import { leadOf, present, screenOffers, summarize } from "../vault/screening.js";
-import { prepared } from "../scripts/bundles.js";
-import { offerId } from "../publisher/offer.js";
+import { leadOf, present, screenOffers, summarize, triage } from "../vault/screening.js";
 import { createSeam } from "../site/seam.js";
-import { frozen, readJson } from "./support.js";
+import { demoOffers, frozen } from "./support.js";
 
 const BANNED = /\bbooked\b|ELIGIBLE|VERIFIED MATCH|HIPAA compliant|Not a Medical Device|appointment confirmed/i;
 const TM0412 = CASES["TM-0412"];
@@ -93,29 +91,55 @@ test("a ULN-relative limit is compared and drawn in the report's own unit", () =
   assert.equal(present({ section: "inclusion", support: "compiled", text: "x", finding: creat }).ledger.protocol, "≤ 1.8 mg/dL");
 });
 
-function demoOffers() {
-  const data = prepared(readJson("origins.example.json"));
-  const rulesets = new Map(data.rulesets.map((r) => [r.nct, r]));
-  let n = 0;
-  const offers = data.centers.flatMap((c) => c.records.trials.flatMap((trial) => trial.cohorts.map((cohort) => ({
-    n: ++n, offer_id: offerId(c.records.center.id, trial.nct, cohort.cohort_id), center: { id: c.records.center.id, name: c.records.center.name },
-    nct: trial.nct, short: trial.short, cohort, registry_version: trial.registry_version,
-  }))));
-  return { offers, rulesets };
-}
-
-test("TM-0412 against the three centers' published records: 1 cohort to discuss, and it is izalontamab brengitecan Cohort B", () => {
+test("TM-0412 against the three centers' published records: an open check and a borderline CrCl re-test to discuss, the rest ruled out", () => {
   const { offers, rulesets } = demoOffers();
   const s = summarize(screenOffers(offers, rulesets, TM0412));
-  assert.equal(s.lead, "1 cohort to discuss with the oncologist");
+  assert.equal(s.lead, "2 cohorts to discuss with the oncologist");
+  assert.equal(s.breakdown, "1 open check · 1 borderline lab re-test");
+  assert.equal(s.conflicts, 7);
   assert.equal(s.next.offer.nct, "NCT07100080");
   assert.equal(s.next.offer.center.name, "Biomarker Center B");
-  assert.equal(s.next.offer.cohort.slots_open, 3);
   assert.match(s.next.offer.cohort.stipend, /\$400/);
   assert.equal(s.total, 10);
   assert.ok(!offers.some((o) => o.nct === "NCT06845319"));
   assert.equal(s.hero.offer.nct, "NCT07087223");
+  assert.equal(s.hero.run.verdict, "borderline");
   assert.equal(leadOf(s.hero.run).finding.value, "54");
+});
+
+test("TM-0413 against the same records: two open checks, nothing borderline", () => {
+  const { offers, rulesets } = demoOffers();
+  const s = summarize(screenOffers(offers, rulesets, CASES["TM-0413"]));
+  assert.equal(s.lead, "2 cohorts to discuss with the oncologist");
+  assert.equal(s.breakdown, "2 open checks");
+  assert.ok(!s.ordered.some(({ run }) => run?.verdict === "borderline"));
+});
+
+function screened(profile, nct) {
+  const { offers, rulesets } = demoOffers();
+  return screenOffers(offers, rulesets, profile).find(({ offer }) => offer.nct === nct).run;
+}
+
+test("each trial leads with its hardest conflict: THIO + cemiplimab on TM-0412 leads with prior EGFR therapy, not the re-testable CrCl", () => {
+  const run = screened(TM0412, "NCT06908304");
+  assert.equal(leadOf(run).finding.kind, "therapy");
+  assert.deepEqual(run.conflicts.map((c) => c.finding.kind), ["therapy", "lab"]);
+});
+
+test("a trial whose only conflicts are lab values within 15% of the limit is a borderline re-test, not a ruled-out trial", () => {
+  assert.equal(screened(TM0412, "NCT07087223").verdict, "borderline");
+  const far = { ...TM0412, facts: { ...TM0412.facts, crcl: { ...TM0412.facts.crcl, value: "40" } } };
+  assert.equal(screened(far, "NCT07087223").verdict, "conflict");
+  assert.equal(screened(TM0412, "NCT06908304").verdict, "conflict");
+});
+
+test("a lab conflict read from a historical or unqualified reading is never offered as a re-test", () => {
+  const run = screen(compileRecord(frozen("NCT07087223")), TM0412);
+  assert.equal(triage(run).verdict, "borderline");
+  for (const concern of ["historical", "unqualified"]) {
+    const stale = { ...run, conflicts: run.conflicts.map((c) => ({ ...c, finding: { ...c.finding, concern } })) };
+    assert.equal(triage(stale).verdict, "conflict", concern);
+  }
 });
 
 test("the screen's own words carry no banned claim; quoted protocol text is the only place they may appear", () => {

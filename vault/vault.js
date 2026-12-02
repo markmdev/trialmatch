@@ -3,15 +3,14 @@ import { ALTERATION_LABELS } from "../criteria-kit/variants.js";
 import { CASES } from "./cases.js";
 import { extractFacts, profileFrom, readPdf } from "./intake.js";
 import { SAMPLES } from "./samples.js";
-import { caseTag, dossierFacts, dossierIntro, factView, intakeStop } from "./dossier-text.js";
-import { SECTION, SUPPORT, checksRun, leadOf, present, quoted, screenOffers, summarize, unitText } from "./screening.js";
+import { caseTag, dossierView, factView, intakeStop } from "./dossier-text.js";
+import { LABELS, SECTION, SUPPORT, checksRun, leadOf, present, quoted, retestNote, screenOffers, summarize } from "./screening.js";
 
 const PLANNER = "TRIALMATCH_ORIGIN";
 const SVG = "http://www.w3.org/2000/svg";
 const $ = (id) => document.getElementById(id);
 const SITE_STATUS = { open: "Open", paused: "Paused at this site", closed: "Closed at this site", expired: "Historical · site records expired" };
 const OUTCOME = { conflict: "Conflict", clear: "No conflict", unknown: "Oncologist" };
-const LABELS = { conflict: "Documented criterion conflict", clear: "No conflict in checks run", unknown: "Needs oncologist check", pending: "Waiting for rules" };
 const state = { caseId: "TM-0412", imported: null, offers: [], rulesets: new Map(), receipt: null, intake: null, confirmed: new Map(), selected: null };
 window.vault = { state, ready: true, intakeResults: [] };
 
@@ -47,9 +46,10 @@ function renderCase(profile, selected) {
   $("case-select").value = state.caseId;
   $("case-summary").textContent = profile ? (profile.summary ?? profile.label) : "No report imported yet";
   $("case-tag").textContent = caseTag(profile ?? { id: "imported" });
+  $("keep-note").hidden = state.caseId !== "imported";
   const lead = leadOf(selected?.run);
   const used = usedFact(lead);
-  const conflict = selected?.run?.verdict === "conflict";
+  const conflict = ["conflict", "borderline"].includes(selected?.run?.verdict);
   $("facts").replaceChildren(...(profile ? factView(profile, { imported: state.caseId === "imported" }) : []).map((f) => {
     const li = el("li", { className: `fact k-${f.key}${f.key === used ? ` used${conflict ? " is-conflict" : ""}` : ""}`, title: `Source: ${f.source}` },
       el("span", { className: "lab", textContent: f.label }),
@@ -61,7 +61,7 @@ function renderCase(profile, selected) {
 }
 
 function summaryView(s) {
-  const box = el("section", { id: "summary", className: "summary" }, el("h2", { id: "sum-lead", textContent: s.lead }));
+  const box = el("section", { id: "summary", className: "summary" }, el("h2", { id: "sum-lead" }, s.lead, s.breakdown ? el("span", { className: "breakdown", textContent: s.breakdown }) : null));
   if (!s.total) return box;
   const next = s.next ? el("button", { className: "next", id: "next", type: "button", textContent: `Next: ${s.next.offer.nct} ${s.next.offer.cohort.label.split(" · ")[0]} at ${s.next.offer.center.name}` }) : null;
   if (next) next.onclick = () => select(s.next.offer.offer_id, true);
@@ -123,7 +123,7 @@ function findingView({ offer, run }, open) {
     box.append(el("p", { className: "f-why", textContent: "No supported checks for this record. Every clause is listed for the oncologist." }));
   } else {
     const view = present(lead);
-    const why = run.verdict === "conflict" || run.verdict === "unknown" && run.unknowns.length ? lead.why : run.clears.filter((c) => c.section !== "conditions").map((c) => c.why).join(" · ") || lead.why;
+    const why = run.conflicts.length || run.verdict === "unknown" && run.unknowns.length ? lead.why : run.clears.filter((c) => c.section !== "conditions").map((c) => c.why).join(" · ") || lead.why;
     if (!view.ruler) box.append(el("p", { className: "f-why", textContent: why }));
     const collate = el("div", { className: `collate${view.ruler ? " has-scale" : ""}` },
       side("Report", view.report, lead.outcome),
@@ -139,6 +139,8 @@ function findingView({ offer, run }, open) {
     collate.querySelector("blockquote").dataset.protocolQuote = "";
     box.append(collate);
   }
+  if (run.verdict === "borderline") box.append(el("p", { className: "f-note v-borderline", textContent: retestNote(run) }));
+  if (run.verdict === "conflict") box.append(el("p", { className: "f-note", textContent: "Demo slot requests are made from the center panel and never include this screening result." }));
   const checks = [...run.conflicts, ...run.unknowns, ...run.clears];
   const n = checksRun(run);
   const details = el("details", { className: "checks", open },
@@ -172,7 +174,7 @@ function ledgerRows(s) {
       el("td", { className: "num", textContent: pad(offer.n) }),
       el("td", { className: "w-verdict" }, verdictMark(verdict)),
       el("td", { className: "study" }, el("span", { className: "nct", textContent: offer.nct }), offer.short.split(" · ")[0], offer.cohort.status === "open" ? null : el("span", { className: "site", textContent: SITE_STATUS[offer.cohort.status] })),
-      el("td", { className: `w-r${verdict === "conflict" ? " r-conflict" : ""}`, textContent: view?.ledger.report ?? "" }),
+      el("td", { className: `w-r${run?.conflicts.length ? " r-conflict" : ""}`, textContent: view?.ledger.report ?? "" }),
       el("td", { className: "w-p", textContent: view?.ledger.protocol ?? "" }),
       el("td", { className: `w-n${run && checksRun(run) === 1 ? " thin" : ""}`, textContent: run ? checksRun(run) : "" }),
       el("td", { className: "w-u", textContent: run ? run.unchecked.length : "" }));
@@ -329,14 +331,12 @@ function renderIntake(fresh = false) {
 }
 
 async function exportDossier() {
-  const { buildDossier } = await import("./dossier.js");
+  const [{ buildDossier }, pdfLib] = await Promise.all([import("./dossier.js"), import("../vendor/pdf-lib.esm.min.js")]);
   const profile = currentCase();
-  const screenings = screenOffers(state.offers, state.rulesets, profile).filter((s) => s.run).map(({ offer, run }) => ({
-    nct: offer.nct, title: offer.short, center: offer.center.name, cohort: offer.cohort.label, status: offer.cohort.status, slots: offer.cohort.slots_open, version: run.version_date,
-    verdict: run.verdict, label: run.label, conflicts: run.conflicts, clears: run.clears, unknowns: run.unknowns, unchecked: run.unchecked,
-  }));
   const generatedAt = new Date().toISOString();
-  const bytes = await buildDossier({ caseView: { label: profile.label, intro: dossierIntro(profile, generatedAt), facts: dossierFacts(profile) }, screenings, generatedAt });
+  const view = dossierView({ profile, runs: screenOffers(state.offers, state.rulesets, profile), generatedAt, receipt: state.receipt?.label });
+  const { screenings } = view;
+  const bytes = await buildDossier(view, pdfLib);
   window.vault.lastDossier = { bytes: Array.from(bytes), caseId: state.caseId, generatedAt, screenings: screenings.map((s) => ({ nct: s.nct, verdict: s.verdict, conflicts: s.conflicts.length, unknowns: s.unknowns.length, unchecked: s.unchecked.length })) };
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
   const a = el("a", { href: url, download: `trialmatch-dossier-${profile.id ?? "case"}.pdf` });
@@ -369,7 +369,11 @@ slot.addEventListener("drop", async (e) => {
   for (const f of e.dataTransfer.files) await intake(f.name, new Uint8Array(await f.arrayBuffer()));
 });
 render();
-window.vault.libs = Promise.all([loadPdfjs(), import("./dossier.js")]).then(() => true, (error) => {
+window.vault.libs = Promise.all([loadPdfjs(), import("./dossier.js"), import("../vendor/pdf-lib.esm.min.js")]).then(() => true, (error) => {
   $("intake-result").textContent = `The PDF reader did not load: ${error.message}`;
   return false;
+});
+
+addEventListener("beforeunload", (event) => {
+  if (state.caseId === "imported") event.preventDefault();
 });

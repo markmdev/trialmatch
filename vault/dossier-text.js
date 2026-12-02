@@ -1,5 +1,5 @@
 import { ALTERATION_LABELS } from "../criteria-kit/variants.js";
-import { unitText } from "./screening.js";
+import { SECTION, leadOf, present, retestNote, summarize, unitText } from "./screening.js";
 
 const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", "ckd-epi-2021": "CKD-EPI 2021" };
 
@@ -51,4 +51,43 @@ export function dossierFacts(profile) {
   const lines = profile.tumor ? [`Diagnosis ${profile.tumor.label}`] : [];
   for (const fact of facts) lines.push(imported || !fact.source ? fact.display : `${fact.display}  (source: ${fact.source})`);
   return lines;
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const STATUS = { open: "open", paused: "paused at this site", closed: "closed at this site", expired: "site records expired" };
+
+const reportDate = (profile) => Object.values(profile.facts ?? {}).map((f) => f?.date).filter(Boolean).sort().at(-1);
+
+function discussReason(run) {
+  if (run.verdict === "borderline") return retestNote(run);
+  if (run.unknowns.length) return `${plural(run.unknowns.length, "check")} for the oncologist. First: ${run.unknowns[0].why}`;
+  return `No conflict in ${plural(run.clears.length, "check")} run; ${plural(run.unchecked.length, "clause")} not checked.`;
+}
+
+function hardest(run) {
+  const { ledger } = present(leadOf(run));
+  const more = run.conflicts.length - 1;
+  return `${ledger.report} (protocol: ${ledger.protocol})${more ? `, +${more} more ${more === 1 ? "conflict" : "conflicts"}` : ""}`;
+}
+
+const where = ({ offer }) => `${offer.nct} ${offer.short.split(" · ")[0]} · ${offer.center.name} · ${offer.cohort.label}`;
+
+export function dossierView({ profile, runs, generatedAt, receipt }) {
+  const s = summarize(runs.filter((r) => r.run));
+  const dated = reportDate(profile);
+  const cover = {
+    banner: "Simulated center availability. Not a real referral or appointment.",
+    dates: [`Screened ${generatedAt.slice(0, 10)}`, profile.as_of && `case as of ${profile.as_of}`, dated && `report values dated ${dated}`].filter(Boolean).join(" · "),
+    records: receipt ? `Center records: ${receipt}` : null,
+    headline: s.breakdown ? `${s.lead} (${s.breakdown})` : s.lead,
+    discuss: s.ordered.slice(0, s.discuss).map((r) => ({ where: where(r), verdict: r.run.verdict, label: r.run.label, reason: discussReason(r.run) })),
+    ruledOut: s.ordered.filter((r) => r.offer.cohort.status === "open" && r.run.verdict === "conflict").map((r) => ({ where: where(r), reason: hardest(r.run) })),
+    notOpen: s.ordered.filter((r) => r.offer.cohort.status !== "open").map((r) => ({ where: where(r), verdict: r.run.verdict, label: `${STATUS[r.offer.cohort.status]} · ${r.run.label}`, reason: r.run.conflicts.length ? hardest(r.run) : discussReason(r.run) })),
+  };
+  const screenings = s.ordered.map(({ offer, run }) => ({
+    nct: offer.nct, title: offer.short, center: offer.center.name, cohort: offer.cohort.label, status: offer.cohort.status, slots: offer.cohort.slots_open, version: run.version_date,
+    verdict: run.verdict, label: run.label, conflicts: run.conflicts, clears: run.clears, unknowns: run.unknowns,
+    unchecked: run.unchecked.map((u) => ({ ...u, section: SECTION[u.section] ?? SECTION.unknown })),
+  }));
+  return { label: profile.label, intro: dossierIntro(profile, generatedAt), facts: dossierFacts(profile), cover, screenings, generatedAt };
 }

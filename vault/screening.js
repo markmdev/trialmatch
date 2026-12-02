@@ -17,14 +17,37 @@ const trimZeros = (n) => String(Number(n.toFixed(3)));
 
 export const anchorFor = (cohort) => (/^\d{4}-\d{2}-\d{2}$/.test(cohort.first_visit) ? cohort.first_visit : undefined);
 
+export const LABELS = { conflict: "Documented criterion conflict", borderline: "Borderline lab — re-test could clear", clear: "No conflict in checks run", unknown: "Needs oncologist check", pending: "Waiting for rules" };
+export const RETEST_MARGIN = 0.15;
+
+const PERMANENT = ["therapy", "progression", "tumor", "variant"];
+const CLINICAL = ["ecog", "age"];
+const severity = (entry) => (PERMANENT.includes(entry.finding?.kind) ? 0 : entry.finding?.kind === "lab" ? 2 : 1);
+const offLimit = ({ value, threshold }) => Math.abs(Number(value) - Number(threshold)) / Number(threshold);
+const retestable = (f) => f?.kind === "lab" && !CLINICAL.includes(f.analyte) && !f.concern && offLimit(f.compared) <= RETEST_MARGIN;
+
+export function triage(run) {
+  const conflicts = [...run.conflicts].sort((a, b) => severity(a) - severity(b));
+  const verdict = conflicts.length && conflicts.every((c) => retestable(c.finding)) ? "borderline" : run.verdict;
+  return { ...run, conflicts, verdict, label: LABELS[verdict] };
+}
+
+export function retestNote(run) {
+  const each = run.conflicts.map(({ finding: f }) => {
+    const { value, threshold, unit } = f.compared;
+    const side = Number(value) < Number(threshold) ? "below" : "above";
+    return `${SHORT[f.analyte] ?? f.label} ${value} ${unitText(unit)} is ${Math.round(offLimit(f.compared) * 100)}% ${side} the ${OP[f.operator]} ${trimZeros(Number(threshold))} ${unitText(unit)} limit`;
+  });
+  const clearance = run.conflicts.some(({ finding: f }) => ["crcl", "egfr_rate"].includes(f.analyte) && !f.methods.length);
+  return `${each.join("; ")}. ${clearance ? "The protocol does not fix the method, so a measured or 24-hour urine clearance could change it." : "A repeat test could change it."}`;
+}
+
 export function screenOffers(offers, rulesets, profile) {
   return offers.map((offer) => {
     const ruleset = rulesets.get(offer.nct);
-    return { offer, run: ruleset && profile ? screen(ruleset, profile, { cohort: offer.cohort.protocol_cohort, anchor: anchorFor(offer.cohort), current_version: offer.registry_version }) : null };
+    return { offer, run: ruleset && profile ? triage(screen(ruleset, profile, { cohort: offer.cohort.protocol_cohort, anchor: anchorFor(offer.cohort), current_version: offer.registry_version })) : null };
   });
 }
-
-const group = ({ offer, run }) => (offer.cohort.status !== "open" ? 2 : !run ? 3 : run.verdict === "conflict" ? 1 : 0);
 
 export function leadOf(run) {
   if (!run) return null;
@@ -33,17 +56,22 @@ export function leadOf(run) {
 
 export const checksRun = (run) => run.conflicts.length + run.unknowns.length + run.clears.length;
 
+const GROUP = { unknown: 0, clear: 0, borderline: 1, conflict: 2 };
+const group = ({ offer, run }) => (offer.cohort.status !== "open" ? 3 : !run ? 4 : GROUP[run.verdict]);
+
 export function summarize(runs) {
   const ordered = [...runs].sort((a, b) => group(a) - group(b) || a.offer.n - b.offer.n);
-  const discuss = ordered.filter((r) => group(r) === 0);
+  const discuss = ordered.filter((r) => group(r) <= 1);
+  const retests = discuss.filter((r) => group(r) === 1).length;
   const conflicts = runs.filter((r) => r.run?.verdict === "conflict").length;
   const notOpen = runs.filter((r) => r.offer.cohort.status !== "open").length;
   const lead = discuss.length ? `${plural(discuss.length, "cohort")} to discuss with the oncologist` : runs.length ? "No cohort to discuss yet" : "Waiting for center offers…";
+  const breakdown = [discuss.length - retests && plural(discuss.length - retests, "open check"), retests && plural(retests, "borderline lab re-test")].filter(Boolean).join(" · ");
   const counts = runs.length ? [plural(conflicts, "documented conflict"), `${notOpen} not open at the site`, `${plural(runs.length, "offer")} screened here`] : [];
   const byN = [...runs].sort((a, b) => a.offer.n - b.offer.n);
-  const drawn = (r) => r.offer.cohort.status === "open" && r.run?.verdict === "conflict" && rulerOf(leadOf(r.run)?.finding);
-  const hero = byN.find(drawn) ?? byN.find((r) => r.run?.verdict === "conflict") ?? discuss[0] ?? ordered[0] ?? null;
-  return { ordered, discuss: discuss.length, conflicts, notOpen, total: runs.length, next: discuss[0] ?? null, hero, lead, counts };
+  const drawn = (verdict) => (r) => r.offer.cohort.status === "open" && r.run?.verdict === verdict && rulerOf(leadOf(r.run)?.finding);
+  const hero = byN.find(drawn("borderline")) ?? byN.find(drawn("conflict")) ?? byN.find((r) => r.run?.verdict === "conflict") ?? discuss[0] ?? ordered[0] ?? null;
+  return { ordered, discuss: discuss.length, retests, conflicts, notOpen, total: runs.length, next: discuss[0] ?? null, hero, lead, breakdown, counts };
 }
 
 function niceCeil(x) {
