@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+runtime/** linguist-vendored
+vendor/** linguist-vendored
+dist/** linguist-generated
+evidence/** linguist-generated
+data/** linguist-generated
+package-lock.json linguist-generated
