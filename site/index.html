@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>TrialMatch · Oncology trial pre-screening across centers</title>
+  <meta name="description" content="TrialMatch asks each trial center's own agent which cohorts are open, then screens them against the patient's report inside the browser. The report never leaves it.">
+  <link rel="stylesheet" href="./site/style.css">
+  <script type="module" src="./site/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4l2.5-6 3 12 2.5-6h4"/></svg>
+      <span class="wordmark">TrialMatch</span>
+      <span class="crumb">Pre-screen network</span>
+    </div>
+    <div class="top-actions">
+      <span id="mode" class="mode" data-mode="prepared"><i class="dot" aria-hidden="true"></i><span id="mode-text">Prepared receipt</span></span>
+      <button id="forget" class="text-button" type="button" hidden>Forget Otari key</button>
+      <button id="live" class="primary" type="button"><span class="pulse" aria-hidden="true"></span>Ask centers live</button>
+    </div>
+  </header>
+  <p class="notice">Research and nurse-navigator pre-screening. Your oncology team confirms eligibility.</p>
+  <main class="layout">
+    <section class="vault-frame" aria-label="Private workspace">
+      <iframe id="vault" title="Private workspace: the report and screening stay in this browser" sandbox="allow-scripts allow-downloads"></iframe>
+    </section>
+    <aside class="side">
+      <section class="panel" aria-labelledby="run-title">
+        <div class="panel-head">
+          <h2 id="run-title">Center offers</h2>
+          <span id="run-meta" class="meta"></span>
+        </div>
+        <p id="run-note" class="run-note"></p>
+        <div id="centers" class="centers"></div>
+        <form id="add-center" class="add-center">
+          <label for="center-url">Add a center by its agent network URL</label>
+          <div class="add-row">
+            <input id="center-url" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://center.example/center_cohorts">
+            <button class="quiet" type="submit">Add</button>
+          </div>
+          <p id="add-note" class="meta" aria-live="polite"></p>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="registry-title">
+        <div class="panel-head">
+          <h2 id="registry-title">ClinicalTrials.gov</h2>
+          <span id="registry-meta" class="meta">Live public registry</span>
+        </div>
+        <p class="meta">What the registry alone says about the same studies. Site status comes only from the centers.</p>
+        <table class="registry" id="registry">
+          <thead><tr><th>Study</th><th>Registry</th><th>Updated</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="sweep">
+          <button id="sweep" class="quiet" type="button">Browse recruiting studies in 5 cancers</button>
+          <div id="sweep-result" aria-live="polite"></div>
+        </div>
+      </section>
+      <footer class="privacy">
+        <p>Your report and screening answers stay in this browser. Requesting a slot sends only the fields shown.</p>
+        <p>The three centers are TrialMatch test centers. They wrap real ClinicalTrials.gov records with site operations written by the TrialMatch team.</p>
+        <p><a href="./agent-manifest.json">Agent manifest</a> · <a href="./trialmatch_planner.network.json">Planner network</a></p>
+      </footer>
+    </aside>
+  </main>
+
+  <dialog id="consent" class="sheet" aria-labelledby="consent-title">
+    <form method="dialog" id="consent-form">
+      <h2 id="consent-title">Ask the centers' agents?</h2>
+      <p>Each center's own cohort desk runs in this tab on your Otari key. It receives only this public request:</p>
+      <blockquote id="consent-brief" class="brief"></blockquote>
+      <fieldset id="consent-centers" class="center-picks"><legend>Centers</legend></fieldset>
+      <p class="never">Never sent: the report, values read from it, screening results, the case.</p>
+      <div class="sheet-actions">
+        <button id="consent-deny" type="button" class="quiet">Don't ask</button>
+        <button id="consent-allow" type="submit" class="primary">Allow once</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="key" class="sheet" aria-labelledby="key-title">
+    <h2 id="key-title">Connect Otari</h2>
+    <p id="key-what">The centers' agents run on your own Otari account, under $0.002 an ask. The key stays in this tab only; closing the tab forgets it.</p>
+    <button id="key-connect" type="button" class="primary">Connect with Otari</button>
+    <form id="key-form" class="key-form">
+      <label for="key-input">Or paste an Otari key</label>
+      <input id="key-input" type="password" autocomplete="off" spellcheck="false">
+      <div class="sheet-actions">
+        <button id="key-cancel" type="button" class="quiet">Cancel</button>
+        <button type="submit" class="primary">Use key</button>
+      </div>
+    </form>
+    <p id="key-note" class="meta" aria-live="polite"></p>
+  </dialog>
+
+  <dialog id="request" class="sheet" aria-labelledby="request-title">
+    <h2 id="request-title">Request a pre-screen slot</h2>
+    <p id="request-dest" class="dest"></p>
+    <p id="request-check" class="meta"></p>
+    <table class="fields" id="request-fields"></table>
+    <p class="never-title">Not sent</p>
+    <ul id="request-not-sent" class="not-sent"></ul>
+    <p class="meta">Requesting a slot sends only the fields shown. The center confirms in its own window and checks the offer is still current.</p>
+    <div class="sheet-actions">
+      <button id="request-cancel" type="button" class="quiet">Cancel</button>
+      <button id="request-go" type="button" class="primary">Continue to center</button>
+    </div>
+  </dialog>
+</body>
+</html>

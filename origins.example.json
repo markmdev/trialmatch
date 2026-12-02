@@ -1,0 +1,6 @@
+{
+  "trialmatch": "https://trialmatch.your-subdomain.workers.dev",
+  "thoracic": "https://thoracic-center-test.your-subdomain.workers.dev",
+  "biomarker": "https://biomarker-center-test.your-subdomain.workers.dev",
+  "regional": "https://regional-oncology-test.your-subdomain.workers.dev"
+}

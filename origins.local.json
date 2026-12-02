@@ -1,0 +1,6 @@
+{
+  "trialmatch": "http://127.0.0.1:8090",
+  "thoracic": "http://127.0.0.1:8091",
+  "biomarker": "http://127.0.0.1:8092",
+  "regional": "http://127.0.0.1:8093"
+}

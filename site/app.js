@@ -1,0 +1,483 @@
+import { Engine } from "../runtime/engine.js";
+import { OtariConnect } from "../runtime/otari-connect.js";
+import { offerId, slotId } from "../publisher/offer.js";
+import { PUBLIC_BRIEF, askCenter, host, openCenter, splitLink } from "./centers.js";
+import { finishConnect, forgetKey, keepKey, tabKey } from "./key.js";
+import { STRATA, readJson, searchUrl, summaryRow } from "./registry.js";
+import { FIELDS, NOT_SENT, requestArgs, requestSlot } from "./request.js";
+import { readStudy, rulesetFromStudy } from "./rules.js";
+
+const $ = (id) => document.getElementById(id);
+const ADDED = "trialmatch-added-centers";
+const params = new URLSearchParams(location.search);
+const MODEL = params.get("model") ?? "";
+
+const state = {
+  centers: new Map(),
+  rulesets: new Map(),
+  registry: new Map(),
+  prepared: null,
+  mode: "prepared",
+  liveBusy: false,
+  engine: null,
+};
+const log = { registryReads: [], runs: [], requests: [] };
+window.trialmatch = { state, log };
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+
+const SITE = { open: "Open", paused: "Paused", closed: "Closed" };
+const shortDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : d;
+const title = (s) => s.charAt(0) + s.slice(1).toLowerCase().replaceAll("_", " ");
+
+function offersFrom(records) {
+  return records.trials.flatMap((trial) => trial.cohorts.map((cohort) => ({
+    offer_id: offerId(records.center.id, trial.nct, cohort.cohort_id),
+    offer_version: records.records_version,
+    slot_id: slotId(cohort),
+    center: records.center,
+    trial,
+    cohort,
+    requestable: cohort.status === "open" && cohort.slots_open > 0 && trial.requests !== "disabled",
+  })));
+}
+
+function vaultOffer(offer) {
+  const live = state.registry.get(offer.trial.nct);
+  return {
+    offer_id: offer.offer_id,
+    center: { id: offer.center.id, name: offer.center.name, label: offer.center.label },
+    nct: offer.trial.nct,
+    short: offer.trial.short,
+    title: offer.trial.title,
+    cohort: { ...offer.cohort },
+    registry_version: live?.version ?? offer.trial.registry_version,
+    requestable: offer.requestable,
+  };
+}
+
+function receiptLabel() {
+  const centers = [...state.centers.values()];
+  const live = centers.filter((c) => c.source === "live");
+  if (!live.length) return `Prepared receipt · center records published ${shortDate(state.prepared?.published ?? "")} · no agent called`;
+  return `Live · ${live.length} of ${centers.length} centers answered · ${new Date(Math.max(...live.map((c) => c.at))).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+const vault = () => $("vault").contentWindow;
+let vaultLoaded = false;
+function postVault() {
+  if (!vaultLoaded) return;
+  const offers = [...state.centers.values()].filter((c) => c.shown).flatMap((c) => c.offers.map(vaultOffer));
+  const needed = new Set(offers.map((o) => o.nct));
+  const rulesets = [...state.rulesets.values()].filter((r) => needed.has(r.nct));
+  // WHY: a sandboxed frame has an opaque origin, so "*" is the only target that reaches it; the payload is public.
+  vault().postMessage({ type: "trialmatch-public/v1", rulesets, offers, receipt: { label: receiptLabel() } }, "*");
+}
+
+function setMode(mode, text) {
+  state.mode = mode;
+  $("mode").dataset.mode = mode;
+  $("mode-text").textContent = text;
+}
+
+function statusPill(status) {
+  return el("span", { className: `pill pill-${status}`, textContent: SITE[status] ?? status });
+}
+
+function centerCard(center) {
+  const records = center.records;
+  const head = el("div", { className: "center-head" },
+    el("div", {}, el("strong", { textContent: records?.center.name ?? host(center.origin) }), el("span", { className: "tag", textContent: "Test center" })),
+    el("span", { className: `center-state state-${center.status}`, textContent: center.statusText }));
+  const card = el("article", { className: `center center-${center.status}` }, head);
+  card.dataset.center = center.id;
+  if (center.reason) card.append(el("p", { className: "center-reason", textContent: center.reason }));
+  if (!center.shown) return card;
+  const rows = center.offers.map((offer) => {
+    const reg = state.registry.get(offer.trial.nct);
+    const delta = reg && reg.status === "RECRUITING" && offer.cohort.status !== "open";
+    const button = el("button", { className: "request", type: "button", textContent: "Request slot", disabled: !offer.requestable || reg?.status && reg.status !== "RECRUITING" });
+    button.onclick = () => startRequest(center, offer);
+    const facts = [offer.cohort.label, offer.cohort.status === "open" ? `${offer.cohort.slots_open} slot${offer.cohort.slots_open === 1 ? "" : "s"} · first visit ${shortDate(offer.cohort.first_visit)}` : null, offer.cohort.stipend !== "none" ? offer.cohort.stipend : null].filter(Boolean).join(" · ");
+    return el("li", { className: "offer" },
+      el("div", { className: "offer-main" },
+        el("p", { className: "offer-title" }, el("span", { className: "nct", textContent: offer.trial.nct }), " ", offer.trial.short),
+        el("p", { className: "offer-facts", textContent: facts }),
+        delta ? el("p", { className: "delta", textContent: `Registry still lists this study as recruiting; this site says ${offer.cohort.status}.` }) : null),
+      el("div", { className: "offer-side" }, statusPill(offer.cohort.status), offer.requestable ? button : null));
+  });
+  card.append(el("ul", { className: "offers" }, ...rows));
+  const foot = [`Records ${records.records_version}`, center.source === "live" ? `asked live · ${(center.ms / 1000).toFixed(1)} s` : "prepared", center.evidence ? `${center.evidence} memo quotes checked` : null].filter(Boolean).join(" · ");
+  card.append(el("p", { className: "center-foot", textContent: foot }));
+  return card;
+}
+
+function renderCenters() {
+  $("centers").replaceChildren(...[...state.centers.values()].map(centerCard));
+  const all = [...state.centers.values()];
+  $("run-meta").textContent = `${all.length} centers`;
+  const note = state.mode === "prepared"
+    ? "Prepared receipt from the centers' published records. Ask live to have each center's own agent answer."
+    : state.mode === "running" ? "Asking each center's cohort desk. Offers are checked against the center's published records here." : "";
+  $("run-note").textContent = note;
+  $("run-note").hidden = !note;
+}
+
+function renderRegistry() {
+  const ncts = [...new Set([...state.centers.values()].filter((c) => c.shown).flatMap((c) => c.offers.map((o) => o.trial.nct)))];
+  $("registry").tBodies[0].replaceChildren(...ncts.map((nct) => {
+    const r = state.registry.get(nct);
+    return el("tr", {},
+      el("td", {}, el("a", { className: "nct", href: `https://clinicaltrials.gov/study/${nct}`, target: "_blank", rel: "noopener noreferrer", textContent: nct })),
+      el("td", { textContent: r ? (r.error ? "Unavailable" : title(r.status)) : "Reading…" }),
+      el("td", { textContent: r?.version ? shortDate(r.version) : "" }));
+  }));
+  const done = [...state.registry.values()].filter((r) => !r.error);
+  $("registry-meta").textContent = done.length ? `Live · ${done.length} records read` : "Live public registry";
+}
+
+async function readRegistry(ncts) {
+  await Promise.all(ncts.filter((nct) => !state.registry.has(nct)).map(async (nct) => {
+    try {
+      const { study, record, ms } = await readStudy(nct);
+      log.registryReads.push({ kind: "detail", nct, ms, ok: true });
+      state.registry.set(nct, { status: record.status, version: record.version_date, ms });
+      const current = state.rulesets.get(nct);
+      if (!current || current.version_date !== record.version_date) state.rulesets.set(nct, await rulesetFromStudy(study));
+    } catch (error) {
+      log.registryReads.push({ kind: "detail", nct, ok: false, error: error.message });
+      state.registry.set(nct, { error: error.message });
+    }
+  }));
+  renderRegistry();
+  renderCenters();
+  postVault();
+}
+
+async function sweep() {
+  const button = $("sweep");
+  button.disabled = true;
+  const out = $("sweep-result");
+  out.replaceChildren(el("p", { className: "meta", textContent: "Reading 2 pages for each cancer…" }));
+  const seen = new Set();
+  const rows = [];
+  for (const stratum of STRATA) {
+    const row = { stratum: stratum.label, total: null, rows: 0, pages: 0, error: null };
+    let token = "";
+    for (let page = 0; page < 2; page += 1) {
+      try {
+        const { data, ms } = await readJson(fetch, searchUrl(stratum, { pageToken: token }));
+        log.registryReads.push({ kind: "search", stratum: stratum.id, page: page + 1, ms, ok: true, rows: data.studies.length, token: Boolean(token) });
+        row.total ??= data.totalCount;
+        row.pages += 1;
+        for (const study of data.studies) {
+          const s = summaryRow(study);
+          row.rows += 1;
+          seen.add(s.nct);
+        }
+        token = data.nextPageToken ?? "";
+        if (!token) break;
+      } catch (error) {
+        log.registryReads.push({ kind: "search", stratum: stratum.id, page: page + 1, ok: false, error: error.message });
+        row.error = error.message;
+        break;
+      }
+    }
+    rows.push(row);
+  }
+  log.sweep = { unique: seen.size, rows };
+  out.replaceChildren(
+    el("table", { className: "registry sweep-table" },
+      el("thead", {}, el("tr", {}, el("th", { textContent: "Cancer" }), el("th", { textContent: "Recruiting" }), el("th", { textContent: "Read" }))),
+      el("tbody", {}, ...rows.map((r) => el("tr", {}, el("td", { textContent: r.stratum }), el("td", { textContent: r.error ? "Unavailable" : r.total?.toLocaleString("en-GB") ?? "" }), el("td", { textContent: `${r.rows} rows · ${r.pages} pages` }))))),
+    el("p", { className: "meta", textContent: `${seen.size} different interventional studies read from ClinicalTrials.gov just now. None of them is screened until a center offers it.` }));
+  button.disabled = false;
+}
+
+function centerFromRecords({ id, link, records, manifest, source }) {
+  const { origin, network } = splitLink(link);
+  return { id, link, origin, network, records, manifest, source, offers: offersFrom(records), shown: true, status: source === "live" ? "live" : "prepared", statusText: source === "live" ? "Answered" : "Prepared", at: Date.now() };
+}
+
+async function loadPrepared() {
+  const response = await fetch("./prepared.json", { cache: "no-store" });
+  if (!response.ok) throw new Error(`prepared.json answered ${response.status}`);
+  const prepared = await response.json();
+  state.prepared = prepared;
+  for (const r of prepared.rulesets) state.rulesets.set(r.nct, r);
+  return prepared;
+}
+
+function reveal(prepared) {
+  const order = prepared.centers.map((c, i) => ({ c, delay: [250, 900, 1600][i] ?? 1600 + i * 500 }));
+  for (const { c } of order) state.centers.set(c.id, { ...centerFromRecords({ ...c, source: "prepared" }), shown: false, status: "waiting", statusText: "Prepared" });
+  renderCenters();
+  for (const { c, delay } of order) {
+    setTimeout(() => {
+      if (state.centers.get(c.id)?.status !== "waiting") return;
+      state.centers.set(c.id, centerFromRecords({ ...c, source: "prepared" }));
+      renderCenters();
+      renderRegistry();
+      postVault();
+    }, delay);
+  }
+}
+
+function addedCenters() {
+  return JSON.parse(sessionStorage.getItem(ADDED) ?? "[]");
+}
+
+async function addCenter(link) {
+  const note = $("add-note");
+  let center;
+  try {
+    center = await openCenter(link);
+  } catch (error) {
+    note.textContent = `Not added: ${error.message}`;
+    return;
+  }
+  const id = `added-${center.records.center.id}`;
+  if ([...state.centers.values()].some((c) => c.origin === center.origin)) {
+    note.textContent = `${host(center.origin)} is already in the list.`;
+    return;
+  }
+  state.centers.set(id, { ...centerFromRecords({ id, link: center.link, records: center.records, manifest: center.manifest, source: "added" }), shown: false, status: "added", statusText: "Added · not asked", reason: `${center.records.center.label}. Ask centers live to get its cohorts from its own agent.` });
+  sessionStorage.setItem(ADDED, JSON.stringify([...new Set([...addedCenters(), center.link])]));
+  note.textContent = `Added ${center.records.center.name}. Its manifest and offer contract checked out.`;
+  renderCenters();
+}
+
+function consentCard(centers) {
+  const dialog = $("consent");
+  $("consent-brief").textContent = PUBLIC_BRIEF;
+  const box = $("consent-centers");
+  box.replaceChildren(el("legend", { textContent: "Centers" }), ...centers.map((c) => el("label", { className: "pick" },
+    el("input", { type: "checkbox", checked: true, value: c.id }),
+    el("span", {}, el("strong", { textContent: c.records?.center.name ?? host(c.origin) }), el("span", { className: "meta", textContent: ` ${host(c.origin)}` })))));
+  dialog.showModal();
+  $("consent-allow").focus();
+  return new Promise((resolve) => {
+    const finish = (ids) => {
+      dialog.removeEventListener("close", onClose);
+      $("consent-deny").onclick = null;
+      $("consent-form").onsubmit = null;
+      if (dialog.open) dialog.close();
+      resolve(ids);
+    };
+    const onClose = () => finish([]);
+    dialog.addEventListener("close", onClose);
+    $("consent-deny").onclick = () => finish([]);
+    $("consent-form").onsubmit = (event) => {
+      event.preventDefault();
+      finish([...box.querySelectorAll("input:checked")].map((i) => i.value));
+    };
+  });
+}
+
+function keySheet() {
+  const dialog = $("key");
+  dialog.showModal();
+  $("key-note").textContent = "";
+  return new Promise((resolve) => {
+    const done = (setup) => {
+      dialog.removeEventListener("close", onClose);
+      if (dialog.open) dialog.close();
+      resolve(setup);
+    };
+    const onClose = () => done(null);
+    dialog.addEventListener("close", onClose);
+    $("key-connect").onclick = () => OtariConnect.connect((text) => { $("key-note").textContent = text; });
+    $("key-form").onsubmit = (event) => {
+      event.preventDefault();
+      const key = $("key-input").value.trim();
+      if (!key) return;
+      $("key-input").value = "";
+      done(keepKey(key));
+    };
+    $("key-cancel").onclick = () => done(null);
+  });
+}
+
+function renderKey() {
+  $("forget").hidden = !tabKey().key;
+}
+
+async function engineFor(setup) {
+  if (state.engine?.byokKey === setup.key) return state.engine;
+  const engine = new Engine({ originUrl: location.origin, byokKey: setup.key, routerOverride: setup.router || OtariConnect.routerFor(setup.key), modelOverride: MODEL, sandboxWorkerUrl: new URL("../runtime/sandbox-worker.js", import.meta.url).href });
+  engine.trace.addEventListener("event", ({ detail }) => {
+    if (detail.kind === "model_call" && detail.phase === "end") log.modelCalls.push({ model: detail.respModel ?? detail.model, usage: detail.usage ?? null, ms: Math.round(detail.durationMs), status: detail.status });
+  });
+  await engine.loadTop();
+  state.engine = engine;
+  return engine;
+}
+log.modelCalls = [];
+
+async function askLive() {
+  if (state.liveBusy) return;
+  state.liveBusy = true;
+  $("live").disabled = true;
+  const run = { started: new Date().toISOString(), centers: [], model: MODEL || "site default" };
+  try {
+    const candidates = [...state.centers.values()];
+    const chosen = await consentCard(candidates);
+    run.allowed = chosen;
+    if (!chosen.length) {
+      run.outcome = "declined";
+      $("run-note").hidden = false;
+      $("run-note").textContent = "No center was asked. Nothing left this tab.";
+      return;
+    }
+    const allowAt = performance.now();
+    run.allowAt = allowAt;
+    const setup = tabKey().key ? tabKey() : await keySheet();
+    if (!setup?.key) {
+      run.outcome = "no key";
+      $("run-note").hidden = false;
+      $("run-note").textContent = "Connect Otari to ask the centers' agents. No center was asked.";
+      return;
+    }
+    run.keyAt = performance.now();
+    renderKey();
+    const engine = await engineFor(setup);
+    setMode("running", "Asking centers…");
+    const picked = candidates.filter((c) => chosen.includes(c.id));
+    for (const c of picked) {
+      state.centers.set(c.id, { ...c, status: "asking", statusText: "Asking…", reason: null });
+      engine.runtimeAllowedPeers.add(c.origin);
+    }
+    renderCenters();
+    await Promise.all(picked.map(async (c) => {
+      let opened;
+      try {
+        opened = await openCenter(c.link);
+      } catch (error) {
+        state.centers.set(c.id, { ...c, shown: false, offers: [], status: "unavailable", statusText: "Unavailable", reason: `${error.message} No current offer from this center.` });
+        run.centers.push({ id: c.id, status: "unavailable", reason: error.message, paintMs: Math.round(performance.now() - allowAt) });
+        renderCenters();
+        postVault();
+        return;
+      }
+      const result = await askCenter({ engine, center: { id: c.id, ...opened } });
+      if (result.status === "answered") {
+        const offers = result.read.offers;
+        state.centers.set(c.id, { ...c, ...opened, source: "live", offers, shown: true, ms: result.ms, at: Date.now(), evidence: offers.reduce((n, o) => n + o.evidence.length, 0), status: result.read.ok && !result.read.missing.length ? "live" : "partial", statusText: result.read.ok && !result.read.missing.length ? "Answered" : "Answered in part", reason: [...result.read.refusals, ...(result.read.missing.length ? [`Not offered by the agent: ${result.read.missing.join(", ")}`] : [])].join(" · ") || null });
+        await readRegistry(offers.map((o) => o.trial.nct));
+      } else {
+        state.centers.set(c.id, { ...c, ...opened, shown: false, offers: [], status: "unavailable", statusText: result.status === "refused" ? "Answer refused" : "Unavailable", reason: result.read ? result.read.refusals.join(" · ") : result.reason });
+      }
+      renderCenters();
+      postVault();
+      run.centers.push({ id: c.id, status: result.status, ms: result.ms, paintMs: Math.round(performance.now() - allowAt), offers: result.read?.offers.length ?? 0, refusals: result.read?.refusals ?? [], missing: result.read?.missing ?? [], reason: result.reason ?? null });
+    }));
+    run.totalMs = Math.round(performance.now() - allowAt);
+    run.outcome = "ran";
+    const answered = run.centers.filter((c) => c.status === "answered").length;
+    setMode(answered ? "live" : "prepared", answered ? `Live · ${answered}/${picked.length} centers · ${(run.totalMs / 1000).toFixed(1)} s` : "No live answer");
+    renderCenters();
+  } finally {
+    log.runs.push(run);
+    state.liveBusy = false;
+    $("live").disabled = false;
+  }
+}
+
+function previewRequest(center, offer, args, check) {
+  const dialog = $("request");
+  const name = center.records.center.name;
+  $("request-dest").replaceChildren(el("strong", { textContent: name }), ` · ${host(center.origin)}`, el("br"), `${offer.trial.nct} · ${offer.cohort.label} · first visit ${shortDate(offer.cohort.first_visit)}`);
+  $("request-check").textContent = check;
+  $("request-fields").replaceChildren(...FIELDS.map((k) => el("tr", {}, el("th", { textContent: k }), el("td", { textContent: args[k] }))));
+  $("request-not-sent").replaceChildren(...NOT_SENT.map((t) => el("li", { textContent: t })));
+  $("request-go").textContent = `Continue to ${name}`;
+  dialog.showModal();
+  return new Promise((resolve) => {
+    const finish = (value) => {
+      dialog.removeEventListener("close", onClose);
+      $("request-go").onclick = null;
+      $("request-cancel").onclick = null;
+      if (dialog.open) dialog.close();
+      resolve(value);
+    };
+    const onClose = () => finish({ go: false });
+    dialog.addEventListener("close", onClose);
+    $("request-cancel").onclick = () => finish({ go: false });
+    $("request-go").onclick = () => {
+      const popup = window.open(center.bridgeUrl, "_blank", "popup,width=560,height=760");
+      finish(popup ? { go: true, popup } : { go: false, blocked: true });
+    };
+  });
+}
+
+function showRequestResult(center, offer, result) {
+  const card = document.querySelector(`[data-center="${center.id}"]`);
+  const tone = result.status === "received" ? "ok" : result.status === "unknown" ? "warn" : "quiet";
+  const headline = result.status === "received" ? "Request received" : result.status === "unknown" ? "Outcome unknown" : result.status === "declined" ? "Request not sent" : "Request refused by the center";
+  const body = result.status === "received"
+    ? `${result.message} Receipt ${result.receipt_id}.`
+    : result.status === "unknown" ? `${result.message} It was not sent again. Look up the receipt in the center's window or on its site before trying again.` : result.message;
+  card?.querySelector(".request-result")?.remove();
+  card?.append(el("div", { className: `request-result tone-${tone}`, role: "status" }, el("strong", { textContent: `${headline} · ${offer.trial.nct} ${offer.cohort.label}` }), el("p", { textContent: body })));
+}
+
+async function startRequest(center, offer) {
+  const entry = { offer_id: offer.offer_id, at: new Date().toISOString() };
+  log.requests.push(entry);
+  let live;
+  try {
+    live = await openCenter(center.link);
+  } catch (error) {
+    entry.outcome = "unavailable";
+    showRequestResult(center, offer, { status: "refused", message: `${host(center.origin)} could not be reached: ${error.message} Nothing was sent.` });
+    return;
+  }
+  const current = live.records.records_version === offer.offer_version;
+  const bridge = live.manifest.actions?.bridge;
+  if (!bridge) {
+    entry.outcome = "no-action";
+    showRequestResult(center, offer, { status: "refused", message: `${live.records.center.name} takes no slot requests here. Nothing was sent.` });
+    return;
+  }
+  const target = { ...center, ...live, bridgeUrl: new URL(bridge, `${live.origin}/`).href };
+  const args = requestArgs(offer);
+  const check = current ? `Offer version ${offer.offer_version} matches what ${live.records.center.name} publishes now.` : `This offer is version ${offer.offer_version}; ${live.records.center.name} now publishes ${live.records.records_version}. The center will refuse it; ask the centers live to refresh.`;
+  const choice = await previewRequest(target, offer, args, check);
+  entry.args = args;
+  if (!choice.go) {
+    entry.outcome = choice.blocked ? "popup-blocked" : "cancelled";
+    showRequestResult(center, offer, { status: "declined", message: choice.blocked ? "Allow pop-ups for this page: the center confirms in its own window. Nothing was sent." : "Cancelled before anything was sent." });
+    return;
+  }
+  const result = await requestSlot({ center: target, args, preview: async () => choice.popup });
+  entry.outcome = result.status;
+  entry.result = result;
+  showRequestResult(center, offer, result);
+}
+
+async function start() {
+  $("vault").addEventListener("load", () => { vaultLoaded = true; postVault(); });
+  $("vault").src = "./vault/";
+  $("live").onclick = askLive;
+  $("sweep").onclick = sweep;
+  $("forget").onclick = () => { forgetKey(); state.engine = null; renderKey(); };
+  $("add-center").onsubmit = (event) => {
+    event.preventDefault();
+    const value = $("center-url").value.trim();
+    if (value) addCenter(value);
+  };
+  renderKey();
+  const connected = await finishConnect();
+  if (connected) $("run-note").textContent = connected.message;
+  const prepared = await loadPrepared();
+  setMode("prepared", "Prepared receipt");
+  reveal(prepared);
+  for (const link of addedCenters()) await addCenter(link);
+  await readRegistry([...new Set(prepared.centers.flatMap((c) => c.records.trials.map((t) => t.nct)))]);
+}
+
+start();
