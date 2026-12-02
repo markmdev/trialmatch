@@ -9,59 +9,68 @@
   <script type="module" src="./vault.js"></script>
 </head>
 <body>
-  <header class="vault-bar">
-    <span class="lock" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.6"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></span>
+  <header class="vault-head">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
     <span class="vault-title">Private workspace</span>
     <span class="vault-note">Stays in this browser · no network access</span>
   </header>
-  <section class="case" aria-labelledby="case-label">
-    <div class="case-row">
-      <label id="case-label" for="case-select" class="eyebrow">Case</label>
-      <select id="case-select">
-        <option value="TM-0412">Synthetic case TM-0412</option>
-        <option value="TM-0413">Synthetic case TM-0413</option>
-        <option value="imported" disabled>Imported report</option>
-      </select>
-      <span class="synthetic">Synthetic · not a patient</span>
-    </div>
-    <p id="case-summary" class="case-summary"></p>
-    <ul id="facts" class="facts" aria-label="Confirmed facts"></ul>
-  </section>
-  <section class="screening" aria-label="Screening">
-    <div class="screening-head">
-      <h2>Screening against center offers</h2>
-      <span id="receipt" class="receipt"></span>
-    </div>
-    <section id="summary" class="summary"></section>
-    <div id="cards" class="cards"></div>
-  </section>
-  <section class="tools" aria-label="Report and dossier">
-    <div class="tool">
-      <h2>Import a report</h2>
-      <label id="drop" class="drop">
-        <input id="file" type="file" accept="application/pdf" multiple>
-        <span>Drop a pathology or NGS PDF, or choose a file. It is read here; nothing is uploaded.</span>
-      </label>
-      <div class="samples">
-        <span class="eyebrow">Synthetic samples</span>
-        <button type="button" class="chip-btn" data-sample="synthetic-pathology-tm0412.pdf">Pathology + labs</button>
-        <button type="button" class="chip-btn" data-sample="synthetic-ngs-two-column.pdf">Two-column NGS</button>
-        <button type="button" class="chip-btn" data-sample="synthetic-scan-image-only.pdf">Scanned image</button>
-        <button type="button" class="chip-btn" data-sample="synthetic-protected.pdf">Protected</button>
-        <button type="button" class="chip-btn" data-sample="synthetic-corrupt.pdf">Damaged</button>
+  <div class="vault-body" id="vault-body">
+    <section class="case" aria-label="Case">
+      <div class="case-id">
+        <label class="lab" for="case-select">Case</label>
+        <span class="case-pick">
+          <select id="case-select">
+            <option value="TM-0412">TM-0412</option>
+            <option value="TM-0413">TM-0413</option>
+            <option value="imported" disabled>Imported report</option>
+          </select>
+          <svg viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
+        </span>
+        <span class="tag">Synthetic · not a patient</span>
+        <p class="case-sum" id="case-summary"></p>
       </div>
-      <div id="intake-result" class="intake-result" aria-live="polite"></div>
-    </div>
-    <div class="tool">
-      <h2>Physician dossier</h2>
-      <p class="muted">A PDF with the confirmed facts, each screening result with its protocol source, and every clause not checked. Made on this device.</p>
-      <button id="export" type="button" class="primary">Export physician dossier</button>
-      <p id="export-note" class="muted" aria-live="polite"></p>
-    </div>
-  </section>
-  <footer class="vault-foot">
-    <p>Research and nurse-navigator pre-screening. Your oncology team confirms eligibility.</p>
-    <p>Your report and screening answers stay in this browser. Requesting a slot sends only the fields shown.</p>
-  </footer>
+      <ul class="facts" id="facts" aria-label="Confirmed facts"></ul>
+    </section>
+    <section class="intake" aria-label="Import a report">
+      <div class="slot" id="slot">
+        <label class="drop" id="drop">
+          <input id="file" type="file" accept="application/pdf" multiple>
+          <svg viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path class="page" d="M2 1.5h9l5 5v14H2z"/><path d="M11 1.5v5h5M5 11h8M5 14h8M5 17h5"/></svg>
+          <span class="drop-text">Drop a pathology or NGS PDF, or choose a file. It is read here; nothing is uploaded.</span>
+        </label>
+        <span class="lab samples-lab">Synthetic samples</span>
+        <button type="button" class="chip" data-sample="synthetic-pathology-tm0412.pdf">Pathology + labs</button>
+        <button type="button" class="chip" data-sample="synthetic-scan-image-only.pdf">Scanned image</button>
+        <button type="button" class="chip more" id="more-samples" aria-expanded="false" aria-controls="more">More</button>
+        <div class="more-row" id="more" hidden>
+          <button type="button" class="chip" data-sample="synthetic-ngs-two-column.pdf">Two-column NGS</button>
+          <button type="button" class="chip" data-sample="synthetic-protected.pdf">Protected</button>
+          <button type="button" class="chip" data-sample="synthetic-corrupt.pdf">Damaged</button>
+        </div>
+      </div>
+      <div id="intake-result" class="intake-panel" aria-live="polite"></div>
+    </section>
+    <section class="screening" aria-label="Screening">
+      <div class="s-head">
+        <span class="lab">Screening against center offers</span>
+        <span id="receipt" class="receipt"></span>
+        <button id="export" type="button" class="btn quiet">Export physician dossier</button>
+      </div>
+      <p id="export-note" class="export-note" aria-live="polite"></p>
+      <section id="summary" class="summary" aria-live="polite"></section>
+      <article id="finding" class="finding" aria-live="polite"></article>
+      <table class="ledger" id="ledger">
+        <thead><tr>
+          <th class="num lab" scope="col">No.</th><th class="w-verdict lab" scope="col">Screening result</th><th class="lab" scope="col">Study</th>
+          <th class="w-r lab" scope="col">Report</th><th class="w-p lab" scope="col">Protocol</th><th class="w-n lab" scope="col">Run</th><th class="w-u lab" scope="col">Not checked</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+    <footer class="vault-foot">
+      <p>Research and nurse-navigator pre-screening. Your oncology team confirms eligibility.</p>
+      <p>Your report and screening answers stay in this browser. Requesting a slot sends only the fields shown.</p>
+    </footer>
+  </div>
 </body>
 </html>

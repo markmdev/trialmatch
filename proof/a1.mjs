@@ -1,4 +1,4 @@
-import { launch, origins, save, vaultFrame } from "./lib.mjs";
+import { launch, origins, save, vaultFrame, pickSample } from "./lib.mjs";
 
 const o = origins(process.argv[2] ?? "origins.live.json");
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -49,7 +49,7 @@ async function run(kind) {
   try {
     await page.goto(`${o.trialmatch}/`);
     const vault = await vaultFrame(page);
-    await vault.waitForSelector(".card.verdict-conflict");
+    await vault.waitForSelector('.finding[data-verdict="conflict"]');
     await page.waitForFunction(() => window.trialmatch.log.registryReads.filter((r) => r.kind === "detail").length >= 9, null, { timeout: 30_000 });
     await page.click("#sweep");
     await page.waitForFunction(() => window.trialmatch.log.sweep, null, { timeout: 60_000 });
@@ -68,16 +68,16 @@ async function run(kind) {
     const pdf = [];
     for (const c of PDF_CASES) {
       const before = await vault.evaluate(() => window.vault.intakeResults.length);
-      await vault.click(`[data-sample="${c.file}"]`);
+      await pickSample(vault, c.file);
       await vault.waitForFunction((n) => window.vault.intakeResults.length > n, before);
       const result = await vault.evaluate(() => window.vault.intakeResults.at(-1));
       pdf.push({ ...result, pass: c.expect(result) });
     }
     const requestsAfterSelection = after.length;
-    await vault.click(`[data-sample="synthetic-pathology-tm0412.pdf"]`);
+    await pickSample(vault, "synthetic-pathology-tm0412.pdf");
     await vault.click(".intake-actions .quiet");
     await vault.click(".intake-actions .primary");
-    await vault.waitForSelector(".card.verdict-conflict");
+    await vault.waitForSelector('.finding[data-verdict="conflict"]');
     await page.screenshot({ path: save(`a1/${kind}-imported.png`, new Uint8Array()) });
     const importedVerdicts = await vault.evaluate(() => window.vault.rendered);
     const dossiers = [

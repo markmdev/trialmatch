@@ -6,30 +6,41 @@
   <meta name="referrer" content="no-referrer">
   <title>TrialMatch · Results</title>
   <meta name="description" content="A pre-registered benchmark: a raw language model against TrialMatch's deterministic criteria-kit on 50 blind oncology trials and 150 synthetic profiles, recomputed in your browser.">
+  <link rel="stylesheet" href="./site/fonts.css">
   <link rel="stylesheet" href="./site/style.css">
   <link rel="stylesheet" href="./site/results.css">
   <script type="module" src="./site/results.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4l2.5-6 3 12 2.5-6h4"/></svg>
-      <span class="wordmark">TrialMatch</span>
-      <span class="crumb">Results</span>
-    </div>
-    <div class="top-actions">
-      <span id="engine" class="mode" data-mode="running"><i class="dot" aria-hidden="true"></i><span id="engine-text">Recomputing in this browser</span></span>
-      <a class="text-button" href="./">Back to the network</a>
-    </div>
-  </header>
-  <p class="notice">Research and nurse-navigator pre-screening. Your oncology team confirms eligibility. Every profile below is synthetic.</p>
+  <div class="mast">
+    <header class="top">
+      <div class="brand">
+        <a class="home" href="./" aria-label="TrialMatch home">
+          <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="3" class="m-sheet"/><path d="M1.7 4a2.3 2.3 0 0 1 2.3-2.3h7.4v18.6H4A2.3 2.3 0 0 1 1.7 18z" class="m-seal"/><path d="M14 7.2h4M14 11h4M14 14.8h4" class="m-lines"/></svg>
+          <span class="wordmark">TrialMatch</span>
+        </a>
+        <nav class="tabs" aria-label="Sections">
+          <a href="./">Screening</a>
+          <a href="./results.html" aria-current="page">Results</a>
+          <a href="./conformance.html">Conformance</a>
+        </nav>
+      </div>
+      <div class="top-actions">
+        <span id="engine" class="mode" data-mode="running"><i aria-hidden="true"></i><span id="engine-text">Recomputing in this browser</span></span>
+        <a class="btn" href="./"><span class="live-dot" aria-hidden="true"></span>Ask centers live</a>
+      </div>
+    </header>
+    <p class="notice">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b> Every profile below is synthetic.</p>
+  </div>
   <main id="results" class="results" aria-busy="true">
     <section class="intro">
-      <h1>Does a deterministic checker catch what a raw model clears?</h1>
+      <span class="lab">Blind benchmark · 50 recruiting oncology trials · recomputed in this tab</span>
+      <h1>Never clears what it can't check, and every conflict it calls is right.</h1>
       <p class="lede">Fifty recruiting oncology trials frozen before the compiler changed, three seeded synthetic profiles each, and fifteen stress pairs. Both arms read the same public eligibility text: one through a pinned language model, the other through TrialMatch's rule compiler. The answer key came from two independent reviewers who never saw either arm.</p>
       <p id="provenance" class="provenance"></p>
     </section>
     <section id="headline" class="headline" aria-label="Headline numbers"></section>
+    <p id="caught-note" class="caught-note"></p>
     <section class="panel" aria-labelledby="compare-title">
       <div class="panel-head"><h2 id="compare-title">Main set · 150 pairs across 50 trials</h2><span id="compare-meta" class="meta"></span></div>
       <div class="table-wrap"><table id="compare" class="grid"></table></div>

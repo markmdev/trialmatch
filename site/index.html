@@ -6,60 +6,77 @@
   <meta name="referrer" content="no-referrer">
   <title>TrialMatch · Oncology trial pre-screening across centers</title>
   <meta name="description" content="TrialMatch asks each trial center's own agent which cohorts are open, then screens them against the patient's report inside the browser. The report never leaves it.">
+  <link rel="stylesheet" href="./site/fonts.css">
   <link rel="stylesheet" href="./site/style.css">
   <script type="module" src="./site/app.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4l2.5-6 3 12 2.5-6h4"/></svg>
-      <span class="wordmark">TrialMatch</span>
-      <span class="crumb">Pre-screen network</span>
-    </div>
-    <div class="top-actions">
-      <span id="mode" class="mode" data-mode="prepared"><i class="dot" aria-hidden="true"></i><span id="mode-text">Prepared receipt</span></span>
-      <button id="forget" class="text-button" type="button" hidden>Forget Otari key</button>
-      <button id="live" class="primary" type="button"><span class="pulse" aria-hidden="true"></span>Ask centers live</button>
-    </div>
-  </header>
-  <p class="notice">Research and nurse-navigator pre-screening. Your oncology team confirms eligibility.</p>
-  <main class="layout">
+  <div class="mast">
+    <header class="top">
+      <div class="brand">
+        <a class="home" href="./" aria-label="TrialMatch home">
+          <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="3" class="m-sheet"/><path d="M1.7 4a2.3 2.3 0 0 1 2.3-2.3h7.4v18.6H4A2.3 2.3 0 0 1 1.7 18z" class="m-seal"/><path d="M14 7.2h4M14 11h4M14 14.8h4" class="m-lines"/></svg>
+          <span class="wordmark">TrialMatch</span>
+        </a>
+        <nav class="tabs" aria-label="Sections">
+          <a href="./" aria-current="page">Screening</a>
+          <a href="./results.html">Results</a>
+          <a href="./conformance.html">Conformance</a>
+        </nav>
+      </div>
+      <div class="top-actions">
+        <span id="mode" class="mode" data-mode="prepared"><i aria-hidden="true"></i><span id="mode-text">Prepared receipt</span></span>
+        <button id="forget" class="btn quiet" type="button" hidden>Forget Otari key</button>
+        <button id="live" class="btn" type="button"><span class="live-dot" aria-hidden="true"></span>Ask centers live</button>
+      </div>
+    </header>
+    <p class="notice">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b></p>
+  </div>
+
+  <main class="desk">
     <section class="vault-frame" aria-label="Private workspace">
       <iframe id="vault" title="Private workspace: the report and screening stay in this browser" sandbox="allow-scripts allow-downloads"></iframe>
+      <span class="head-meter" title="Counted by this page: bytes in messages from the private workspace"><b data-bytes-sent>0</b> bytes sent</span>
     </section>
-    <aside class="side">
-      <section class="panel" aria-labelledby="run-title">
-        <div class="panel-head">
-          <h2 id="run-title">Center offers</h2>
-          <span id="run-meta" class="meta"></span>
+
+    <div class="seam" role="group" aria-label="Sealed boundary between the private workspace and this page">
+      <div class="meter" id="meter" title="Counted by this page: bytes in messages from the private workspace"><b data-bytes-sent id="bytes-sent">0</b><span>bytes sent</span></div>
+      <div class="valve in" id="valve-in" title="Offers this page has passed into the workspace">
+        <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M29 6H3M8 1.5 3 6l5 4.5"/></svg>
+        <b id="offers-in">0</b><span>offers in</span><i class="packet" id="packet" aria-hidden="true"></i>
+      </div>
+      <div class="valve out" title="The workspace has no network access and sends this page nothing">
+        <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 6h17M24 1.5v9"/></svg>
+        <span>Nothing<br> out</span>
+      </div>
+      <span class="micro" aria-hidden="true">Sealed in this browser</span>
+    </div>
+
+    <aside class="wire" aria-label="Center dispatches">
+      <div class="w-head"><span class="lab">Center dispatches</span><span class="lab" id="run-meta"></span></div>
+      <p id="run-note" class="w-note" aria-live="polite"></p>
+      <div id="centers" class="slips"></div>
+      <form id="add-center" class="add-center">
+        <label class="lab" for="center-url">Add a center by its agent network URL</label>
+        <div class="add-row">
+          <input id="center-url" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://center.example/center_cohorts">
+          <button class="btn quiet" type="submit">Add</button>
         </div>
-        <p id="run-note" class="run-note"></p>
-        <div id="centers" class="centers"></div>
-        <form id="add-center" class="add-center">
-          <label for="center-url">Add a center by its agent network URL</label>
-          <div class="add-row">
-            <input id="center-url" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://center.example/center_cohorts">
-            <button class="quiet" type="submit">Add</button>
-          </div>
-          <p id="add-note" class="meta" aria-live="polite"></p>
-        </form>
-      </section>
-      <section class="panel" aria-labelledby="registry-title">
-        <div class="panel-head">
-          <h2 id="registry-title">ClinicalTrials.gov</h2>
-          <span id="registry-meta" class="meta">Live public registry</span>
-        </div>
-        <p class="meta">What the registry alone says about the same studies. Site status comes only from the centers.</p>
+        <p id="add-note" class="w-small" aria-live="polite"></p>
+      </form>
+      <section class="registry-box" aria-labelledby="registry-title">
+        <div class="w-head"><span class="lab" id="registry-title">ClinicalTrials.gov</span><span id="registry-meta" class="lab">Live public registry</span></div>
+        <p class="w-small">What the registry alone says about the same studies. Site status comes only from the centers.</p>
         <table class="registry" id="registry">
-          <thead><tr><th>Study</th><th>Registry</th><th>Updated</th></tr></thead>
+          <thead><tr><th class="lab">Study</th><th class="lab">Registry</th><th class="lab">Updated</th></tr></thead>
           <tbody></tbody>
         </table>
         <div class="sweep">
-          <button id="sweep" class="quiet" type="button">Browse recruiting studies in 5 cancers</button>
+          <button id="sweep" class="btn quiet" type="button">Browse recruiting studies in 5 cancers</button>
           <div id="sweep-result" aria-live="polite"></div>
         </div>
       </section>
-      <footer class="privacy">
+      <footer class="wire-foot">
         <p>Your report and screening answers stay in this browser. Requesting a slot sends only the fields shown.</p>
         <p>The three centers are TrialMatch test centers. They wrap real ClinicalTrials.gov records with site operations written by the TrialMatch team.</p>
         <p><a href="./agent-manifest.json">Agent manifest</a> · <a href="./trialmatch_planner.network.json">Planner network</a></p>
@@ -69,44 +86,51 @@
 
   <dialog id="consent" class="sheet" aria-labelledby="consent-title">
     <form method="dialog" id="consent-form">
-      <h2 id="consent-title">Ask the centers' agents?</h2>
-      <p>Each center's own cohort desk runs in this tab on your Otari key. It receives only this public request:</p>
-      <blockquote id="consent-brief" class="brief"></blockquote>
-      <fieldset id="consent-centers" class="center-picks"><legend>Centers</legend></fieldset>
-      <p class="never">Never sent: the report, values read from it, screening results, the case.</p>
+      <div class="sheet-in">
+        <h2 id="consent-title">Ask the centers' agents?</h2>
+        <p>Each center's own cohort desk runs in this tab on your Otari key. It receives only this public request:</p>
+        <blockquote id="consent-brief" class="brief"></blockquote>
+        <fieldset id="consent-centers" class="center-picks"><legend class="lab">Centers</legend></fieldset>
+        <p class="never">Never sent: the report, values read from it, screening results, the case.</p>
+      </div>
       <div class="sheet-actions">
-        <button id="consent-deny" type="button" class="quiet">Don't ask</button>
-        <button id="consent-allow" type="submit" class="primary">Allow once</button>
+        <button id="consent-deny" type="button" class="btn quiet">Don't ask</button>
+        <button id="consent-allow" type="submit" class="btn">Allow once</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="key" class="sheet" aria-labelledby="key-title">
-    <h2 id="key-title">Connect Otari</h2>
-    <p id="key-what">The centers' agents run on your own Otari account, under $0.002 an ask. The key stays in this tab only; closing the tab forgets it.</p>
-    <button id="key-connect" type="button" class="primary">Connect with Otari</button>
-    <form id="key-form" class="key-form">
-      <label for="key-input">Or paste an Otari key</label>
-      <input id="key-input" type="password" autocomplete="off" spellcheck="false">
-      <div class="sheet-actions">
-        <button id="key-cancel" type="button" class="quiet">Cancel</button>
-        <button type="submit" class="primary">Use key</button>
-      </div>
-    </form>
-    <p id="key-note" class="meta" aria-live="polite"></p>
+    <div class="sheet-in">
+      <h2 id="key-title">Connect Otari</h2>
+      <p id="key-what">The centers' agents run on your own Otari account, under $0.002 an ask. The key stays in this tab only; closing the tab forgets it.</p>
+      <button id="key-connect" type="button" class="btn wide">Connect with Otari</button>
+      <form id="key-form" class="key-form">
+        <label for="key-input" class="lab">Or paste an Otari key</label>
+        <input id="key-input" type="password" autocomplete="off" spellcheck="false">
+        <div class="key-actions">
+          <button id="key-cancel" type="button" class="btn quiet">Cancel</button>
+          <button type="submit" class="btn">Use key</button>
+        </div>
+      </form>
+      <p id="key-note" class="w-small" aria-live="polite"></p>
+    </div>
   </dialog>
 
   <dialog id="request" class="sheet" aria-labelledby="request-title">
-    <h2 id="request-title">Request a pre-screen slot</h2>
-    <p id="request-dest" class="dest"></p>
-    <p id="request-check" class="meta"></p>
-    <table class="fields" id="request-fields"></table>
-    <p class="never-title">Not sent</p>
-    <ul id="request-not-sent" class="not-sent"></ul>
-    <p class="meta">Requesting a slot sends only the fields shown. The center confirms in its own window and checks the offer is still current.</p>
+    <div class="sheet-in">
+      <h2 id="request-title">Request a pre-screen slot</h2>
+      <p id="request-dest" class="dest"></p>
+      <p id="request-check" class="w-small"></p>
+      <span class="lab">Sent to the center</span>
+      <table class="fields" id="request-fields"></table>
+      <span class="lab">Not sent</span>
+      <ul id="request-not-sent" class="not-sent"></ul>
+      <p class="w-small">Requesting a slot sends only the fields shown. The center confirms in its own window and checks the offer is still current.</p>
+    </div>
     <div class="sheet-actions">
-      <button id="request-cancel" type="button" class="quiet">Cancel</button>
-      <button id="request-go" type="button" class="primary">Continue to center</button>
+      <button id="request-cancel" type="button" class="btn quiet">Cancel</button>
+      <button id="request-go" type="button" class="btn">Continue to center</button>
     </div>
   </dialog>
 </body>

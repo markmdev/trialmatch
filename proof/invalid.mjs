@@ -21,11 +21,11 @@ try {
   });
   const page = await context.newPage();
   await page.goto(`${o.trialmatch}/`);
-  await (await vaultFrame(page)).waitForSelector(".card.verdict-conflict");
+  await (await vaultFrame(page)).waitForSelector('.finding[data-verdict="conflict"]');
   await allowAll(page);
   await enterKey(page, "otk_stub_local_proof_key_not_real");
   await page.waitForFunction(() => window.trialmatch.log.runs.length === 1);
-  const centers = await page.evaluate(() => [...document.querySelectorAll(".center")].map((c) => ({ id: c.dataset.center, state: c.querySelector(".center-state").textContent, reason: c.querySelector(".center-reason")?.textContent ?? null, offers_shown: c.querySelectorAll(".offer").length })));
+  const centers = await page.evaluate(() => [...document.querySelectorAll(".slip")].map((c) => ({ id: c.dataset.center, state: c.querySelector(".slip-state").textContent, reason: c.querySelector(".slip-reason")?.textContent ?? null, offers_shown: c.querySelectorAll(".offer").length })));
   const vaultOffers = await (await vaultFrame(page)).evaluate(() => Object.keys(window.vault.rendered.verdicts));
   await page.screenshot({ path: save("a4/invalid-proposals.png", new Uint8Array()) });
   const result = { centers, vault_offers: vaultOffers, pass: centers.find((c) => c.id === "thoracic").offers_shown === 0 && centers.find((c) => c.id === "biomarker").offers_shown === 0 && !vaultOffers.some((id) => id === "regional:NCT06109558:cohort-a") };

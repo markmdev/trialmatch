@@ -59,10 +59,10 @@ try {
   const added = await s.page.locator("#add-note").innerText();
   const run = await ask(s.page, [`added-node-${target.nct.toLowerCase()}`]);
   const offer = `node-${target.nct.toLowerCase()}:${target.nct}:main`;
-  await s.vault.waitForSelector(`.card[data-offer="${offer}"]:not(.verdict-pending)`, { timeout: 30_000 });
+  await s.vault.waitForSelector(`#ledger tr[data-offer="${offer}"]:not(.verdict-pending)`, { timeout: 30_000 });
   const card = await s.vault.evaluate((id) => {
-    const c = document.querySelector(`.card[data-offer="${id}"]`);
-    return { verdict: c.querySelector(".verdict").textContent, ops: c.querySelector(".ops").textContent, finding: c.querySelector(".finding")?.textContent ?? null };
+    const c = document.querySelector(`#ledger tr[data-offer="${id}"]`);
+    return { verdict: c.querySelector(".verdict").textContent, ops: c.querySelector(".study").textContent, finding: `${c.querySelector(".w-r").textContent} · ${c.querySelector(".w-p").textContent}` };
   }, offer);
   await s.page.locator(`[data-center="added-node-${target.nct.toLowerCase()}"] button.request`).click();
   await s.page.waitForSelector("#request[open]");

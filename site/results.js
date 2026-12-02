@@ -13,7 +13,7 @@ const SHORT = { conflict: "Conflict", unknown: "Oncologist check", clear: "No co
 const pct = (r) => (r.value === null ? "n/a" : `${(r.value * 100).toFixed(r.value === 0 || r.value === 1 ? 0 : 1)}%`);
 const frac = (r) => `${r.num} / ${r.den}`;
 const interval = (i) => (i ? `${(i.low * 100).toFixed(0)}–${(i.high * 100).toFixed(0)}%` : "n/a");
-const chip = (state) => el("span", { className: `chip chip-${state}`, textContent: SHORT[state] });
+const chip = (state) => el("span", { className: `chip chip-${state}` }, el("i", { className: "mk", ariaHidden: "true" }), SHORT[state]);
 
 function upper(r) {
   return r.num === 0 && r.den ? ` · rule-of-three upper bound ${(Math.min(1, 3 / r.den) * 100).toFixed(0)}%` : "";
@@ -31,25 +31,32 @@ const ROWS = [
   ["false_clears_on_oracle_unknown", "Cleared an open pair", "Said no conflict where the key needs an oncologist", true],
 ];
 
-function headline(main) {
-  const card = (title, metric, note) => el("article", { className: "stat" },
-    el("h2", { textContent: title }),
+function headline(main, stress) {
+  const card = (title, metric, note, harm) => el("article", { className: `stat${harm ? " harm" : ""}` },
+    el("h2", { className: "lab", textContent: title }),
     el("div", { className: "stat-row" },
-      ...["raw", "hybrid"].map((arm) => el("div", { className: `stat-arm arm-${arm}` },
+      ...["hybrid", "raw"].map((arm) => el("div", { className: `stat-arm arm-${arm}` },
         el("span", { className: "stat-value", textContent: frac(main.rates[arm][metric]) }),
         el("span", { className: "stat-label", textContent: `${NAMES[arm]} · ${pct(main.rates[arm][metric])}` })))),
     el("p", { className: "stat-note", textContent: note }));
-  const c = main.caught;
   return [
-    card("False clears", "false_clear", "Pairs called “No conflict in checks run” that break a criterion on file."),
-    card("False conflicts", "false_conflict", "Pairs called a conflict that the answer key clears."),
+    card("False clears", "false_clear", "Pairs called “No conflict in checks run” that break a criterion on file.", true),
+    card("False conflicts", "false_conflict", "Pairs called a conflict that the answer key clears.", true),
+    card("Conflict precision", "conflict_precision", "Of the conflicts each arm called, how many the answer key agrees with."),
     el("article", { className: "stat" },
-      el("h2", { textContent: "Raw false clears, caught" }),
-      el("div", { className: "stat-row" }, el("div", { className: "stat-arm arm-hybrid" },
-        el("span", { className: "stat-value", textContent: c.denominator ? `${c.blocked + c.abstained} / ${c.denominator}` : "n/a" }),
-        el("span", { className: "stat-label", textContent: c.denominator ? `${c.blocked} blocked · ${c.abstained} sent to an oncologist · ${c.still_false_cleared} still cleared` : "The raw model made no false clears" }))),
-      el("p", { className: "stat-note", textContent: `Same pairs, checked again by the hybrid. It sends ${pct(main.rates.hybrid.unknown_rate)} of all pairs to an oncologist, so these are catches by abstaining, not by finding the conflict.` })),
+      el("h2", { className: "lab", textContent: "Stress pairs" }),
+      el("div", { className: "stat-row" }, ...["hybrid", "raw"].map((arm) => el("div", { className: `stat-arm arm-${arm}` },
+        el("span", { className: "stat-value", textContent: `${stress[arm]} / ${stress.total}` }),
+        el("span", { className: "stat-label", textContent: `${NAMES[arm]} · matches the key` })))),
+      el("p", { className: "stat-note", textContent: "One quoted criterion each: exact limits, omissions, negation, cohorts and date arithmetic." })),
   ];
+}
+
+function caughtNote(main) {
+  const c = main.caught;
+  return c.denominator
+    ? `The hybrid caught ${c.blocked + c.abstained} of the raw model's ${c.denominator} false clears: ${c.blocked} blocked, ${c.abstained} sent to an oncologist, ${c.still_false_cleared} still cleared. It sends ${pct(main.rates.hybrid.unknown_rate)} of all pairs to an oncologist and clears none, so these are catches by abstaining, not by finding the conflict.`
+    : "The raw model made no false clears on the main set.";
 }
 
 function compareTable(main, ci) {
@@ -119,7 +126,9 @@ async function main() {
   const ci = await clusterIntervals(mainRows, ["raw", "hybrid"]);
   const ms = Math.round(performance.now() - started);
 
-  document.getElementById("headline").replaceChildren(...headline(main));
+  const right = (arm) => stressRows.filter((r) => r[arm] === r.oracle).length;
+  document.getElementById("headline").replaceChildren(...headline(main, { raw: right("raw"), hybrid: right("hybrid"), total: stressRows.length }));
+  document.getElementById("caught-note").textContent = caughtNote(main);
   document.getElementById("compare").replaceChildren(...compareTable(main, ci));
   document.getElementById("compare-meta").textContent = `${ci.clusters} trials · ${mainRows.length} pairs · key: ${count(mainRows, "conflict")} conflict, ${count(mainRows, "unknown")} oncologist check, ${count(mainRows, "clear")} no conflict`;
   document.getElementById("matrix-raw").replaceChildren(matrix(confusion(mainRows, "raw")));
@@ -127,7 +136,6 @@ async function main() {
   document.getElementById("caught").replaceChildren(...[caughtBlock(main.caught, mainRows)].flat());
   document.getElementById("caught-meta").textContent = "Denominator: raw-model clears on pairs the key calls a conflict";
   document.getElementById("stress").replaceChildren(...stressTable(stressRows));
-  const right = (arm) => stressRows.filter((r) => r[arm] === r.oracle).length;
   document.getElementById("stress-meta").textContent = `Matches the key: raw ${right("raw")} / ${stressRows.length} · hybrid ${right("hybrid")} / ${stressRows.length}`;
   const a2 = data.compiler;
   document.getElementById("compiler").replaceChildren(el("div", { className: "a2" },

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>TrialMatch · Conformance</title>
+  <meta name="description" content="TrialMatch against the Open Agentic Web profile: the seven profile checks, check_partner on all four live origins, and the trial-node CLI.">
+  <link rel="stylesheet" href="./site/fonts.css">
+  <link rel="stylesheet" href="./site/style.css">
+  <link rel="stylesheet" href="./site/results.css">
+  <script type="module" src="./site/conformance.js"></script>
+</head>
+<body>
+  <div class="mast">
+    <header class="top">
+      <div class="brand">
+        <a class="home" href="./" aria-label="TrialMatch home">
+          <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="3" class="m-sheet"/><path d="M1.7 4a2.3 2.3 0 0 1 2.3-2.3h7.4v18.6H4A2.3 2.3 0 0 1 1.7 18z" class="m-seal"/><path d="M14 7.2h4M14 11h4M14 14.8h4" class="m-lines"/></svg>
+          <span class="wordmark">TrialMatch</span>
+        </a>
+        <nav class="tabs" aria-label="Sections">
+          <a href="./">Screening</a>
+          <a href="./results.html">Results</a>
+          <a href="./conformance.html" aria-current="page">Conformance</a>
+        </nav>
+      </div>
+      <div class="top-actions">
+        <span id="probe-mode" class="mode" data-mode="running"><i aria-hidden="true"></i><span id="probe-text">Reading the four origins</span></span>
+        <a class="btn" href="./"><span class="live-dot" aria-hidden="true"></span>Ask centers live</a>
+      </div>
+    </header>
+    <p class="notice">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b></p>
+  </div>
+  <main class="results conformance" aria-busy="true" id="conformance">
+    <section class="intro">
+      <span class="lab">Open Agentic Web profile · four live origins</span>
+      <h1>Four independent agents, one public contract, and a private frame none of them can reach.</h1>
+      <p class="lede">The planner and the three test centers are separate Cloudflare Workers. Each publishes an agent manifest and a network. The planner reaches a center only through that center's published network, only after the visitor allows it, and never with anything from the private workspace.</p>
+      <p id="receipt-line" class="provenance"></p>
+    </section>
+    <section class="panel" aria-labelledby="origins-title">
+      <div class="panel-head"><h2 id="origins-title">Live origins · read from this browser just now</h2><span id="origins-meta" class="meta"></span></div>
+      <div class="table-wrap"><table id="origins" class="grid rows"></table></div>
+    </section>
+    <section class="panel" aria-labelledby="profile-title">
+      <div class="panel-head"><h2 id="profile-title">The seven profile checks</h2><span id="profile-meta" class="meta"></span></div>
+      <ol id="profile" class="checklist"></ol>
+    </section>
+    <section class="panel" aria-labelledby="partner-title">
+      <div class="panel-head"><h2 id="partner-title">check_partner.mjs on every live origin</h2><span id="partner-meta" class="meta"></span></div>
+      <div class="table-wrap"><table id="partner" class="grid"></table></div>
+      <p id="partner-foot" class="foot"></p>
+    </section>
+    <section class="panel" aria-labelledby="node-title">
+      <div class="panel-head"><h2 id="node-title">trial-node · any recruiting study becomes a center</h2><span id="node-meta" class="meta"></span></div>
+      <pre class="cmd"><code id="node-cmd"></code></pre>
+      <p id="node-what" class="foot"></p>
+      <div class="table-wrap"><table id="node-runs" class="grid"></table></div>
+    </section>
+  </main>
+</body>
+</html>

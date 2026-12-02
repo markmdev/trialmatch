@@ -133,6 +133,7 @@ function vaultCsp(origin) {
     "default-src 'none'",
     `script-src ${origin}/vault/ ${origin}/criteria-kit/ ${origin}/vendor/`,
     `style-src ${origin}/vault/`,
+    "font-src data:",
     "img-src data: blob:",
     "connect-src 'none'",
     "form-action 'none'",
@@ -149,13 +150,19 @@ export function plannerBundle(origins) {
   const manifest = plannerManifest(origins);
   pub("index.html", read("site/index.html"));
   pub("results.html", read("site/results.html"));
+  pub("conformance.html", read("site/conformance.html"));
+  const receipts = JSON.parse(text("conformance/receipts.json"));
+  pub("conformance/receipts.json", json({ ...receipts, workers: receipts.workers.map((w) => ({ ...w, origin: origins[w.id] })) }));
+  pub("site/fonts.css", read("fonts/fonts.css"));
+  pub("site/fonts-NOTICE.txt", read("fonts/NOTICE.txt"));
   for (const name of readdirSync(new URL("benchmark/", root))) if (name.endsWith(".js") && name !== "bundle.js") pub(`benchmark/${name}`, read(`benchmark/${name}`));
   pub("results/benchmark.json", json(resultsData((path) => JSON.parse(text(path)))));
   for (const name of readdirSync(new URL("site/", root))) if (/\.(js|css)$/.test(name)) pub(`site/${name}`, read(`site/${name}`));
   for (const [path, bytes] of tree("runtime")) pub(`runtime/${path}`, bytes);
   for (const [path, bytes] of tree("criteria-kit")) if (path.endsWith(".js")) pub(`criteria-kit/${path}`, bytes);
   pub("publisher/offer.js", read("publisher/offer.js"));
-  for (const name of ["index.html", "vault.css", "cases.js", "intake.js", "dossier.js", "samples.js"]) pub(`vault/${name}`, read(`vault/${name}`));
+  for (const name of ["index.html", "cases.js", "intake.js", "dossier.js", "samples.js", "screening.js"]) pub(`vault/${name}`, read(`vault/${name}`));
+  pub("vault/vault.css", `${text("fonts/fonts.css")}\n${text("vault/vault.css")}`);
   pub("vault/vault.js", withOrigins(text("vault/vault.js"), origins));
   pub("vendor/pdf.mjs", read("node_modules/pdfjs-dist/build/pdf.min.mjs"));
   pub("vendor/pdf.worker.mjs", read("node_modules/pdfjs-dist/build/pdf.worker.min.mjs"));

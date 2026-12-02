@@ -68,6 +68,12 @@ export async function vaultFrame(page) {
   return handle.contentFrame();
 }
 
+export async function pickSample(vault, file) {
+  const button = vault.locator(`[data-sample="${file}"]`);
+  if (!(await button.isVisible())) await vault.click("#more-samples");
+  await button.click();
+}
+
 export async function allowAll(page) {
   await page.click("#live");
   await page.waitForSelector("#consent[open]");

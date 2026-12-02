@@ -6,6 +6,7 @@ import { finishConnect, forgetKey, keepKey, tabKey } from "./key.js";
 import { STRATA, readJson, searchUrl, summaryRow } from "./registry.js";
 import { FIELDS, NOT_SENT, requestArgs, requestSlot } from "./request.js";
 import { readStudy, rulesetFromStudy } from "./rules.js";
+import { createSeam } from "./seam.js";
 
 const $ = (id) => document.getElementById(id);
 const ADDED = "trialmatch-added-centers";
@@ -22,7 +23,9 @@ const state = {
   engine: null,
 };
 const log = { registryReads: [], runs: [], requests: [] };
-window.trialmatch = { state, log };
+const seam = createSeam(() => document.getElementById("vault")?.contentWindow);
+const numbers = new Map();
+window.trialmatch = { state, log, seam: seam.counts };
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -30,7 +33,7 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-const SITE = { open: "Open", paused: "Paused", closed: "Closed" };
+const SITE = { open: "Open", paused: "Paused at this site", closed: "Closed at this site" };
 const shortDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : d;
 const title = (s) => s.charAt(0) + s.slice(1).toLowerCase().replaceAll("_", " ");
 
@@ -46,9 +49,15 @@ function offersFrom(records) {
   })));
 }
 
+function numberOf(offer) {
+  if (!numbers.has(offer.offer_id)) numbers.set(offer.offer_id, numbers.size + 1);
+  return numbers.get(offer.offer_id);
+}
+
 function vaultOffer(offer) {
   const live = state.registry.get(offer.trial.nct);
   return {
+    n: numberOf(offer),
     offer_id: offer.offer_id,
     center: { id: offer.center.id, name: offer.center.name, label: offer.center.label },
     nct: offer.trial.nct,
@@ -74,8 +83,29 @@ function postVault() {
   const offers = [...state.centers.values()].filter((c) => c.shown).flatMap((c) => c.offers.map(vaultOffer));
   const needed = new Set(offers.map((o) => o.nct));
   const rulesets = [...state.rulesets.values()].filter((r) => needed.has(r.nct));
+  const payload = { type: "trialmatch-public/v1", rulesets, offers, receipt: { label: receiptLabel() } };
   // WHY: a sandboxed frame has an opaque origin, so "*" is the only target that reaches it; the payload is public.
-  vault().postMessage({ type: "trialmatch-public/v1", rulesets, offers, receipt: { label: receiptLabel() } }, "*");
+  vault().postMessage(payload, "*");
+  seam.post(payload);
+  renderSeam(true);
+}
+
+function renderSeam(pulse = false) {
+  const { bytes, offers } = seam.counts;
+  for (const node of document.querySelectorAll("[data-bytes-sent]")) node.textContent = bytes.toLocaleString("en-GB");
+  $("meter").classList.toggle("breach", bytes > 0);
+  $("offers-in").textContent = offers;
+  if (!pulse || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const stacked = matchMedia("(max-width: 1180px)").matches;
+  const frames = stacked
+    ? [{ transform: "translateY(12px)", opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.7 }, { transform: "translateY(-16px)", opacity: 0 }]
+    : [{ transform: "translateX(34px)", opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.7 }, { transform: "translateX(-38px)", opacity: 0 }];
+  $("packet").animate(frames, { duration: 620, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  for (const [id, cls] of [["meter", "watch"], ["valve-in", "tick"]]) {
+    $(id).classList.remove(cls);
+    void $(id).offsetWidth;
+    $(id).classList.add(cls);
+  }
 }
 
 function setMode(mode, text) {
@@ -89,44 +119,63 @@ function statusPill(status) {
 }
 
 const shownCenters = new Set();
+const pad = (n) => String(n).padStart(2, "0");
+const SLIP_STATE = { prepared: "prepared", waiting: "prepared", asking: "asking", live: "live", partial: "partial", unavailable: "unavailable", added: "prepared" };
+
+function slipRecord(center) {
+  const records = center.records;
+  if (!records) return host(center.origin);
+  const parts = [`Records ${records.records_version}`];
+  if (center.source === "live") parts.push(`asked live · ${(center.ms / 1000).toFixed(1)} s${center.evidence ? ` · ${center.evidence} memo quotes checked` : ""}`);
+  else if (center.status === "asking") parts.push("asking its agent");
+  else parts.push(center.source === "added" ? "added · not asked" : "prepared");
+  return parts.join(" · ");
+}
 
 function centerCard(center) {
   const records = center.records;
-  const head = el("div", { className: "center-head" },
-    el("div", {}, el("strong", { textContent: records?.center.name ?? host(center.origin) }), el("span", { className: "tag", textContent: "Test center" })),
-    el("span", { className: `center-state state-${center.status}`, textContent: center.statusText }));
   const fresh = !shownCenters.has(`${center.id}:${center.shown}`);
   shownCenters.add(`${center.id}:${center.shown}`);
-  const card = el("article", { className: `center center-${center.status}${fresh ? " is-new" : ""}` }, head);
+  const head = el("header", { className: "slip-head" },
+    el("div", {}, el("strong", { textContent: records?.center.name ?? host(center.origin) }), el("span", { className: "tag", textContent: "Test center" })),
+    el("span", { className: "slip-state", textContent: center.statusText }),
+    el("span", { className: "slip-rec", textContent: slipRecord(center) }));
+  const card = el("article", { className: `slip center-${center.status}${fresh ? " is-new" : ""}${fresh && center.source === "live" ? " answered" : ""}` }, head);
   card.dataset.center = center.id;
-  if (center.reason) card.append(el("p", { className: "center-reason", textContent: center.reason }));
+  card.dataset.state = SLIP_STATE[center.status] ?? "prepared";
+  if (center.reason) card.append(el("p", { className: "slip-reason", textContent: center.reason }));
   if (!center.shown) return card;
   const rows = center.offers.map((offer) => {
     const reg = state.registry.get(offer.trial.nct);
     const delta = reg && reg.status === "RECRUITING" && offer.cohort.status !== "open";
-    const button = el("button", { className: "request", type: "button", textContent: "Request slot", disabled: !offer.requestable || reg?.status && reg.status !== "RECRUITING" });
-    button.onclick = () => startRequest(center, offer);
-    const facts = [offer.cohort.label, offer.cohort.status === "open" ? `${offer.cohort.slots_open} slot${offer.cohort.slots_open === 1 ? "" : "s"} · first visit ${shortDate(offer.cohort.first_visit)}` : null, offer.cohort.stipend !== "none" ? offer.cohort.stipend : null].filter(Boolean).join(" · ");
+    const open = offer.cohort.status === "open";
+    const button = offer.requestable ? el("button", { className: "btn quiet request", type: "button", textContent: "Request slot", disabled: Boolean(reg?.status && reg.status !== "RECRUITING") }) : null;
+    if (button) button.onclick = () => startRequest(center, offer);
     return el("li", { className: "offer" },
+      el("span", { className: "num", textContent: pad(numberOf(offer)) }),
       el("div", { className: "offer-main" },
-        el("p", { className: "offer-title" }, el("span", { className: "nct", textContent: offer.trial.nct }), " ", offer.trial.short),
-        el("p", { className: "offer-facts", textContent: facts }),
-        delta ? el("p", { className: "delta", textContent: `Registry still lists this study as recruiting; this site says ${offer.cohort.status}.` }) : null),
-      el("div", { className: "offer-side" }, statusPill(offer.cohort.status), offer.requestable ? button : null));
+        el("span", { className: "offer-t", title: offer.trial.short }, el("span", { className: "nct", textContent: offer.trial.nct }), offer.trial.short),
+        el("span", { className: "offer-c", textContent: offer.cohort.label }),
+        el("div", { className: "cells" },
+          el("span", { className: `st st-${offer.cohort.status}` }, el("i", { ariaHidden: "true" }), SITE[offer.cohort.status] ?? offer.cohort.status),
+          el("span", { className: "sl", textContent: open ? `${offer.cohort.slots_open} slot${offer.cohort.slots_open === 1 ? "" : "s"}` : "" }),
+          el("span", { textContent: open ? `first visit ${shortDate(offer.cohort.first_visit)}` : "" }))),
+      button,
+      offer.cohort.stipend !== "none" ? el("span", { className: "stipend", textContent: offer.cohort.stipend }) : null,
+      delta ? el("p", { className: "delta", textContent: `Registry still lists this study as recruiting; this site says ${offer.cohort.status}.` }) : null);
   });
   card.append(el("ul", { className: "offers" }, ...rows));
-  const foot = [`Records ${records.records_version}`, center.source === "live" ? `asked live · ${(center.ms / 1000).toFixed(1)} s` : "prepared", center.evidence ? `${center.evidence} memo quotes checked` : null].filter(Boolean).join(" · ");
-  card.append(el("p", { className: "center-foot", textContent: foot }));
   return card;
 }
 
 function renderCenters() {
   $("centers").replaceChildren(...[...state.centers.values()].map(centerCard));
   const all = [...state.centers.values()];
-  $("run-meta").textContent = `${all.length} centers`;
+  $("run-meta").textContent = `${all.length} centers · public`;
   const note = state.mode === "prepared"
     ? "Prepared receipt from the centers' published records. Ask live to have each center's own agent answer."
-    : state.mode === "running" ? "Asking each center's cohort desk. Offers are checked against the center's published records here." : "";
+    : state.mode === "running" ? "Each center's own agent is answering the public request. Offers are checked against the center's published records here."
+    : "Each center's own agent answered. Every proposal was checked against the center's published records before it was shown.";
   $("run-note").textContent = note;
   $("run-note").hidden = !note;
 }
@@ -166,7 +215,7 @@ async function sweep() {
   const button = $("sweep");
   button.disabled = true;
   const out = $("sweep-result");
-  out.replaceChildren(el("p", { className: "meta", textContent: "Reading 2 pages for each cancer…" }));
+  out.replaceChildren(el("p", { className: "w-small", textContent: "Reading 2 pages for each cancer…" }));
   const seen = new Set();
   const rows = [];
   for (const stratum of STRATA) {
@@ -198,7 +247,7 @@ async function sweep() {
     el("table", { className: "registry sweep-table" },
       el("thead", {}, el("tr", {}, el("th", { textContent: "Cancer" }), el("th", { textContent: "Recruiting" }), el("th", { textContent: "Read" }))),
       el("tbody", {}, ...rows.map((r) => el("tr", {}, el("td", { textContent: r.stratum }), el("td", { textContent: r.error ? "Unavailable" : r.total?.toLocaleString("en-GB") ?? "" }), el("td", { textContent: `${r.rows} rows · ${r.pages} pages` }))))),
-    el("p", { className: "meta", textContent: `${seen.size} different interventional studies read from ClinicalTrials.gov just now. None of them is screened until a center offers it.` }));
+    el("p", { className: "w-small", textContent: `${seen.size} different interventional studies read from ClinicalTrials.gov just now. None of them is screened until a center offers it.` }));
   button.disabled = false;
 }
 
@@ -261,7 +310,7 @@ function consentCard(centers) {
   const box = $("consent-centers");
   box.replaceChildren(el("legend", { textContent: "Centers" }), ...centers.map((c) => el("label", { className: "pick" },
     el("input", { type: "checkbox", checked: true, value: c.id }),
-    el("span", {}, el("strong", { textContent: c.records?.center.name ?? host(c.origin) }), el("span", { className: "meta", textContent: ` ${host(c.origin)}` })))));
+    el("span", {}, el("strong", { textContent: c.records?.center.name ?? host(c.origin) }), " ", el("span", { className: "host", textContent: host(c.origin) })))));
   dialog.showModal();
   $("consent-allow").focus();
   return new Promise((resolve) => {
@@ -389,7 +438,7 @@ function previewRequest(center, offer, args, check) {
   const name = center.records.center.name;
   $("request-dest").replaceChildren(el("strong", { textContent: name }), ` · ${host(center.origin)}`, el("br"), `${offer.trial.nct} · ${offer.cohort.label} · first visit ${shortDate(offer.cohort.first_visit)}`);
   $("request-check").textContent = check;
-  $("request-fields").replaceChildren(...FIELDS.map((k) => el("tr", {}, el("th", { textContent: k }), el("td", { textContent: args[k] }))));
+  $("request-fields").replaceChildren(...FIELDS.map((k) => el("tr", {}, el("th", { textContent: k }), el("td", { className: "mono", textContent: args[k] }))));
   $("request-not-sent").replaceChildren(...NOT_SENT.map((t) => el("li", { textContent: t })));
   $("request-go").textContent = `Continue to ${name}`;
   dialog.showModal();
@@ -457,6 +506,8 @@ async function startRequest(center, offer) {
 }
 
 async function start() {
+  window.addEventListener("message", (event) => { if (seam.receive(event)) renderSeam(); });
+  renderSeam();
   $("vault").addEventListener("load", () => { vaultLoaded = true; postVault(); });
   $("vault").src = "./vault/";
   $("live").onclick = askLive;

@@ -8,10 +8,10 @@ const FORBIDDEN = /\bbooked\b|ELIGIBLE|VERIFIED MATCH|HIPAA compliant|Not a Medi
 async function heroVisible(page, vault, viewport) {
   const frameBox = await (await page.$("#vault")).boundingBox();
   return vault.evaluate(({ top, height }) => {
-    const quote = document.querySelector(".card.verdict-conflict .quote");
-    const verdict = document.querySelector(".card.verdict-conflict .verdict");
+    const quote = document.querySelector('.finding[data-verdict="conflict"] blockquote[data-protocol-quote]');
+    const verdict = document.querySelector('.finding[data-verdict="conflict"] .verdict');
     if (!quote || !verdict) return null;
-    const card = quote.closest(".card");
+    const card = quote.closest(".finding");
     if (getComputedStyle(card).opacity < 0.95) return null;
     const r = quote.getBoundingClientRect();
     return { quoteBottom: top + r.bottom, quoteText: quote.textContent, verdict: verdict.textContent, inFold: top + r.bottom <= height && r.bottom <= innerHeight };
@@ -49,19 +49,23 @@ async function load(browser, name, viewport, run) {
       if (hero && !shotTimes.length) break;
       await page.waitForTimeout(50);
     }
-    const page_ = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, mode: document.getElementById("mode-text").textContent, live: (() => { const r = document.getElementById("live").getBoundingClientRect(); return r.width > 0 && r.bottom <= innerHeight; })(), text: document.body.innerText }));
-    const inner = await vault.evaluate(() => ({ overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, text: document.body.innerText }));
+    const page_ = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, mode: document.getElementById("mode-text").textContent, live: (() => { const r = document.getElementById("live").getBoundingClientRect(); return r.width > 0 && r.bottom <= innerHeight; })(), text: document.body.innerText, seam: { ...window.trialmatch.seam } }));
+    const inner = await vault.evaluate(() => {
+      const copy = document.body.cloneNode(true);
+      for (const quoted of copy.querySelectorAll("[data-protocol-quote]")) quoted.remove();
+      return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, text: copy.textContent };
+    });
     const model = requests.filter((r) => r.url.startsWith("https://api.otari.ai"));
     const centers = requests.filter((r) => [o.thoracic, o.biomarker, o.regional].some((c) => r.url.startsWith(c)));
     const result = {
       viewport: name, run, hero_ms: heroMs, hero,
       model_requests: model.length, center_requests: centers.length,
       overflow_px: Math.max(page_.overflow, inner.overflow),
-      prepared_label: page_.mode, live_button_in_view: page_.live,
+      prepared_label: page_.mode, live_button_in_view: page_.live, seam: page_.seam,
       forbidden: [...new Set([...(page_.text.match(new RegExp(FORBIDDEN, "gi")) ?? []), ...(inner.text.match(new RegExp(FORBIDDEN, "gi")) ?? [])])],
       shots,
     };
-    result.pass = heroMs !== null && heroMs <= 3000 && result.model_requests === 0 && result.overflow_px <= 0 && /Prepared receipt/.test(result.prepared_label) && result.live_button_in_view && !result.forbidden.length;
+    result.pass = heroMs !== null && heroMs <= 3000 && result.model_requests === 0 && result.overflow_px <= 0 && /Prepared receipt/.test(result.prepared_label) && result.live_button_in_view && !result.forbidden.length && result.seam.bytes === 0;
     return result;
   } finally {
     await context.close();
@@ -76,4 +80,4 @@ try {
   await browser.close();
 }
 save("b/b.json", results);
-for (const r of results) console.log(r.viewport, r.run, "hero", r.hero_ms, "ms", r.hero?.inFold, "model", r.model_requests, "centers", r.center_requests, "overflow", r.overflow_px, r.prepared_label, "live", r.live_button_in_view, "forbidden", r.forbidden, r.pass ? "PASS" : "FAIL");
+for (const r of results) console.log(r.viewport, r.run, "hero", r.hero_ms, "ms", r.hero?.inFold, "model", r.model_requests, "centers", r.center_requests, "overflow", r.overflow_px, r.prepared_label, "live", r.live_button_in_view, "forbidden", r.forbidden, "seam", JSON.stringify(r.seam), r.pass ? "PASS" : "FAIL");

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { origins, save } from "./lib.mjs";
+import { origins, save, pickSample } from "./lib.mjs";
 import { ask, costOf, launch, livePage, settled } from "./live.mjs";
 import { otariKey } from "./otari.mjs";
 
@@ -20,13 +20,13 @@ try {
       await s.page.screenshot({ path: save(`b/flow-${name}-${step}.png`, new Uint8Array()) });
     };
     await s.vault.evaluate(() => window.vault.libs);
-    await s.vault.click('[data-sample="synthetic-pathology-tm0412.pdf"]');
+    await pickSample(s.vault, "synthetic-pathology-tm0412.pdf");
     await s.vault.waitForSelector(".intake-list");
     await s.vault.evaluate(() => window.scrollTo(0, document.getElementById("intake-result").offsetTop - 60));
     await shot("1-pdf-read");
     await s.vault.click(".intake-actions .quiet");
     await s.vault.click(".intake-actions .primary");
-    await s.vault.waitForFunction(() => window.vault.rendered.caseId === "imported" && document.querySelector(".card.verdict-conflict"));
+    await s.vault.waitForFunction(() => window.vault.rendered.caseId === "imported" && document.querySelector('.finding[data-verdict="conflict"]'));
     await shot("2-conflict");
     const run = await ask(s.page, ["thoracic", "biomarker", "regional"]);
     await s.vault.waitForFunction(() => /^Live/.test(document.getElementById("receipt").textContent));

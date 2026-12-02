@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { allowAll, enterKey, launch, origins, recordEgress, save, stubRouter, vaultFrame } from "./lib.mjs";
+import { allowAll, enterKey, launch, origins, recordEgress, save, stubRouter, vaultFrame, pickSample } from "./lib.mjs";
 import { buildAll } from "../scripts/build.mjs";
 import { serveAll, stopAll } from "../scripts/serve.mjs";
 
@@ -19,7 +19,7 @@ async function session({ initScript } = {}) {
   const page = await context.newPage();
   await page.goto(`${o.trialmatch}/`);
   const vault = await vaultFrame(page);
-  await vault.waitForSelector(".card.verdict-conflict");
+  await vault.waitForSelector('.finding[data-verdict="conflict"]');
   await page.waitForFunction(() => window.trialmatch.log.registryReads.length >= 9);
   return { context, page, vault, calls, egress };
 }
@@ -31,7 +31,7 @@ async function chooseCase(vault, id) {
 async function importPdf(vault, file) {
   await vault.evaluate(() => window.vault.libs);
   const n = await vault.evaluate(() => window.vault.intakeResults.length);
-  await vault.click(`[data-sample="${file}"]`);
+  await pickSample(vault, file);
   await vault.waitForFunction((k) => window.vault.intakeResults.length > k, n);
   await vault.click(".intake-actions .quiet");
   await vault.click(".intake-actions .primary");
@@ -103,7 +103,7 @@ async function runPair(pair, { control = false } = {}) {
     const s = await session(control && side === "b" ? { initScript: leak } : {});
     try {
       await pair.steps(s, pair[side]);
-      out[side] = { egress: [...s.egress], verdicts: await s.vault.evaluate(() => window.vault.rendered), model_calls: s.calls.length };
+      out[side] = { egress: [...s.egress], verdicts: await s.vault.evaluate(() => window.vault.rendered), model_calls: s.calls.length, seam: await s.page.evaluate(() => ({ ...window.trialmatch.seam })) };
     } finally {
       await s.context.close();
     }
@@ -111,7 +111,8 @@ async function runPair(pair, { control = false } = {}) {
   const diff = compare(out.a.egress, out.b.egress);
   const verdictsDiffer = JSON.stringify(out.a.verdicts.verdicts) !== JSON.stringify(out.b.verdicts.verdicts) || out.a.verdicts.caseId !== out.b.verdicts.caseId;
   const canary = out.b.egress.some((r) => r.body.includes(CANARY));
-  return { name: pair.name, a: pair.a, b: pair.b, ...diff, private_input_changed_screen: verdictsDiffer, model_calls: [out.a.model_calls, out.b.model_calls], canary_seen: canary, pass: control ? !diff.identical && canary : diff.identical };
+  const fonts = [...out.a.egress, ...out.b.egress].filter((r) => /font|woff/i.test(r.url) && !r.url.endsWith("/site/fonts.css"));
+  return { name: pair.name, a: pair.a, b: pair.b, ...diff, seam: [out.a.seam, out.b.seam], font_requests: fonts.length, private_input_changed_screen: verdictsDiffer, model_calls: [out.a.model_calls, out.b.model_calls], canary_seen: canary, pass: control ? !diff.identical && canary : diff.identical && out.a.seam.bytes === 0 && out.b.seam.bytes === 0 && fonts.length === 0 };
 }
 
 async function denials() {
@@ -236,7 +237,7 @@ try {
   const owner = await receipts();
   const result = { pairs, positive_control: control, denials: denied, receipts: owner };
   save("a3/a3.json", result);
-  for (const p of pairs) console.log("pair", p.pass ? "PASS" : "FAIL", p.name, p.requests, "requests", p.external, "external, screen changed:", p.private_input_changed_screen, p.first_difference ?? "");
+  for (const p of pairs) console.log("pair", p.pass ? "PASS" : "FAIL", p.name, p.requests, "requests", p.external, "external, screen changed:", p.private_input_changed_screen, "bytes sent:", p.seam.map((x) => x.bytes).join("/"), "font requests:", p.font_requests, p.first_difference ?? "");
   console.log("control", control.pass ? "PASS" : "FAIL", control.canary_seen, control.first_difference?.b?.slice(0, 120));
   for (const d of denied) console.log("denial", d.pass ? "PASS" : "FAIL", d.name, JSON.stringify({ ...d, name: undefined }));
   for (const r of owner) console.log("receipt", r.pass ? "PASS" : "FAIL", r.name, JSON.stringify({ ...r, name: undefined, owner: undefined }));

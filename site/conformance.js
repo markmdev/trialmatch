@@ -1,0 +1,82 @@
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  for (const child of children.flat()) if (child !== null && child !== undefined && child !== false) node.append(child);
+  return node;
+}
+
+const $ = (id) => document.getElementById(id);
+const host = (origin) => new URL(origin).host;
+const pass = (ok, text) => el("span", { className: `chip chip-${ok ? "clear" : "conflict"}` }, el("i", { className: "mk", ariaHidden: "true" }), text ?? (ok ? "Pass" : "Fail"));
+
+async function probe(worker) {
+  const started = performance.now();
+  const read = async (path) => {
+    const response = await fetch(`${worker.origin}/${path}`, { cache: "no-store", credentials: "omit" });
+    return { status: response.status, body: response.ok ? await response.json() : null };
+  };
+  const [manifest, network] = await Promise.all([read("agent-manifest.json"), read(`${worker.network}.network.json`)]);
+  return { worker, ms: Math.round(performance.now() - started), manifest, network };
+}
+
+function originRow({ worker, ms, manifest, network, error }) {
+  if (error) return el("tr", {}, el("th", { scope: "row" }, worker.name), el("td", { className: "id" }, el("a", { href: worker.origin, textContent: host(worker.origin) })), el("td", { colSpan: 4 }, pass(false, error)));
+  const m = manifest.body;
+  const net = m?.networks?.find((n) => n.name === worker.network);
+  const tools = network.body?.tools?.map((t) => t.name).join(", ") ?? "";
+  const ok = manifest.status === 200 && network.status === 200 && Boolean(net);
+  return el("tr", {},
+    el("th", { scope: "row" }, worker.name, el("div", { className: "hint", textContent: m?.brand ?? "" })),
+    el("td", { className: "id" }, el("a", { href: `${worker.origin}/agent-manifest.json`, textContent: host(worker.origin) })),
+    el("td", {}, el("code", { textContent: worker.network }), el("div", { className: "hint", textContent: net ? `front man ${net.front_man}` : "network not published" })),
+    el("td", { className: "why", textContent: tools }),
+    el("td", { className: "why", textContent: m?.allowed_peers?.length ? `${m.allowed_peers.length} allowed peers, closed` : m?.actions ? "takes slot requests in its own window" : "read-only" }),
+    el("td", {}, pass(ok, ok ? `200 · ${ms} ms` : `${manifest.status} / ${network.status}`)));
+}
+
+async function main() {
+  const data = await (await fetch("./conformance/receipts.json", { cache: "no-store" })).json();
+  $("receipt-line").textContent = `Receipts from ${data.checked_on}. The origin table below is read live from this browser; nothing on this page calls a model.`;
+  const head = el("tr", {}, ...["Agent", "Origin", "Network", "Tools", "Peers and actions", "Read now"].map((t) => el("th", { textContent: t })));
+  $("origins").replaceChildren(el("thead", {}, head), el("tbody", {}, data.workers.map((w) => el("tr", {}, el("th", { scope: "row", textContent: w.name }), el("td", { colSpan: 5, className: "hint", textContent: "Reading…" })))));
+  const probes = await Promise.all(data.workers.map((w) => probe(w).catch((error) => ({ worker: w, error: error.message }))));
+  $("origins").tBodies[0].replaceChildren(...probes.map(originRow));
+  const live = probes.filter((p) => !p.error && p.manifest.status === 200 && p.network.status === 200).length;
+  $("origins-meta").textContent = `${live} of ${probes.length} answered`;
+  $("probe-mode").dataset.mode = live === probes.length ? "live" : "prepared";
+  $("probe-text").textContent = `${live}/${probes.length} origins live`;
+
+  $("profile").replaceChildren(...data.profile.map((p) => el("li", {},
+    el("div", { className: "check-head" }, el("strong", { textContent: p.check }), pass(p.result === "pass")),
+    el("p", { textContent: p.evidence }))));
+  $("profile-meta").textContent = `${data.profile.filter((p) => p.result === "pass").length} of ${data.profile.length} pass · live run ${data.checked_on}`;
+
+  $("partner").replaceChildren(
+    el("thead", {}, el("tr", {}, ...["Origin", "Network", "Worker version", "Exit", "Warnings"].map((t) => el("th", { textContent: t })))),
+    el("tbody", {}, data.workers.map((w) => el("tr", {},
+      el("th", { scope: "row" }, w.name, el("div", { className: "hint", textContent: host(w.origin) })),
+      el("td", {}, el("code", { textContent: `${w.network}` })),
+      el("td", {}, el("code", { textContent: w.version ?? "" })),
+      el("td", {}, pass(w.exit === 0, `exit ${w.exit}`)),
+      el("td", { className: "why", textContent: w.warnings ? `${w.warnings} · ${w.note ?? ""}` : "0" })))));
+  $("partner-meta").textContent = `${data.workers.filter((w) => w.exit === 0).length} of ${data.workers.length} exit 0 · revision ${data.checker.revision}`;
+  $("partner-foot").textContent = `${data.checker.name} from ${data.checker.from}, pinned at ${data.checker.revision}, ${data.checker.caller}.`;
+
+  $("node-cmd").textContent = data.trial_node.command;
+  $("node-what").textContent = data.trial_node.what;
+  $("node-runs").replaceChildren(
+    el("thead", {}, el("tr", {}, ...["Study", "Registry", "Slot requests", "Clauses compiled", "check_partner"].map((t) => el("th", { textContent: t })))),
+    el("tbody", {}, data.trial_node.runs.map((r) => el("tr", {},
+      el("td", { className: "id" }, el("a", { href: `https://clinicaltrials.gov/study/${r.nct}`, target: "_blank", rel: "noreferrer", textContent: r.nct })),
+      el("td", { textContent: r.registry_status }),
+      el("td", { textContent: r.requests === "enabled" ? "On" : "Off" }),
+      el("td", { className: "why", textContent: r.clauses }),
+      el("td", {}, pass(r.exit === 0, `exit ${r.exit}`))))));
+  $("node-meta").textContent = data.trial_node.hotplug ?? "";
+  $("conformance").setAttribute("aria-busy", "false");
+}
+
+main().catch((error) => {
+  $("probe-mode").dataset.mode = "prepared";
+  $("probe-text").textContent = "Could not read receipts";
+  $("receipt-line").textContent = `The page could not load its receipts: ${error.message}`;
+});

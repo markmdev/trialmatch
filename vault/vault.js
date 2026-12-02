@@ -1,137 +1,255 @@
-import { checkRuleset, screen } from "../criteria-kit/index.js";
-import { describe } from "../criteria-kit/variants.js";
+import { checkRuleset } from "../criteria-kit/index.js";
+import { ALTERATION_LABELS } from "../criteria-kit/variants.js";
 import { CASES } from "./cases.js";
 import { extractFacts, profileFrom, readPdf } from "./intake.js";
 import { SAMPLES } from "./samples.js";
+import { SECTION, SUPPORT, checksRun, leadOf, present, screenOffers, summarize, unitText } from "./screening.js";
 
 const PLANNER = "TRIALMATCH_ORIGIN";
+const SVG = "http://www.w3.org/2000/svg";
 const $ = (id) => document.getElementById(id);
 const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", "ckd-epi-2021": "CKD-EPI 2021" };
-const state = { caseId: "TM-0412", imported: null, offers: [], rulesets: new Map(), receipt: null, intake: null, confirmed: new Map() };
+const SITE_STATUS = { open: "Open", paused: "Paused at this site", closed: "Closed at this site" };
+const OUTCOME = { conflict: "Conflict", clear: "No conflict", unknown: "Oncologist" };
+const LABELS = { conflict: "Documented criterion conflict", clear: "No conflict in checks run", unknown: "Needs oncologist check", pending: "Waiting for rules" };
+const state = { caseId: "TM-0412", imported: null, offers: [], rulesets: new Map(), receipt: null, intake: null, confirmed: new Map(), selected: null };
 window.vault = { state, ready: true, intakeResults: [] };
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
-  node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
+  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
 
-function currentCase() {
-  if (state.caseId === "imported") return state.imported;
-  return CASES[state.caseId];
+function svg(tag, attrs = {}, ...children) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  node.append(...children);
+  return node;
 }
+
+const pad = (n) => String(n).padStart(2, "0");
+const quoted = (text) => text.trim().replace(/\\([<>\[\]^*_~#.()=-])/g, "$1");
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const currentCase = () => (state.caseId === "imported" ? state.imported : CASES[state.caseId]);
 
 function factView(profile) {
   const f = profile.facts ?? {};
-  const out = [];
   const src = profile.source ?? "imported report";
-  const push = (display, key) => out.push({ display, source: f[key]?.source ?? src, key });
-  for (const d of profile.genomics?.detected ?? []) out.push({ display: `${describe(d.gene, d.alteration)}${d.copy_number ? ` · CN ${d.copy_number}` : ""}${d.detail ? ` (${d.detail})` : ""}`, source: src, key: "genomics" });
-  if (f.crcl) push(`CrCl ${f.crcl.value} mL/min · ${METHOD[f.crcl.method] ?? f.crcl.method}`, "crcl");
-  if (f.age) push(`Age ${f.age.value}`, "age");
-  if (f.ecog) push(`ECOG ${f.ecog.value}`, "ecog");
-  if (f.egfr_rate) push(`eGFR ${f.egfr_rate.value} mL/min/1.73 m² · ${METHOD[f.egfr_rate.method] ?? f.egfr_rate.method}`, "egfr_rate");
-  if (f.creatinine) push(`Creatinine ${f.creatinine.value} mg/dL${f.creatinine.uln ? ` · ULN ${f.creatinine.uln}` : ""}`, "creatinine");
-  for (const t of profile.therapies?.items ?? []) out.push({ display: `${t.agent} → ${t.outcome} ${t.end ?? ""}`.trim(), source: src, key: "therapies" });
-  if (f.anc) push(`ANC ${f.anc.value} ×10⁹/L`, "anc");
-  if (f.platelets) push(`Platelets ${f.platelets.value} ×10⁹/L`, "platelets");
-  if (f.hemoglobin) push(`Hb ${f.hemoglobin.value} g/dL`, "hemoglobin");
-  if (profile.genomics?.tested_genes?.length) out.push({ display: `Panel: ${profile.genomics.tested_genes.join(", ")}`, source: src, key: "panel" });
-  if (profile.therapies) out.push({ display: `History complete: ${profile.therapies.history_complete ? "yes" : "not confirmed"}`, source: src, key: "history" });
+  const out = [];
+  const push = (key, label, value, unit, detail) => out.push({ key, label, value, unit, detail, source: f[key]?.source ?? src, display: `${label} ${value}${unit ? ` ${unit}` : ""}${detail ? ` · ${detail}` : ""}` });
+  for (const d of profile.genomics?.detected ?? []) push(d.gene.toLowerCase(), d.gene, ALTERATION_LABELS[d.alteration] ?? d.alteration, "", d.copy_number ? `CN ${d.copy_number}` : d.detail);
+  if (f.crcl) push("crcl", "CrCl", f.crcl.value, "mL/min", METHOD[f.crcl.method] ?? f.crcl.method);
+  if (f.egfr_rate) push("egfr_rate", "eGFR", f.egfr_rate.value, "mL/min/1.73 m²", METHOD[f.egfr_rate.method] ?? f.egfr_rate.method);
+  if (f.creatinine) push("creatinine", "Creatinine", f.creatinine.value, "mg/dL", f.creatinine.uln ? `ULN ${f.creatinine.uln}` : null);
+  const latest = [...(profile.therapies?.items ?? [])].sort((a, b) => String(b.start).localeCompare(String(a.start)))[0];
+  if (latest) push("therapy", "Last line", latest.agent, "", `${latest.outcome ?? ""} ${latest.end ?? ""}`.trim());
+  if (f.age) push("age", "Age", f.age.value, "", null);
+  if (f.ecog) push("ecog", "ECOG", f.ecog.value, "", null);
+  if (f.anc) push("anc", "ANC", f.anc.value, unitText(f.anc.unit), null);
+  if (f.platelets) push("platelets", "Platelets", f.platelets.value, unitText(f.platelets.unit), null);
+  if (f.hemoglobin) push("hemoglobin", "Hb", f.hemoglobin.value, "g/dL", null);
+  if (f.bilirubin && state.caseId === "imported") push("bilirubin", "Bilirubin", f.bilirubin.value, "mg/dL", f.bilirubin.uln ? `ULN ${f.bilirubin.uln}` : null);
+  if (profile.therapies) push("history", "History complete", profile.therapies.history_complete ? "yes" : "not confirmed", "", null);
+  if (profile.genomics?.tested_genes?.length) push("panel", "Panel", profile.genomics.tested_genes.join(", "), "", null);
   return out;
 }
 
-function anchorFor(cohort) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(cohort.first_visit) ? cohort.first_visit : undefined;
+const WIDTH = { egfr: 7, met: 6, crcl: 6, creatinine: 6, therapy: 7, age: 3, ecog: 3, anc: 4, platelets: 5, hemoglobin: 4, history: 6, panel: 7 };
+
+function usedFact(entry) {
+  const f = entry?.finding;
+  if (!f) return null;
+  if (f.kind === "lab") return f.analyte;
+  if (f.kind === "variant") return f.found.length ? f.gene.toLowerCase() : "panel";
+  if (f.kind === "therapy" || f.kind === "progression") return "therapy";
+  return null;
 }
 
-function screenOffer(offer, profile) {
-  const ruleset = state.rulesets.get(offer.nct);
-  if (!ruleset) return null;
-  return screen(ruleset, profile, { cohort: offer.cohort.protocol_cohort, anchor: anchorFor(offer.cohort), current_version: offer.registry_version });
+function renderCase(profile, selected) {
+  $("case-select").value = state.caseId;
+  $("case-summary").textContent = profile ? (profile.summary ?? profile.label) : "No report imported yet";
+  const lead = leadOf(selected?.run);
+  const used = usedFact(lead);
+  const conflict = selected?.run?.verdict === "conflict";
+  $("facts").replaceChildren(...(profile ? factView(profile) : []).map((f) => {
+    const li = el("li", { className: `fact k-${f.key}${f.key === used ? ` used${conflict ? " is-conflict" : ""}` : ""}`, title: `Source: ${f.source}` },
+      el("span", { className: "lab", textContent: f.label }),
+      el("b", {}, f.value, f.unit ? el("small", { textContent: f.unit }) : null),
+      el("em", { textContent: f.detail ?? " " }));
+    li.style.setProperty("--w", WIDTH[f.key] ?? 4);
+    return li;
+  }));
 }
 
-const SITE_STATUS = { open: "Open", paused: "Paused at this site", closed: "Closed at this site" };
-const shortDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : d;
-
-const shownCards = new Set();
-let newIndex = 0;
-
-function card(offer, run) {
-  const status = offer.cohort.status;
-  const verdict = run?.verdict ?? "pending";
-  const lead = run?.conflicts[0] ?? run?.unknowns[0] ?? null;
-  const fresh = !shownCards.has(offer.offer_id);
-  shownCards.add(offer.offer_id);
-  const article = el("article", { className: `card verdict-${verdict} site-${status}${fresh ? " is-new" : ""}` });
-  article.dataset.offer = offer.offer_id;
-  article.style.setProperty("--i", fresh ? newIndex++ : 0);
-  const label = run ? run.label : "Waiting for rules";
-  const ops = [`${offer.center.name}`, offer.cohort.label, SITE_STATUS[status], status === "open" ? `${offer.cohort.slots_open} slot${offer.cohort.slots_open === 1 ? "" : "s"}` : null, offer.cohort.stipend !== "none" ? offer.cohort.stipend : null].filter(Boolean).join(" · ");
-  article.append(
-    el("header", { className: "card-head" }, el("span", { className: "verdict" }, el("i", { className: "dot", ariaHidden: "true" }), label), status !== "open" ? el("span", { className: "site-flag", textContent: SITE_STATUS[status] }) : null),
-    el("h3", {}, el("span", { className: "nct", textContent: offer.nct }), " ", offer.short),
-    el("p", { className: "ops", textContent: ops }),
-  );
-  if (!run) return article;
-  if (lead) {
-    article.append(
-      el("p", { className: "finding", textContent: lead.why }),
-      el("blockquote", { className: "source" }, el("span", { className: "quote", textContent: lead.text.trim() })),
-      el("p", { className: "cite", textContent: `${lead.section === "exclusion" ? "Exclusion" : "Inclusion"} · ${offer.nct} · ClinicalTrials.gov record ${run.version_date} · ${lead.support === "reviewed" ? "hand-mapped rule" : "compiled rule"}` }),
-    );
-  } else {
-    article.append(el("p", { className: "finding", textContent: run.clears.length ? run.clears.map((c) => c.why).join(" · ") : "No supported checks for this record." }));
-  }
-  const checks = el("details", { className: "checks" },
-    el("summary", { textContent: `${run.clears.length + run.conflicts.length + run.unknowns.length} checks run · ${run.unchecked.length} clauses not checked` }),
-    el("ul", { className: "checked" }, ...[...run.conflicts, ...run.unknowns, ...run.clears].map((c) => el("li", { className: `o-${c.outcome}` }, el("span", { className: "o", textContent: c.outcome === "clear" ? "No conflict" : c.outcome === "conflict" ? "Conflict" : "Oncologist" }), el("span", { textContent: c.why })))),
-    el("p", { className: "unchecked-title", textContent: "Not checked — read these with the oncologist:" }),
-    el("ul", { className: "unchecked" }, ...run.unchecked.map((u) => el("li", { textContent: u.text.trim() }))),
-  );
-  article.append(checks);
-  return article;
-}
-
-function summary(runs) {
-  const discuss = runs.filter(({ offer, run }) => run && run.verdict !== "conflict" && offer.cohort.status === "open");
-  const conflicts = runs.filter(({ run }) => run?.verdict === "conflict").length;
-  const paused = runs.filter(({ offer }) => offer.cohort.status !== "open").length;
-  const box = el("section", { className: "summary", ariaLive: "polite" });
-  if (!runs.length) {
-    box.append(el("p", { className: "lead", textContent: "Waiting for center offers…" }));
-    return box;
-  }
-  box.append(
-    el("p", { className: "lead" }, discuss.length ? `${discuss.length} cohort${discuss.length === 1 ? "" : "s"} to discuss with the oncologist` : "No cohort to discuss yet"),
-    el("p", { className: "counts", textContent: `${conflicts} documented conflict${conflicts === 1 ? "" : "s"} · ${paused} not open at the site · ${runs.length} offers screened here` }),
-  );
-  if (discuss[0]) box.append(el("p", { className: "next", textContent: `Next: ${discuss[0].offer.nct} ${discuss[0].offer.cohort.label} at ${discuss[0].offer.center.name}` }));
+function summaryView(s) {
+  const box = el("section", { id: "summary", className: "summary" }, el("h2", { id: "sum-lead", textContent: s.lead }));
+  if (!s.total) return box;
+  const next = s.next ? el("button", { className: "next", id: "next", type: "button", textContent: `Next: ${s.next.offer.nct} ${s.next.offer.cohort.label.split(" · ")[0]} at ${s.next.offer.center.name}` }) : null;
+  if (next) next.onclick = () => select(s.next.offer.offer_id, true);
+  box.append(el("div", { className: "sum-row" }, el("ul", { className: "counts", id: "counts" }, ...s.counts.map((c) => el("li", { textContent: c }))), next));
   return box;
 }
 
-function render() {
-  const profile = currentCase();
-  $("case-select").value = state.caseId;
-  $("case-summary").textContent = profile ? (profile.summary ?? profile.label) : "No report imported yet";
-  $("facts").replaceChildren(...(profile ? factView(profile) : []).map((f) => el("li", { className: `fact k-${f.key}`, title: `Source: ${f.source}`, textContent: f.display })));
-  $("receipt").textContent = state.receipt ? state.receipt.label : "";
-  const runs = profile ? state.offers.map((offer) => ({ offer, run: screenOffer(offer, profile) })) : [];
-  const order = { conflict: 0, unknown: 1, clear: 1 };
-  const sorted = [...runs].sort((a, b) => (a.offer.cohort.status === "open" ? 0 : 2) - (b.offer.cohort.status === "open" ? 0 : 2) || (order[a.run?.verdict] ?? 3) - (order[b.run?.verdict] ?? 3));
-  $("summary").replaceWith(Object.assign(summary(runs), { id: "summary" }));
-  const open = new Set([...document.querySelectorAll(".card details[open]")].map((d) => d.closest(".card").dataset.offer));
-  newIndex = 0;
-  $("cards").replaceChildren(...sorted.map(({ offer, run }) => card(offer, run)));
-  for (const d of document.querySelectorAll(".card details")) if (open.has(d.closest(".card").dataset.offer)) d.open = true;
-  $("export").disabled = !profile || !runs.length;
-  window.vault.rendered = { caseId: state.caseId, verdicts: Object.fromEntries(runs.map(({ offer, run }) => [offer.offer_id, run?.verdict ?? "pending"])) };
+function verdictMark(verdict, label = LABELS[verdict]) {
+  return el("span", { className: `verdict v-${verdict}` }, el("i", { className: "mk", ariaHidden: "true" }), label);
 }
 
-const OFFER_KEYS = ["offer_id", "center", "nct", "short", "title", "cohort", "registry_version", "requestable"];
+function rulerSvg(ruler, verdict) {
+  const tone = verdict === "conflict" ? "conflict" : verdict === "clear" ? "clear" : "unknown";
+  if (ruler.kind === "scale") {
+    const x = (v) => 6 + ((v - ruler.min) / (ruler.max - ruler.min)) * 388;
+    const zone = ruler.operator.startsWith(">") ? [x(ruler.threshold), 394] : [6, x(ruler.threshold)];
+    return svg("svg", { viewBox: "0 0 400 34", role: "img", "aria-label": ruler.caption },
+      svg("line", { x1: 6, y1: 12, x2: 394, y2: 12, class: "r-base" }),
+      svg("line", { x1: zone[0], y1: 12, x2: zone[1], y2: 12, class: "r-zone" }),
+      svg("line", { x1: x(ruler.threshold), y1: 4, x2: x(ruler.threshold), y2: 20, class: "r-limit" }),
+      ...ruler.ticks.flatMap(([v, label]) => [
+        svg("line", { x1: x(v), y1: 12, x2: x(v), y2: 17, class: "r-tick" }),
+        Object.assign(svg("text", { x: x(v), y: 30, "text-anchor": v === ruler.min ? "start" : v === ruler.max ? "end" : "middle" }), { textContent: label }),
+      ]),
+      svg("circle", { cx: x(Math.min(Math.max(ruler.value, ruler.min), ruler.max)), cy: 12, r: 5, class: `r-dot t-${tone}` }));
+  }
+  return svg("svg", { viewBox: "0 0 400 34", role: "img", "aria-label": ruler.caption }, ...ruler.boxes.flatMap((b, i) => {
+    const mine = b === ruler.value;
+    const need = ruler.need.includes(b);
+    return [
+      svg("rect", { x: 6 + i * 50, y: 5, width: 44, height: 22, rx: 2, class: `r-box${mine ? ` mine t-${tone}` : ""}${need ? " need" : ""}` }),
+      Object.assign(svg("text", { x: 28 + i * 50, y: 20, "text-anchor": "middle", class: `r-box-label${mine ? " mine" : ""}` }), { textContent: b }),
+    ];
+  }));
+}
+
+function side(label, part, tone) {
+  const big = part.big !== undefined
+    ? el("div", { className: "big" }, part.big, part.unit ? el("small", { textContent: part.unit }) : null)
+    : el("div", { className: "big text", textContent: part.text });
+  return el("div", { className: `side${tone ? ` v-${tone}-side` : ""}` }, el("span", { className: "lab", textContent: label }), big, el("span", { className: "sub", textContent: part.sub }));
+}
+
+function citation(entry, offer, run) {
+  return `${SECTION[entry.section] ?? "Criteria"} · ${offer.nct} · ClinicalTrials.gov record ${run.version_date} · ${SUPPORT[entry.support] ?? "rule"}`;
+}
+
+function findingView({ offer, run }, open) {
+  const box = el("article", { id: "finding", className: "finding", ariaLive: "polite" });
+  const verdict = run?.verdict ?? "pending";
+  box.dataset.verdict = verdict;
+  box.dataset.offer = offer.offer_id;
+  box.append(
+    el("div", { className: "f-head" }, verdictMark(verdict), el("span", { className: "f-ref", textContent: `Dispatch ${pad(offer.n)} · ${offer.center.name} · ${offer.cohort.label}${offer.cohort.status === "open" ? "" : ` · ${SITE_STATUS[offer.cohort.status]}`}` })),
+    el("h3", { className: "f-title" }, el("span", { className: "nct", textContent: offer.nct }), offer.short));
+  if (!run) return box;
+  const lead = leadOf(run);
+  if (!lead) {
+    box.append(el("p", { className: "f-why", textContent: "No supported checks for this record. Every clause is listed for the oncologist." }));
+  } else {
+    const view = present(lead);
+    const why = run.verdict === "conflict" || run.verdict === "unknown" && run.unknowns.length ? lead.why : run.clears.filter((c) => c.section !== "conditions").map((c) => c.why).join(" · ") || lead.why;
+    if (!view.ruler) box.append(el("p", { className: "f-why", textContent: why }));
+    const collate = el("div", { className: `collate${view.ruler ? " has-scale" : ""}` },
+      side("Report", view.report, lead.outcome),
+      side("Protocol", view.protocol));
+    if (view.ruler) {
+      collate.append(el("figure", { className: "scale" }, rulerSvg(view.ruler, lead.outcome),
+        el("figcaption", {}, why, view.ruler.kind === "boxes" ? el("span", { className: "lab", textContent: `${view.ruler.caption} · filled: report · outlined: protocol accepts` }) : null)));
+    }
+    collate.append(el("figure", { className: "source" },
+      el("span", { className: "lab", textContent: lead.section === "conditions" ? "Conditions studied, verbatim" : "Source, verbatim" }),
+      el("blockquote", { className: "quote", textContent: quoted(lead.text) }),
+      el("figcaption", {}, el("sup", { textContent: pad(offer.n) }), citation(lead, offer, run))));
+    collate.querySelector("blockquote").dataset.protocolQuote = "";
+    box.append(collate);
+  }
+  const checks = [...run.conflicts, ...run.unknowns, ...run.clears];
+  const n = checksRun(run);
+  const details = el("details", { className: "checks", open },
+    el("summary", {}, chevron(), el("b", { className: n === 1 ? "thin" : "", textContent: `${plural(n, "check")} run` }), el("span", { textContent: "·" }), el("b", { textContent: `${plural(run.unchecked.length, "clause")} not checked` }), el("span", { textContent: "read these with the oncologist" })),
+    el("div", { className: "checks-grid" },
+      el("div", {}, el("span", { className: "lab", textContent: "Checks run" }), el("ul", { className: "checked" }, ...checks.map((c) => {
+        const q = el("q", { textContent: quoted(c.text) });
+        q.dataset.protocolQuote = "";
+        return el("li", { className: `o-${c.outcome}` }, el("span", { className: `o o-${c.outcome}`, textContent: OUTCOME[c.outcome] }), el("span", {}, c.why, q));
+      }))),
+      el("div", {}, el("span", { className: "lab", textContent: "Not checked — read these with the oncologist" }), el("ul", { className: "unchecked" }, ...run.unchecked.map((u) => el("li", { textContent: quoted(u.text) }))))));
+  details.querySelector(".unchecked").dataset.protocolQuote = "";
+  details.addEventListener("toggle", () => { state.checksOpen = details.open; });
+  box.append(details);
+  return box;
+}
+
+function chevron() {
+  return svg("svg", { viewBox: "0 0 9 9", fill: "none", stroke: "currentColor", "stroke-width": 1.6, "aria-hidden": "true" }, svg("path", { d: "M3 1l3.5 3.5L3 8" }));
+}
+
+function ledgerRows(s) {
+  return s.ordered.map(({ offer, run }, i) => {
+    const verdict = run?.verdict ?? "pending";
+    const lead = leadOf(run);
+    const view = lead ? present(lead) : null;
+    const prev = s.ordered[i - 1];
+    const firstConflict = verdict === "conflict" && offer.cohort.status === "open" && prev?.run?.verdict !== "conflict";
+    const firstClosed = offer.cohort.status !== "open" && prev && prev.offer.cohort.status === "open";
+    const row = el("tr", { tabIndex: 0, className: [firstConflict ? "first-conflict" : "", firstClosed ? "first-closed" : "", `verdict-${verdict}`].filter(Boolean).join(" ") },
+      el("td", { className: "num", textContent: pad(offer.n) }),
+      el("td", { className: "w-verdict" }, verdictMark(verdict)),
+      el("td", { className: "study" }, el("span", { className: "nct", textContent: offer.nct }), offer.short.split(" · ")[0], offer.cohort.status === "open" ? null : el("span", { className: "site", textContent: SITE_STATUS[offer.cohort.status] })),
+      el("td", { className: `w-r${verdict === "conflict" ? " r-conflict" : ""}`, textContent: view?.ledger.report ?? "" }),
+      el("td", { className: "w-p", textContent: view?.ledger.protocol ?? "" }),
+      el("td", { className: `w-n${run && checksRun(run) === 1 ? " thin" : ""}`, textContent: run ? checksRun(run) : "" }),
+      el("td", { className: "w-u", textContent: run ? run.unchecked.length : "" }));
+    row.dataset.offer = offer.offer_id;
+    row.setAttribute("aria-selected", String(offer.offer_id === state.selected));
+    row.onclick = () => select(offer.offer_id, matchMedia("(max-width: 699px)").matches);
+    row.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(offer.offer_id); }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const to = e.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
+        if (to) { to.focus(); select(to.dataset.offer); }
+      }
+    };
+    return row;
+  });
+}
+
+let last = null;
+
+function render() {
+  const profile = currentCase();
+  const runs = screenOffers(state.offers, state.rulesets, profile);
+  const s = summarize(runs);
+  if (!runs.some((r) => r.offer.offer_id === state.selected)) state.selected = s.hero?.offer.offer_id ?? null;
+  const selected = runs.find((r) => r.offer.offer_id === state.selected) ?? null;
+  last = { runs, s };
+  renderCase(profile, selected);
+  $("receipt").textContent = state.receipt ? state.receipt.label : "";
+  $("summary").replaceWith(summaryView(s));
+  $("finding").replaceWith(selected ? findingView(selected, Boolean(state.checksOpen)) : el("article", { id: "finding", className: "finding empty" }));
+  $("ledger").tBodies[0].replaceChildren(...ledgerRows(s));
+  $("ledger").hidden = !runs.length;
+  $("export").disabled = !profile || !runs.length;
+  window.vault.rendered = { caseId: state.caseId, verdicts: Object.fromEntries(runs.map(({ offer, run }) => [offer.offer_id, run?.verdict ?? "pending"])), lead: s.lead, next: s.next?.offer.offer_id ?? null, selected: state.selected };
+}
+
+function select(offerId, scroll = false) {
+  if (!last) return;
+  state.selected = offerId;
+  const selected = last.runs.find((r) => r.offer.offer_id === offerId);
+  renderCase(currentCase(), selected);
+  const view = findingView(selected, Boolean(state.checksOpen));
+  view.classList.add("swap");
+  $("finding").replaceWith(view);
+  for (const tr of $("ledger").tBodies[0].rows) tr.setAttribute("aria-selected", String(tr.dataset.offer === offerId));
+  window.vault.rendered.selected = offerId;
+  if (scroll) view.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+const OFFER_KEYS = ["n", "offer_id", "center", "nct", "short", "title", "cohort", "registry_version", "requestable"];
 function validOffer(o) {
   if (!o || typeof o !== "object") return false;
   if (Object.keys(o).some((k) => !OFFER_KEYS.includes(k))) return false;
+  if (!Number.isInteger(o.n) || o.n < 1 || o.n > 999) return false;
   if (!/^NCT\d{8}$/.test(o.nct) || typeof o.offer_id !== "string" || typeof o.short !== "string") return false;
   const c = o.cohort;
   return c && ["open", "paused", "closed"].includes(c.status) && Number.isInteger(c.slots_open) && typeof c.label === "string" && typeof o.center?.name === "string";
@@ -183,43 +301,49 @@ async function intake(name, bytes) {
   state.intake = { name, status: "text", ...found };
   state.confirmed = new Map();
   window.vault.intakeResults.push({ name, status: "text", candidates: found.candidates.length, ambiguities: found.ambiguities.length });
-  renderIntake();
+  renderIntake(true);
 }
 
-function renderIntake() {
+function tick() {
+  return svg("svg", { viewBox: "0 0 12 12", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "aria-hidden": "true" }, svg("path", { d: "M2 6.5l2.8 2.8L10 3.5" }));
+}
+
+function renderIntake(fresh = false) {
   const x = state.intake;
   const panel = $("intake-result");
-  const rows = x.candidates.map((c) => {
+  const rows = x.candidates.map((c, i) => {
     const done = state.confirmed.has(c.id);
-    const button = el("button", { className: done ? "chip-btn done" : "chip-btn", textContent: done ? "Confirmed" : "Confirm", disabled: done });
+    const button = el("button", { className: done ? "chip done" : "chip", type: "button", disabled: done }, done ? tick() : null, done ? "Confirmed" : "Confirm");
     button.onclick = () => { state.confirmed.set(c.id, c); renderIntake(); };
-    return el("li", {}, el("span", { className: "fact-val", textContent: c.display }), el("span", { className: "fact-src", textContent: `p${c.source.page} · “${c.source.text}”` }), button);
+    const li = el("li", { className: fresh ? "rise" : "" }, el("span", { className: "v", textContent: c.display }), el("span", { className: "s", textContent: `p${c.source.page} · “${c.source.text}”` }), button);
+    li.style.setProperty("--i", i);
+    return li;
   });
   const ambiguous = x.ambiguities.map((a) => {
     const pick = state.confirmed.get(a.id);
     return el("li", { className: "ambiguous" },
-      el("span", { className: "fact-val", textContent: `${a.label}: values are not paired with certainty` }),
-      el("span", { className: "fact-src", textContent: `p${a.source.page} · “${a.source.text}”` }),
+      el("span", { className: "v", textContent: `${a.label}: values are not paired with certainty` }),
+      el("span", { className: "s", textContent: `p${a.source.page} · “${a.source.text}”` }),
       el("span", { className: "choices" }, ...a.options.map((o) => {
-        const b = el("button", { className: pick?.display === o.display ? "chip-btn done" : "chip-btn", textContent: o.display });
+        const b = el("button", { className: pick?.display === o.display ? "chip done" : "chip", type: "button", textContent: o.display });
         b.onclick = () => { state.confirmed.set(a.id, o); renderIntake(); };
         return b;
-      }), el("span", { className: "fact-src", textContent: "or leave unset" })));
+      }), el("span", { className: "s", textContent: "or leave unset" })));
   });
-  const confirmAll = el("button", { className: "quiet", textContent: "Confirm all listed values" });
+  const confirmAll = el("button", { className: "btn quiet", type: "button", textContent: "Confirm all listed values" });
   confirmAll.onclick = () => { for (const c of x.candidates) state.confirmed.set(c.id, c); renderIntake(); };
-  const use = el("button", { className: "primary", textContent: `Screen with ${state.confirmed.size} confirmed value${state.confirmed.size === 1 ? "" : "s"}`, disabled: !state.confirmed.size });
+  const use = el("button", { className: "btn primary", type: "button", textContent: `Screen with ${state.confirmed.size} confirmed value${state.confirmed.size === 1 ? "" : "s"}`, disabled: !state.confirmed.size });
   use.onclick = () => {
     state.imported = { ...profileFrom([...state.confirmed.values()], { asOf: new Date().toISOString().slice(0, 10) }), id: "imported", label: `Imported: ${x.name}`, summary: `Imported from ${x.name} · ${state.confirmed.size} confirmed values`, source: x.name };
     state.caseId = "imported";
     $("case-select").querySelector("option[value=imported]").disabled = false;
     render();
-    window.scrollTo({ top: document.querySelector(".screening").offsetTop - 48 });
+    $("vault-body").scrollTo({ top: 0, behavior: "smooth" });
   };
   panel.replaceChildren(
     el("p", { className: "intake-head", textContent: `${x.name}: ${x.candidates.length} values found${x.ambiguities.length ? `, ${x.ambiguities.length} need a choice` : ""}. Only values you confirm are used.` }),
     el("ul", { className: "intake-list" }, ...rows, ...ambiguous),
-    x.unread.length ? el("p", { className: "fact-src", textContent: `${x.unread.length} lines not read as values.` }) : null,
+    x.unread.length ? el("p", { className: "s", textContent: `${x.unread.length} lines not read as values.` }) : null,
     el("div", { className: "intake-actions" }, confirmAll, use),
   );
 }
@@ -227,7 +351,7 @@ function renderIntake() {
 async function exportDossier() {
   const { buildDossier } = await import("./dossier.js");
   const profile = currentCase();
-  const screenings = state.offers.map((offer) => ({ offer, run: screenOffer(offer, profile) })).filter((s) => s.run).map(({ offer, run }) => ({
+  const screenings = screenOffers(state.offers, state.rulesets, profile).filter((s) => s.run).map(({ offer, run }) => ({
     nct: offer.nct, title: offer.short, center: offer.center.name, cohort: offer.cohort.label, status: offer.cohort.status, slots: offer.cohort.slots_open, version: run.version_date,
     verdict: run.verdict, label: run.label, conflicts: run.conflicts, clears: run.clears, unknowns: run.unknowns, unchecked: run.unchecked,
   }));
@@ -240,19 +364,24 @@ async function exportDossier() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  $("export-note").textContent = `Dossier saved to this device · ${screenings.length} offers · nothing uploaded`;
+  $("export-note").textContent = `Dossier saved to this device · ${plural(screenings.length, "offer")} · nothing uploaded`;
 }
 
 $("case-select").addEventListener("change", (e) => { state.caseId = e.target.value; render(); });
 $("export").addEventListener("click", exportDossier);
+$("more-samples").addEventListener("click", () => {
+  const more = $("more");
+  more.hidden = !more.hidden;
+  $("more-samples").setAttribute("aria-expanded", String(!more.hidden));
+});
 for (const b of document.querySelectorAll("[data-sample]")) b.addEventListener("click", () => intake(b.dataset.sample, Uint8Array.from(atob(SAMPLES[b.dataset.sample]), (c) => c.charCodeAt(0))));
 $("file").addEventListener("change", async (e) => { for (const f of e.target.files) await intake(f.name, new Uint8Array(await f.arrayBuffer())); });
-const drop = $("drop");
-drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
-drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-drop.addEventListener("drop", async (e) => {
+const slot = $("slot");
+slot.addEventListener("dragover", (e) => { e.preventDefault(); slot.classList.add("over"); });
+slot.addEventListener("dragleave", () => slot.classList.remove("over"));
+slot.addEventListener("drop", async (e) => {
   e.preventDefault();
-  drop.classList.remove("over");
+  slot.classList.remove("over");
   for (const f of e.dataTransfer.files) await intake(f.name, new Uint8Array(await f.arrayBuffer()));
 });
 render();

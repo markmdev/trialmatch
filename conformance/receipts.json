@@ -1,0 +1,22 @@
+{
+  "contract": "trialmatch-conformance/v1",
+  "checked_on": "2026-12-02",
+  "checker": {
+    "name": "check_partner.mjs",
+    "from": "the Open Agentic Web agentify-website skill",
+    "revision": "f8a4713",
+    "caller": "run from a separate machine as a foreign caller, against each live HTTPS origin"
+  },
+  "workers": [
+    { "id": "trialmatch", "name": "TrialMatch planner", "network": "trialmatch_planner", "version": null, "exit": null, "warnings": null, "note": "Each bound link slot allows that center's origin for the whole page; those origins are already in allowed_peers." },
+    { "id": "thoracic", "name": "Thoracic Center A", "network": "thoracic_cohorts", "version": null, "exit": null, "warnings": null },
+    { "id": "biomarker", "name": "Biomarker Center B", "network": "biomarker_cohorts", "version": null, "exit": null, "warnings": null },
+    { "id": "regional", "name": "Regional Oncology C", "network": "regional_cohorts", "version": null, "exit": null, "warnings": null }
+  ],
+  "profile": [],
+  "trial_node": {
+    "command": "npx trial-node <NCT ID> --out <folder> --caller <planner origin>",
+    "what": "Reads one live ClinicalTrials.gov record and writes a cited center bundle: published records, site memo, agent network, a registry copy and the compiled rules. Slot requests stay off unless the study is recruiting.",
+    "runs": []
+  }
+}

@@ -64,13 +64,13 @@ async function registryOnly() {
 async function snapshot(browser, label) {
   const s = await livePage(browser, o.trialmatch, key);
   const run = await ask(s.page, CENTERS);
-  await s.vault.waitForFunction((n) => document.querySelectorAll(".card").length === n, run.centers.reduce((n, c) => n + c.offers, 0));
+  await s.vault.waitForFunction((n) => document.querySelectorAll("#ledger tbody tr").length === n, run.centers.reduce((n, c) => n + c.offers, 0));
   const vault = await s.vault.evaluate(() => ({
     verdicts: window.vault.rendered.verdicts,
     summary: document.getElementById("summary").innerText,
-    cards: Object.fromEntries([...document.querySelectorAll(".card")].map((c) => [c.dataset.offer, { ops: c.querySelector(".ops").textContent, verdict: c.querySelector(".verdict").textContent }])),
+    cards: Object.fromEntries([...document.querySelectorAll("#ledger tbody tr")].map((c) => [c.dataset.offer, { ops: c.querySelector(".study").textContent, verdict: c.querySelector(".verdict").textContent }])),
   }));
-  const centers = await s.page.evaluate(() => [...document.querySelectorAll(".center")].map((c) => ({ id: c.dataset.center, state: c.querySelector(".center-state").textContent, reason: c.querySelector(".center-reason")?.textContent ?? null })));
+  const centers = await s.page.evaluate(() => [...document.querySelectorAll(".slip")].map((c) => ({ id: c.dataset.center, state: c.querySelector(".slip-state").textContent, reason: c.querySelector(".slip-reason")?.textContent ?? null })));
   await s.page.screenshot({ path: save(`a4/deltas-${label}.png`, new Uint8Array()) });
   const calls = await settled(s.watch);
   await s.context.close();

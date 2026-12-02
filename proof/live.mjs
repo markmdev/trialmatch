@@ -13,7 +13,7 @@ export async function livePage(browser, origin, key, { model = "", viewport = { 
   const page = await context.newPage();
   await page.goto(`${origin}/${model ? `?model=${encodeURIComponent(model)}` : ""}`);
   const vault = await vaultFrame(page);
-  await vault.waitForSelector(".card.verdict-conflict");
+  await vault.waitForSelector('.finding[data-verdict="conflict"]');
   await page.evaluate(async (k) => (await import("/site/key.js")).keepKey(k), key);
   return { context, page, vault, watch };
 }

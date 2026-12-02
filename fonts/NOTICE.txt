@@ -1,0 +1,4 @@
+Instrument Sans, Copyright 2022 The Instrument Sans Project Authors. SIL Open Font License 1.1.
+STIX Two Text, Copyright 2001-2021 The STIX Fonts Project Authors. SIL Open Font License 1.1.
+IBM Plex Mono, Copyright 2017 IBM Corp. SIL Open Font License 1.1.
+Embedded as WOFF2 data so no font is ever fetched from another origin.
