@@ -32,12 +32,14 @@ export function checkNode(node, path = "rule", depth = 0) {
       only(node, ["type", "child"], path);
       return checkNode(node.child, `${path}.child`, depth + 1);
     case "lab":
-      only(node, ["type", "analyte", "op", "value", "unit", "methods"], path);
+      only(node, ["type", "analyte", "op", "value", "unit", "methods", "weight", "within_days"], path);
       if (!ANALYTES[node.analyte]) fail(path, `unknown analyte ${node.analyte}`);
       if (!OPS.includes(node.op)) fail(path, "bad operator");
       if (!isDecimal(node.value)) fail(path, "threshold must be an exact decimal string");
       if (typeof node.unit !== "string") fail(path, "unit must be text");
       if (node.methods !== undefined && (!Array.isArray(node.methods) || node.methods.some((m) => !METHODS.includes(m)))) fail(path, "bad methods");
+      if (node.weight !== undefined && node.weight !== "actual") fail(path, "bad weight basis");
+      if (node.within_days !== undefined && (!Number.isInteger(node.within_days) || node.within_days < 1 || node.within_days > 365)) fail(path, "bad window");
       return;
     case "variant":
       only(node, ["type", "gene", "any_of", "min_copy_number", "specimen"], path);

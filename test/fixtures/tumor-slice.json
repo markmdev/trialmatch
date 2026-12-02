@@ -1,0 +1,28 @@
+{
+ "against": { "site": "lung", "histology": "nsclc", "label": "NSCLC" },
+ "labelled_by": "Hand-labelled synthetic condition lists; expected outcome of the registry-conditions check for an NSCLC report. 'unknown' means the list names a site-agnostic or unmapped group, so only the oncologist can rule it out.",
+ "cases": [
+  { "name": "NeoCARD, triple-negative breast only", "conditions": ["Triple Negative Breast Cancer"], "expect": "conflict" },
+  { "name": "Pleural mesothelioma with a stage modifier", "conditions": ["Malignant Pleural Mesothelioma, Advanced"], "expect": "conflict" },
+  { "name": "Breast plus solid tumors", "conditions": ["Breast Cancer", "Solid Tumors"], "expect": "unknown" },
+  { "name": "Breast plus metastatic solid tumors", "conditions": ["Breast Cancer", "Metastatic Solid Tumors"], "expect": "unknown" },
+  { "name": "Metastatic breast plus solid tumors", "conditions": ["Metastatic Breast Cancer", "Solid Tumors"], "expect": "unknown" },
+  { "name": "Small cell plus EGFR-mutated solid tumors", "conditions": ["Small Cell Lung Cancer", "EGFR-Mutated Solid Tumors"], "expect": "unknown" },
+  { "name": "EGFR-mutated solid tumors alone", "conditions": ["EGFR-Mutated Solid Tumors"], "expect": "unknown" },
+  { "name": "Recurrent malignancies beside colorectal", "conditions": ["Colorectal Cancer", "Recurrent Malignancies"], "expect": "unknown" },
+  { "name": "Advanced neoplasms beside gastric", "conditions": ["Gastric Cancer", "Advanced Neoplasms"], "expect": "unknown" },
+  { "name": "Unsited metastatic carcinoma beside prostate", "conditions": ["Prostate Cancer", "Metastatic Carcinoma"], "expect": "unknown" },
+  { "name": "Small cell lung cancer only", "conditions": ["Extensive-stage Small Cell Lung Cancer"], "expect": "conflict" },
+  { "name": "SCLC abbreviation only", "conditions": ["SCLC"], "expect": "conflict" },
+  { "name": "Mixed lung and breast", "conditions": ["Non-Small Cell Lung Cancer", "Breast Cancer"], "expect": "clear" },
+  { "name": "Unmapped rare tumor beside breast", "conditions": ["Breast Cancer", "Rare Tumor X"], "expect": "unknown" },
+  { "name": "Unmapped rare tumors only", "conditions": ["Desmoplastic Small Round Cell Tumor", "Chordoma"], "expect": "unknown" },
+  { "name": "Breast with biomarker-only modifiers", "conditions": ["HER2-positive Breast Cancer", "HER2 Gene Amplification"], "expect": "conflict" },
+  { "name": "Melanoma with a mutation modifier", "conditions": ["Melanoma", "BRAF V600E Mutation"], "expect": "conflict" },
+  { "name": "MeSH lung spelling", "conditions": ["Carcinoma, Non-Small-Cell Lung"], "expect": "clear" },
+  { "name": "Lung with a mutation modifier", "conditions": ["EGFR-mutated NSCLC"], "expect": "clear" },
+  { "name": "Unspecified lung cancer", "conditions": ["Lung Cancer"], "expect": "clear" },
+  { "name": "Gastrointestinal group", "conditions": ["Gastrointestinal Neoplasms"], "expect": "conflict" },
+  { "name": "Advanced solid tumor alone", "conditions": ["Advanced Solid Tumor"], "expect": "unknown" }
+ ]
+}

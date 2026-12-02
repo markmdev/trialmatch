@@ -28,6 +28,8 @@ const SITES = [
 const NSCLC = /non[\s-]*small[\s-]*cell|\bNSCLC\b/i;
 const SCLC = /(?<!non[\s-]*)\bsmall[\s-]*cell lung|\bSCLC\b/i;
 const LUNG = /\blung\b|\bpulmonary\b|\bbronch/i;
+const SITE_AGNOSTIC = /\bsolid[\s-]+tumou?rs?\b|\btumou?r[\s-]+agnostic\b/i;
+const DISEASE_GROUP = /cancers?\b|carcinomas?\b|\btumou?rs?\b|neoplasms?\b|\bneoplasia\b|\bmalignan(?:cy|cies|t)\b|\bmetastas[ie]s\b/i;
 const MODIFIER = /\b(?:genes?|mutations?|mutated|mutant|amplifi(?:cation|ed)|fusions?|rearrangements?|alterations?|positive|negative|wild[- ]?type|exon|expression|overexpress(?:ion|ing)|deficien(?:t|cy)|metasta(?:sis|ses|tic))\b|\b(?:G12C|G12D|V600E?|MSI-H|dMMR|PD-?L1)\b/i;
 
 const LABEL = { "lung:nsclc": "non-small cell lung cancer", "lung:sclc": "small cell lung cancer", lung: "lung cancer", gi: "gastrointestinal cancer", "head-and-neck": "head and neck cancer", blood: "blood cancer", melanoma: "melanoma", mesothelioma: "mesothelioma", sarcoma: "sarcoma" };
@@ -42,6 +44,14 @@ export function sitesOf(condition) {
   return out;
 }
 
+const HEDGE = /\b(?:vs|versus|possible|possibly|probable|probably|suspicious for|suggestive of|differential|rule out)\b|\?/i;
+
+export function diagnosisOf(text) {
+  if (HEDGE.test(text) || (NSCLC.test(text) && SCLC.test(text))) return null;
+  const sites = sitesOf(text);
+  return sites.length === 1 ? sites[0] : null;
+}
+
 const fits = (wanted, tumor) =>
   (wanted.site === tumor.site && (!wanted.histology || !tumor.histology || wanted.histology === tumor.histology)) ||
   (wanted.site === "gi" && GI.includes(tumor.site));
@@ -52,14 +62,14 @@ export function tumorCheck(ruleset, profile, stale = null) {
   if (!tumor?.site || !conditions.length) return null;
   const mapped = conditions.map((c) => ({ condition: c, sites: sitesOf(c) }));
   const required = mapped.flatMap((m) => m.sites);
-  const unmapped = mapped.filter((m) => !m.sites.length && !MODIFIER.test(m.condition)).map((m) => m.condition);
+  const unresolved = mapped.filter((m) => SITE_AGNOSTIC.test(m.condition) || (!m.sites.length && (DISEASE_GROUP.test(m.condition) || !MODIFIER.test(m.condition)))).map((m) => m.condition);
   const quoted = conditions.join("; ");
   const finding = { kind: "tumor", value: tumor.label ?? label(tumor), site: tumor.site, histology: tumor.histology ?? null, required: required.map((s) => ({ ...s, label: label(s) })), conditions: [...conditions] };
   const base = { id: `${ruleset.nct}:conditions`, section: "conditions", text: quoted, support: "registry", finding };
   if (stale) return { ...base, outcome: "unknown", why: stale };
   const yours = `${finding.value} on the report`;
   if (required.some((s) => fits(s, tumor))) return { ...base, outcome: "clear", why: `${yours} matches the conditions studied (${quoted})` };
-  if (unmapped.length || !required.length) return { ...base, outcome: "unknown", why: `The conditions studied (${quoted}) name no tumor type this check can compare with ${yours}` };
+  if (unresolved.length || !required.length) return { ...base, outcome: "unknown", why: `The conditions studied (${quoted}) name no tumor type this check can compare with ${yours}` };
   const wanted = [...new Set(required.map(label))].join(" or ");
   return { ...base, outcome: "conflict", why: `${yours}; the study enrolls ${wanted} (${quoted})` };
 }

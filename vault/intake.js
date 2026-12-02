@@ -1,5 +1,5 @@
 import { alteration, GENES, describe } from "../criteria-kit/variants.js";
-import { sitesOf } from "../criteria-kit/tumor.js";
+import { diagnosisOf } from "../criteria-kit/tumor.js";
 
 const THERAPY_CLASSES = {
   osimertinib: { class: "EGFR-TKI", generation: 3 }, furmonertinib: { class: "EGFR-TKI", generation: 3 }, lazertinib: { class: "EGFR-TKI", generation: 3 }, aumolertinib: { class: "EGFR-TKI", generation: 3 },
@@ -39,10 +39,10 @@ export function linesOf(pages) {
 const num = (s) => /^\d+(?:\.\d+)?$/.test(s) ? s : null;
 const LABELS = [
   [/^age$/i, "age"], [/^sex$/i, "sex"], [/^weight$/i, "weight"], [/^ecog(?: performance status)?$/i, "ecog"],
-  [/^serum creatinine(?: \(mg\/dL\))?$/i, "creatinine"], [/^creatinine clearance \((cockcroft-gault|measured 24-hour)\)$/i, "crcl"],
+  [/^serum creatinine(?: \(mg\/dL\))?$/i, "creatinine"], [/^creatinine clearance \((?:cockcroft-gault|measured 24-hour)(?:, (?:actual|ideal|adjusted) body weight)?\)$/i, "crcl"],
   [/^egfr \(ckd-epi(?: 2021)?\)$/i, "egfr_rate"], [/^absolute neutrophil count$/i, "anc"], [/^platelets$/i, "platelets"],
   [/^hemoglobin$/i, "hemoglobin"], [/^total bilirubin$/i, "bilirubin"], [/^specimen$/i, "specimen"], [/^genes tested$/i, "tested"],
-  [/^treatment$/i, "therapy"], [/^treatment history complete$/i, "history"], [/^report date$/i, "date"], [/^diagnosis$/i, "diagnosis"],
+  [/^treatment$/i, "therapy"], [/^treatment history complete$/i, "history"], [/^report date$/i, "date"], [/^(?:(?:primary|final|secondary|additional|clinical|pathologic(?:al)?) )?diagnos[ie]s$/i, "diagnosis"],
 ];
 
 function interpret(key, label, value, reportDate) {
@@ -57,9 +57,10 @@ function interpret(key, label, value, reportDate) {
       return c && { facts: { creatinine: { value: c[1], unit: "mg/dL", ...(c[3] ? { uln: c[3] } : {}), date: reportDate } }, display: `Serum creatinine ${c[1]} mg/dL${c[3] ? ` (ULN ${c[3]})` : " (no reference range)"}` };
     }
     case "crcl": {
-      const c = m(/^(\d+(?:\.\d+)?) mL\/min$/i);
+      const c = m(/^(\d+(?:\.\d+)?) mL\/min(?:,? \(?(?:actual|ideal|adjusted) body weight\)?)?$/i);
       const method = /cockcroft/i.test(label) ? "cockcroft-gault" : "measured-24h";
-      return c && { facts: { crcl: { value: c[1], unit: "mL/min", method, date: reportDate } }, display: `CrCl ${c[1]} mL/min (${method === "cockcroft-gault" ? "Cockcroft-Gault" : "measured 24-hour urine"})` };
+      const basis = method === "cockcroft-gault" ? /\b(actual|ideal|adjusted) body weight\b/i.exec(`${label} ${value}`)?.[1].toLowerCase() : undefined;
+      return c && { facts: { crcl: { value: c[1], unit: "mL/min", method, ...(basis ? { weight_basis: basis } : {}), date: reportDate } }, display: `CrCl ${c[1]} mL/min (${method === "cockcroft-gault" ? `Cockcroft-Gault${basis ? `, ${basis} body weight` : ""}` : "measured 24-hour urine"})${reportDate ? `, ${reportDate}` : ", undated"}` };
     }
     case "egfr_rate": { const e = m(/^(\d+(?:\.\d+)?) mL\/min\/1\.73 ?m2$/i); return e && { facts: { egfr_rate: { value: e[1], unit: "mL/min/1.73m2", method: "ckd-epi-2021", date: reportDate } }, display: `eGFR ${e[1]} mL/min/1.73 m² (CKD-EPI)` }; }
     case "anc": { const a = m(/^(\d+(?:\.\d+)?) ?x ?10\^9\/L$/i); return a && { facts: { anc: { value: a[1], unit: "10^9/L", date: reportDate } }, display: `ANC ${a[1]} ×10⁹/L` }; }
@@ -78,7 +79,7 @@ function interpret(key, label, value, reportDate) {
     }
     case "history": return /^(yes|no)$/i.test(value) && { history_complete: /^yes$/i.test(value), display: `Treatment history complete: ${value.toLowerCase()}` };
     case "diagnosis": {
-      const site = sitesOf(value)[0];
+      const site = diagnosisOf(value);
       const short = { nsclc: "NSCLC", sclc: "SCLC" }[site?.histology] ?? `${site?.site} cancer`;
       return site && { tumor: { site: site.site, histology: site.histology, label: short }, display: `Diagnosis ${short}` };
     }
@@ -123,15 +124,18 @@ export function extractFacts(pages, file) {
     const gene = GENES.find((g) => g === label.toUpperCase());
     const key = LABELS.find(([re]) => re.test(label))?.[1];
     const read = (value) => gene ? geneResult(gene, value) : key ? interpret(key, label, value, reportDate) : null;
-    const options = values.map(read).filter(Boolean);
+    const options = (key === "diagnosis" ? [values.join(" ")] : values).map(read).filter(Boolean);
     if (values.length > 1 && options.length > 1) {
       ambiguities.push({ id: `${file}:${line.page}:${Math.round(line.y)}`, label, options: options.map((o) => ({ ...o, source })), source });
       continue;
     }
     if (options.length === 1) candidates.push({ id: `${file}:${line.page}:${Math.round(line.y)}`, label, ...options[0], source });
-    else if (!/^(patient|diagnosis|synthetic)/i.test(label)) unread.push(line);
+    else if (!/^(patient|synthetic)/i.test(label)) unread.push(line);
   }
-  return { candidates, ambiguities, unread: unread.map((l) => l.text), reportDate };
+  const diagnoses = candidates.filter((c) => c.tumor);
+  const mixed = new Set(diagnoses.map((c) => `${c.tumor.site}:${c.tumor.histology}`)).size > 1;
+  if (mixed) unread.push(...diagnoses.map((c) => c.source));
+  return { candidates: mixed ? candidates.filter((c) => !c.tumor) : candidates, ambiguities, unread: unread.map((l) => l.text), reportDate };
 }
 
 export function profileFrom(confirmed, { asOf }) {

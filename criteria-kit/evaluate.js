@@ -27,24 +27,43 @@ function methodOk(rule, fact) {
 }
 
 const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", calculated: "calculated", "ckd-epi-2021": "CKD-EPI 2021", "ckd-epi-2009": "CKD-EPI 2009", "ckd-epi": "CKD-EPI", mdrd: "MDRD", "measured-gfr": "measured GFR" };
+
+function qualifies(rule, fact, asOf) {
+  if (rule.weight && fact.method === "cockcroft-gault" && fact.weight_basis !== rule.weight) return { concern: "unqualified", text: fact.weight_basis ? `uses ${fact.weight_basis} body weight, not ${rule.weight}` : `does not state ${rule.weight} body weight` };
+  if (!rule.within_days) return null;
+  const window = `the ${rule.within_days}-day screening window`;
+  if (!fact.date) return { concern: "unqualified", text: `has no collection date, so it cannot be placed in ${window}` };
+  if (!asOf) return { concern: "unqualified", text: `from ${fact.date} cannot be placed in ${window}; the case has no screening date` };
+  const age = daysBetween(fact.date, asOf);
+  if (age < 0) return { concern: "unqualified", text: `is dated ${fact.date}, after the ${asOf} screening date` };
+  if (age > rule.within_days) return { concern: "historical", text: `from ${fact.date} is older than ${window} before ${asOf}` };
+  return null;
+}
+
+const CONCERN = { historical: "historical concern, not a finding", unqualified: "unqualified reading, not a finding" };
+
 const UNIT_TEXT = { "10^9/L": "×10⁹/L", "/mcL": "/µL", "/mm3": "/mm³", "mL/min/1.73m2": "mL/min/1.73 m²" };
 const unitText = (u) => UNIT_TEXT[u] ?? u;
 
 function lab(rule, profile) {
   const facts = profile.facts ?? {};
   const label = ANALYTES[rule.analyte].label;
-  const methods = rule.methods?.length ? ` (${rule.methods.map((m) => METHOD[m]).join(" or ")})` : "";
-  const threshold = rule.unit === "xULN" ? `${OP_TEXT[rule.op]} ${rule.value} × ULN` : `${OP_TEXT[rule.op]} ${rule.value}${rule.unit ? ` ${unitText(rule.unit)}` : ""}${methods}`;
+  const methods = rule.methods?.length ? ` (${rule.methods.map((m) => (m === "cockcroft-gault" && rule.weight ? `${METHOD[m]} on ${rule.weight} body weight` : METHOD[m])).join(" or ")})` : "";
+  const window = rule.within_days ? ` within ${rule.within_days} days` : "";
+  const threshold = rule.unit === "xULN" ? `${OP_TEXT[rule.op]} ${rule.value} × ULN` : `${OP_TEXT[rule.op]} ${rule.value}${rule.unit ? ` ${unitText(rule.unit)}` : ""}${methods}${window}`;
   const fact = facts[rule.analyte];
-  const base = { kind: "lab", analyte: rule.analyte, label, operator: rule.op, threshold: rule.value, unit: rule.unit, methods: rule.methods ?? [] };
-  const seen = (extra) => ({ ...base, value: fact.value, value_unit: fact.unit ?? "", method: fact.method ?? null, ...extra });
+  const base = { kind: "lab", analyte: rule.analyte, label, operator: rule.op, threshold: rule.value, unit: rule.unit, methods: rule.methods ?? [], weight: rule.weight ?? null, within_days: rule.within_days ?? null };
+  const seen = (extra) => ({ ...base, value: fact.value, value_unit: fact.unit ?? "", method: fact.method ?? null, date: fact.date ?? null, ...extra });
   if (!fact) {
     if (rule.analyte === "crcl" && facts.egfr_rate) return result(U, `Needs creatinine clearance ${threshold}; only an eGFR is on file (${facts.egfr_rate.value} ${unitText(facts.egfr_rate.unit)}, ${METHOD[facts.egfr_rate.method] ?? facts.egfr_rate.method}), which is a different measure`, [], { ...base, value: null, value_unit: null, method: null });
     if (rule.analyte === "egfr_rate" && facts.crcl) return result(U, `Needs an eGFR ${threshold}; only a creatinine clearance is on file (${facts.crcl.value} ${unitText(facts.crcl.unit)}), which is a different measure`, [], { ...base, value: null, value_unit: null, method: null });
     return result(U, `No confirmed ${label.toLowerCase()} on file (needs ${threshold})`, [], { ...base, value: null, value_unit: null, method: null });
   }
-  const observed = `${fact.value}${fact.unit ? ` ${unitText(fact.unit)}` : ""}${fact.method ? ` (${METHOD[fact.method] ?? fact.method})` : ""}`;
+  const how = [fact.method && (METHOD[fact.method] ?? fact.method), fact.weight_basis && `${fact.weight_basis} body weight`].filter(Boolean).join(", ");
+  const observed = `${fact.value}${fact.unit ? ` ${unitText(fact.unit)}` : ""}${how ? ` (${how})` : ""}`;
   if (["crcl", "egfr_rate"].includes(rule.analyte) && !methodOk(rule, fact)) return result(U, `${label} ${observed} was not measured the way the protocol names (${threshold})`, [rule.analyte], seen());
+  const concern = qualifies(rule, fact, profile.as_of);
+  if (concern) return result(U, `${label} ${observed} ${concern.text} — ${CONCERN[concern.concern]} (needs ${threshold})`, [rule.analyte], seen({ concern: concern.concern }));
   let have;
   let need;
   let limitText = "";
@@ -62,7 +81,8 @@ function lab(rule, profile) {
   }
   const ok = holds(have, rule.op, need);
   const compared = { value: have, threshold: need, unit: rule.unit === "xULN" ? fact.unit ?? "" : canonical(rule.analyte, rule.value, rule.unit).unit, ...(rule.unit === "xULN" ? { uln: fact.uln } : {}) };
-  return result(ok ? T : F, ok ? `${label} ${observed} meets ${threshold}${limitText}` : `${label} ${observed} — needs ${threshold}${limitText}`, [rule.analyte], seen({ compared }));
+  const reading = `${label} ${observed}${rule.within_days ? ` from ${fact.date}` : ""}`;
+  return result(ok ? T : F, ok ? `${reading} meets ${threshold}${limitText}` : `${reading} — needs ${threshold}${limitText}`, [rule.analyte], seen({ compared }));
 }
 
 function variant(rule, profile) {

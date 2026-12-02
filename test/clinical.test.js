@@ -38,7 +38,7 @@ test("THIO + cemiplimab: no EGFR-TKI on a complete history is not a clear, becau
 });
 
 test("THIO + cemiplimab: a measured 24-hour CrCl is accepted, a CKD-EPI eGFR is not read as CrCl", () => {
-  const measured = { ...TM0412, facts: { ...TM0412.facts, crcl: { value: "61", unit: "mL/min", method: "measured-24h" } } };
+  const measured = { ...TM0412, facts: { ...TM0412.facts, crcl: { value: "61", unit: "mL/min", method: "measured-24h", date: "2026-11-24" } } };
   assert.ok(screen(thio(), measured).clears.some((c) => /Creatinine clearance 61/.test(c.why)));
   const { crcl, ...rest } = TM0412.facts;
   const egfrOnly = { ...TM0412, facts: { ...rest, egfr_rate: { value: "80", unit: "mL/min/1.73m2", method: "ckd-epi-2021" } } };

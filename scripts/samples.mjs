@@ -27,7 +27,7 @@ async function pathology() {
     ["Diagnosis: Stage IV non-small cell lung cancer, adenocarcinoma", font],
     ["ECOG performance status: 1", font],
     ["Serum creatinine: 1.9 mg/dL (reference 0.7-1.2)", font],
-    ["Creatinine clearance (Cockcroft-Gault): 54 mL/min", font],
+    ["Creatinine clearance (Cockcroft-Gault): 54 mL/min (actual body weight)", font],
     ["Absolute neutrophil count: 3.1 x10^9/L", font],
     ["Platelets: 182 x10^9/L", font],
     ["Hemoglobin: 11.8 g/dL", font],
@@ -53,7 +53,7 @@ async function twoColumn() {
     ["EGFR", "exon 19 deletion (E746_A750del)", -1.2],
     ["MET", "amplification, copy number 2.8", 1],
     ["KRAS", "not detected", 0],
-    ["Creatinine clearance (Cockcroft-Gault)", "54 mL/min", 0.8],
+    ["Creatinine clearance (Cockcroft-Gault)", "54 mL/min (actual body weight)", 0.8],
   ];
   rows.forEach(([, value, dy], i) => page.drawText(value, { x: 330, y: 690 - i * 30 + dy, size: 11, font }));
   rows.forEach(([label], i) => page.drawText(label, { x: 56, y: 690 - i * 30, size: 11, font: bold }));

@@ -20,7 +20,7 @@ const labs = (over) => ({
   weight: { value: "95", unit: "kg", date: "2026-11-24" },
   ecog: { value: "1", date: "2026-11-24" },
   creatinine: { value: "1.9", unit: "mg/dL", uln: "1.2", date: "2026-11-24" },
-  crcl: { value: "54", unit: "mL/min", method: "cockcroft-gault", date: "2026-11-24" },
+  crcl: { value: "54", unit: "mL/min", method: "cockcroft-gault", weight_basis: "actual", date: "2026-11-24" },
   anc: { value: "3.1", unit: "10^9/L", date: "2026-11-24" },
   platelets: { value: "182", unit: "10^9/L", date: "2026-11-24" },
   hemoglobin: { value: "11.8", unit: "g/dL", date: "2026-11-24" },
@@ -48,7 +48,7 @@ export const CASES = {
       age: { value: "58", unit: "years" },
       weight: { value: "70", unit: "kg", date: "2026-11-24" },
       creatinine: { value: "1.1", unit: "mg/dL", uln: "1.2", date: "2026-11-24" },
-      crcl: { value: "72", unit: "mL/min", method: "cockcroft-gault", date: "2026-11-24" },
+      crcl: { value: "72", unit: "mL/min", method: "cockcroft-gault", weight_basis: "actual", date: "2026-11-24" },
     }),
   },
 };

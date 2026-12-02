@@ -5,6 +5,7 @@ const OP = { ">=": "≥", ">": ">", "<=": "≤", "<": "<" };
 const UNIT = { "10^9/L": "×10⁹/L", "/mcL": "/µL", "/mm3": "/mm³", "mL/min/1.73m2": "mL/min/1.73 m²", years: "years", xULN: "× ULN" };
 const SHORT = { crcl: "CrCl", egfr_rate: "eGFR", creatinine: "Creatinine", anc: "ANC", platelets: "Platelets", wbc: "WBC", hemoglobin: "Hb", bilirubin: "Bilirubin", ast: "AST", alt: "ALT", ecog: "ECOG", age: "Age" };
 const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", calculated: "calculated", "ckd-epi-2021": "CKD-EPI 2021", "ckd-epi-2009": "CKD-EPI 2009", "ckd-epi": "CKD-EPI", mdrd: "MDRD", "measured-gfr": "measured GFR" };
+const CONCERN = { historical: "Historical, outside the screening window", unqualified: "Not a qualifying reading" };
 export const SECTION = { inclusion: "Inclusion", exclusion: "Exclusion", conditions: "Conditions studied", unknown: "Criteria" };
 export const SUPPORT = { reviewed: "hand-mapped rule", compiled: "compiled rule", registry: "registry conditions" };
 
@@ -84,12 +85,12 @@ export function present(entry) {
   if (f.kind === "lab") {
     const name = SHORT[f.analyte] ?? f.label;
     const shown = f.compared?.uln ? { value: f.compared.threshold, unit: unitText(f.compared.unit) } : { value: f.threshold, unit: unitText(f.unit) };
-    const protocol = { big: `${OP[f.operator]} ${shown.value}`, unit: shown.unit, sub: f.compared?.uln ? `${f.threshold} × ULN ${f.compared.uln} · ${sub}` : f.methods.length ? `${f.methods.map((m) => METHOD[m] ?? m).join(" or ")} · ${sub}` : sub };
-    const report = f.value === null ? { text: "not on file", sub: name } : { big: f.value, unit: unitText(f.value_unit), sub: [name, METHOD[f.method] ?? f.method].filter(Boolean).join(" · ") };
+    const protocol = { big: `${OP[f.operator]} ${shown.value}`, unit: shown.unit, sub: f.compared?.uln ? `${f.threshold} × ULN ${f.compared.uln} · ${sub}` : f.methods.length ? `${[f.methods.map((m) => (m === "cockcroft-gault" && f.weight ? `${METHOD[m]} (${f.weight} weight)` : METHOD[m] ?? m)).join(" or "), f.within_days && `within ${f.within_days} days`].filter(Boolean).join(" · ")} · ${sub}` : sub };
+    const report = f.value === null ? { text: "not on file", sub: name } : { big: f.value, unit: unitText(f.value_unit), sub: [name, METHOD[f.method] ?? f.method, f.date, CONCERN[f.concern]].filter(Boolean).join(" · ") };
     return {
       report,
       protocol,
-      ledger: { report: f.value === null ? `${name}: not on file` : `${name} ${f.value}${f.value_unit ? ` ${unitText(f.value_unit)}` : ""}`, protocol: `${protocol.big}${protocol.unit ? ` ${protocol.unit}` : ""}` },
+      ledger: { report: f.value === null ? `${name}: not on file` : `${name} ${f.value}${f.value_unit ? ` ${unitText(f.value_unit)}` : ""}${f.concern ? ` (${CONCERN[f.concern].toLowerCase()})` : ""}`, protocol: `${protocol.big}${protocol.unit ? ` ${protocol.unit}` : ""}` },
       ruler: rulerOf(f),
     };
   }

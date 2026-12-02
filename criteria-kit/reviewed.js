@@ -1,4 +1,4 @@
-const crcl = (op, value, methods) => ({ type: "lab", analyte: "crcl", op, value, unit: "mL/min", ...(methods ? { methods } : {}) });
+const crcl = (op, value, methods, extra = {}) => ({ type: "lab", analyte: "crcl", op, value, unit: "mL/min", ...(methods ? { methods } : {}), ...extra });
 const variant = (gene, any_of, extra = {}) => ({ type: "variant", gene, any_of, ...extra });
 const BUILDER = "Mapped by hand from the exact clause by the TrialMatch builder; needs a second clinical reviewer before real use.";
 
@@ -45,7 +45,7 @@ export const REVIEWED = {
     },
   ],
   NCT06908304: [
-    { clause: "○ Creatinine clearance (CrCl) ≥ 60 mL/min calculated by the Cockcroft-Gault formula using actual body weight (see Table 18) or 24-hour urine collection.", note: BUILDER, rule: crcl(">=", "60", ["cockcroft-gault", "measured-24h"]) },
+    { clause: "○ Creatinine clearance (CrCl) ≥ 60 mL/min calculated by the Cockcroft-Gault formula using actual body weight (see Table 18) or 24-hour urine collection.", note: BUILDER, rule: crcl(">=", "60", ["cockcroft-gault", "measured-24h"], { weight: "actual", within_days: 14 }) },
     {
       clause: "5. Prior treatment with a targeted therapy for an epidermal growth factor receptor (EGFR) mutation.",
       note: BUILDER,
