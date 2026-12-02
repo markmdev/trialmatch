@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { resultsData } from "../benchmark/bundle.js";
 import { compileRecord } from "../criteria-kit/index.js";
 import { centerBundle, centerManifest, centerRecords, tree } from "../publisher/bundle.js";
 import { MODEL } from "../publisher/network.js";
@@ -147,6 +148,9 @@ export function plannerBundle(origins) {
   const pub = (path, body) => files.set(`public/${path}`, body);
   const manifest = plannerManifest(origins);
   pub("index.html", read("site/index.html"));
+  pub("results.html", read("site/results.html"));
+  for (const name of readdirSync(new URL("benchmark/", root))) if (name.endsWith(".js") && name !== "bundle.js") pub(`benchmark/${name}`, read(`benchmark/${name}`));
+  pub("results/benchmark.json", json(resultsData((path) => JSON.parse(text(path)))));
   for (const name of readdirSync(new URL("site/", root))) if (/\.(js|css)$/.test(name)) pub(`site/${name}`, read(`site/${name}`));
   for (const [path, bytes] of tree("runtime")) pub(`runtime/${path}`, bytes);
   for (const [path, bytes] of tree("criteria-kit")) if (path.endsWith(".js")) pub(`criteria-kit/${path}`, bytes);
