@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>TrialMatch · Results</title>
-  <meta name="description" content="A pre-registered benchmark: a raw language model against TrialMatch's deterministic criteria-kit on 50 blind oncology trials and 150 synthetic profiles, recomputed in your browser.">
+  <meta name="description" content="A pre-registered benchmark: a raw language model against TrialMatch's deterministic rule compiler on 50 blind oncology trials and 150 synthetic profiles, with the rule-compiler side recomputed in your browser.">
   <link rel="stylesheet" href="./site/fonts.css">
   <link rel="stylesheet" href="./site/style.css">
   <link rel="stylesheet" href="./site/results.css">
@@ -37,12 +37,11 @@
       <span class="lab">Blind benchmark · recruiting oncology trials · synthetic profiles · recomputed in this tab</span>
       <h1 id="claim">Recomputing the benchmark in this browser</h1>
       <p id="counterweight" class="counterweight"></p>
-      <ul id="figures" class="figures" aria-label="TrialMatch hybrid on the main set"></ul>
-      <p class="lede">Fifty recruiting oncology trials frozen before the compiler changed, three seeded synthetic profiles each, and fifteen stress pairs. Both arms read the same public eligibility text: one through a pinned language model, the other through TrialMatch's rule compiler. The answer key came from two independent reviewers who did not see either arm's output. They are not clinicians.</p>
+      <p class="lede">Fifty recruiting oncology trials frozen before the compiler changed, three seeded synthetic profiles each, and fifteen stress pairs. Both arms read the same public eligibility text. The raw model is a pinned language model. The TrialMatch rule compiler is deterministic code: criteria-kit compiles each trial's text into rules and checks each profile against them, with zero model calls. The answer key came from two independent reviewers who did not see either arm's output. They are not clinicians.</p>
       <p class="lede">This measures rule matching on synthetic profiles. It says nothing about clinical eligibility, outcomes or a zero false-negative rate.</p>
       <p id="provenance" class="provenance"></p>
     </section>
-    <section id="headline" class="headline" aria-label="TrialMatch hybrid against the raw model"></section>
+    <section id="headline" class="headline" aria-label="TrialMatch rule compiler against the raw model"></section>
     <p id="caught-note" class="caught-note"></p>
     <section class="panel" aria-labelledby="compare-title">
       <div class="panel-head"><h2 id="compare-title">Main set · 150 pairs across 50 trials</h2><span id="compare-meta" class="meta"></span></div>
@@ -51,7 +50,7 @@
     </section>
     <section class="split">
       <section class="panel" aria-labelledby="matrix-raw-title"><div class="panel-head"><h2 id="matrix-raw-title">Raw model</h2><span class="meta">rows: answer key · columns: arm</span></div><div id="matrix-raw"></div></section>
-      <section class="panel" aria-labelledby="matrix-hybrid-title"><div class="panel-head"><h2 id="matrix-hybrid-title">TrialMatch hybrid</h2><span class="meta">rows: answer key · columns: arm</span></div><div id="matrix-hybrid"></div></section>
+      <section class="panel" aria-labelledby="matrix-hybrid-title"><div class="panel-head"><h2 id="matrix-hybrid-title">TrialMatch rule compiler</h2><span class="meta">rows: answer key · columns: arm</span></div><div id="matrix-hybrid"></div></section>
     </section>
     <section class="panel" aria-labelledby="caught-title">
       <div class="panel-head"><h2 id="caught-title">The raw model's false clears</h2><span id="caught-meta" class="meta"></span></div>

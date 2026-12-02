@@ -1,5 +1,5 @@
 import { runHybrid } from "../benchmark/hybrid.js";
-import { STATES, caught, clusterIntervals, confusion, percent, rates, scoreRows, share } from "../benchmark/metrics.js";
+import { STATES, caught, clusterIntervals, confusion, figures, percent, rates, scoreRows } from "../benchmark/metrics.js";
 import { VERDICTS } from "../benchmark/protocol.js";
 
 function el(tag, props = {}, ...children) {
@@ -8,7 +8,7 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-const NAMES = { raw: "Raw model", hybrid: "TrialMatch hybrid" };
+const NAMES = { raw: "Raw model", hybrid: "TrialMatch rule compiler" };
 const SHORT = { conflict: "Conflict", unknown: "Oncologist check", clear: "No conflict" };
 const frac = (r) => `${r.num} / ${r.den}`;
 const interval = (i) => (i ? `${(i.low * 100).toFixed(0)}–${(i.high * 100).toFixed(0)}%` : "n/a");
@@ -30,20 +30,12 @@ const ROWS = [
   ["false_clears_on_oracle_unknown", "Cleared an open pair", "Said no conflict where the key needs an oncologist", true],
 ];
 
-function claim(main, pairs) {
-  const fc = main.rates.hybrid.false_clear;
-  return `${fc.num ? `${fc.num} false clears` : "No false clears observed"} on ${pairs} synthetic trial–profile pairs`;
+function claim(f) {
+  return `${f.conflicts_right} documented conflicts right · ${f.false_clears} false clears · ${f.to_review} sent to oncologist review`;
 }
 
-function figures(main) {
-  const h = main.rates.hybrid;
-  const cp = h.clear_precision;
-  return [
-    `Conflict precision: ${share(h.conflict_precision)}`,
-    `Conflicts found: ${share(h.conflict_recall)}`,
-    `Abstained: ${share(h.unknown_rate)}`,
-    `Clear precision: ${cp.den ? share(cp) : `N/A (${cp.den} clear calls)`}`,
-  ].map((text) => el("li", { textContent: text }));
+function cost(f, pairs) {
+  return ["The cost: it found ", el("strong", { textContent: f.conflicts_found }), " of the key’s conflicts and made ", el("strong", { textContent: `${f.clear_calls} clear calls` }), ` on ${pairs} pairs.`];
 }
 
 function headline(main, stress) {
@@ -70,8 +62,8 @@ function headline(main, stress) {
 function caughtNote(main) {
   const c = main.caught;
   if (!c.denominator) return "The raw model made no false clears on the main set.";
-  const how = c.blocked === 0 && c.abstained > 0 ? " The hybrid caught these by abstaining, not by finding the conflict." : "";
-  return `Of the raw model's ${c.denominator} false clears, the hybrid sent ${c.abstained} to oncologist review, called ${c.blocked} a conflict and still cleared ${c.still_false_cleared}.${how} It made ${main.rates.hybrid.clear_precision.den} clear calls on the main set.`;
+  const how = c.blocked === 0 && c.abstained > 0 ? " It caught these by abstaining, not by finding the conflict." : "";
+  return `Of the raw model's ${c.denominator} false clears, the rule compiler sent ${c.abstained} to oncologist review, called ${c.blocked} a conflict and still cleared ${c.still_false_cleared}.${how} It made ${main.rates.hybrid.clear_precision.den} clear calls on the main set.`;
 }
 
 function compareTable(main, ci) {
@@ -116,7 +108,7 @@ function stressTable(rows) {
 
 function pairsTable(rows, onlyDiff) {
   const shown = onlyDiff ? rows.filter((r) => r.raw !== r.oracle || r.hybrid !== r.oracle) : rows;
-  const head = el("tr", {}, ...["Pair", "Key", NAMES.raw, "Model's reason (recorded)", NAMES.hybrid, "Hybrid's reason (live)"].map((t) => el("th", { textContent: t })));
+  const head = el("tr", {}, ...["Pair", "Key", NAMES.raw, "Model's reason (recorded)", NAMES.hybrid, "Rule compiler’s reason (live)"].map((t) => el("th", { textContent: t })));
   return [el("thead", {}, head), el("tbody", {}, shown.map((r) => el("tr", {},
     el("td", { className: "id" }, el("a", { href: `https://clinicaltrials.gov/study/${r.cluster}`, target: "_blank", rel: "noreferrer", textContent: r.pair })),
     el("td", {}, chip(r.oracle)), el("td", { className: r.raw === r.oracle ? "" : "miss" }, chip(r.raw)), el("td", { className: "why", textContent: r.raw_reason }),
@@ -134,9 +126,9 @@ async function main() {
   const ms = Math.round(performance.now() - started);
 
   const right = (arm) => stressRows.filter((r) => r[arm] === r.oracle).length;
-  document.getElementById("claim").textContent = claim(main, mainRows.length);
-  document.getElementById("counterweight").replaceChildren(el("strong", { textContent: percent(main.rates.hybrid.unknown_rate) }), " sent to oncologist review");
-  document.getElementById("figures").replaceChildren(...figures(main));
+  const lead = figures(main.rates.hybrid);
+  document.getElementById("claim").textContent = claim(lead);
+  document.getElementById("counterweight").replaceChildren(...cost(lead, mainRows.length));
   document.getElementById("headline").replaceChildren(...headline(main, { raw: right("raw"), hybrid: right("hybrid"), total: stressRows.length }));
   document.getElementById("caught-note").textContent = caughtNote(main);
   document.getElementById("compare").replaceChildren(...compareTable(main, ci));
@@ -146,7 +138,7 @@ async function main() {
   document.getElementById("caught").replaceChildren(...[caughtBlock(main.caught, mainRows)].flat());
   document.getElementById("caught-meta").textContent = "Denominator: raw-model clears on pairs the key calls a conflict";
   document.getElementById("stress").replaceChildren(...stressTable(stressRows));
-  document.getElementById("stress-meta").textContent = `Not part of the ${mainRows.length} main pairs · matches the key: hybrid ${right("hybrid")} / ${stressRows.length} · raw ${right("raw")} / ${stressRows.length}`;
+  document.getElementById("stress-meta").textContent = `Not part of the ${mainRows.length} main pairs · matches the key: rule compiler ${right("hybrid")} / ${stressRows.length} · raw ${right("raw")} / ${stressRows.length}`;
   const a2 = data.compiler;
   document.getElementById("compiler").replaceChildren(el("div", { className: "a2" },
     el("div", { className: "a2-stat" }, el("strong", { textContent: `${a2.records_with_actionable_rule} / ${a2.records}` }), el("span", { textContent: "trials with at least one actionable compiled rule" })),
@@ -159,7 +151,8 @@ async function main() {
   toggle.addEventListener("change", drawPairs);
   drawPairs();
   document.getElementById("method").replaceChildren(...method(data, ms));
-  document.getElementById("provenance").textContent = `Hybrid verdicts and every number on this page were recomputed in this browser in ${ms} ms from the frozen criteria-kit. Raw-model answers are recorded receipts from ${data.raw.recorded_on}; this page calls no model.`;
+  const recorded = [...new Set([data.raw.recorded_on, a2.blind_run_at.slice(0, 10)])].join(" and ");
+  document.getElementById("provenance").replaceChildren(`Rule-compiler verdicts and comparison metrics were recomputed in this browser in ${ms} ms. Raw-model answers, the compiler audit and spend are recorded receipts from `, el("span", { className: "nowrap", textContent: recorded }), "; this page calls no model.");
   const engine = document.getElementById("engine");
   engine.dataset.mode = "live";
   document.getElementById("engine-text").textContent = `Recomputed here in ${ms} ms`;
@@ -177,7 +170,7 @@ function method(data, ms) {
     item("Stress pairs", `15 clause-level pairs (boundaries, omissions, negation, cohorts, date arithmetic), labelled before any model call. SHA-256 `, el("code", { textContent: lock.stress_sha256.slice(0, 16) }), "…"),
     item("Answer key", data.oracle.method),
     item("Raw model", `${lock.model.model} via Otari, reasoning_effort “${lock.model.reasoning_effort}”, temperature ${lock.model.temperature}. Prompt SHA-256 `, el("code", { textContent: lock.system_prompt_sha256.slice(0, 16) }), `… ${data.raw.receipts.length} recorded answers, ${data.raw.unparsed} unparseable (counted as an oncologist check). Settled spend $${data.raw.settled_usd.toFixed(4)}.`),
-    item("Hybrid", `criteria-kit compiles each trial's public text once and screens each profile locally, in this tab, in ${ms} ms. A whole-trial answer is “No conflict in checks run” only when every rule it ran cleared and no unchecked line bears on a field on file.`),
+    item("Rule compiler", `Deterministic code, no model calls. criteria-kit compiles each trial's public text once and screens each profile locally, in this tab, in ${ms} ms. A whole-trial answer is “No conflict in checks run” only when every rule it ran cleared and no unchecked line bears on a field on file.`),
     item("Vocabulary", `${VERDICTS.conflict} · ${VERDICTS.unknown} · ${VERDICTS.clear}. This tests matching against recorded rules, not clinical eligibility or outcomes.`)),
   ];
 }

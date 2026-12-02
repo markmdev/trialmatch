@@ -12,6 +12,15 @@ const ratio = (num, den) => ({ num, den, value: den ? num / den : null });
 
 export const percent = (r) => (r.value === null ? "N/A" : `${Number((r.value * 100).toFixed(1))}%`);
 export const share = (r) => `${r.num}/${r.den} (${percent(r)})`;
+export const fraction = (r) => `${r.num}/${r.den}`;
+
+export const figures = (r) => ({
+  conflicts_right: fraction(r.conflict_precision),
+  false_clears: fraction(r.false_clear),
+  to_review: percent(r.unknown_rate),
+  conflicts_found: share(r.conflict_recall),
+  clear_calls: r.clear_precision.den,
+});
 
 export function scoreRows(data, hybridRuns) {
   const hybrid = new Map(hybridRuns.map((h) => [h.pair, h]));

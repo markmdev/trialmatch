@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resultsData } from "../benchmark/bundle.js";
 import { runHybrid } from "../benchmark/hybrid.js";
-import { caught, rates, scoreRows, share } from "../benchmark/metrics.js";
+import { caught, figures, rates, scoreRows, share } from "../benchmark/metrics.js";
 import { readJson } from "./support.js";
 
 const BANNED = /\bbooked\b|ELIGIBLE|VERIFIED MATCH|HIPAA compliant|Not a Medical Device|appointment confirmed/i;
@@ -25,6 +25,17 @@ test("frozen benchmark: the hybrid's headline figures recompute to the published
   assert.equal(share(hybrid.unknown_rate), "117/150 (78%)");
   assert.deepEqual(hybrid.clear_precision, { num: 0, den: 0, value: null });
   assert.equal(share(hybrid.clear_precision), "0/0 (N/A)");
+});
+
+test("frozen benchmark: the page's lead figures and their cost come from the recomputed rule-compiler rates", () => {
+  const { main } = recompute();
+  assert.deepEqual(figures(rates(main, "hybrid")), {
+    conflicts_right: "33/33",
+    false_clears: "0/98",
+    to_review: "78%",
+    conflicts_found: "33/98 (33.7%)",
+    clear_calls: 0,
+  });
 });
 
 test("frozen benchmark: the raw model's figures and its seven false clears, all caught by abstaining", () => {
