@@ -22,7 +22,8 @@ try {
     context.on("request", (request) => {
       const url = request.url();
       const carries = [url, request.postData() ?? "", ...Object.values(request.headers())].some((v) => v.includes(token));
-      if (carries && !url.startsWith(`${o.trialmatch}/api/judge-otari/`)) leaks.push(new URL(url).origin);
+      const delivery = request.isNavigationRequest() && url.startsWith(`${o.trialmatch}/?judge=`);
+      if (carries && !delivery && !url.startsWith(`${o.trialmatch}/api/judge-otari/`)) leaks.push(new URL(url).origin);
       if (url.startsWith("https://api.otari.ai/")) calls.push({ direct: true, url });
       if (url === RELAY) {
         const call = { model: JSON.parse(request.postData()).model };

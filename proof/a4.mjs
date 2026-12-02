@@ -100,6 +100,7 @@ try {
 
   if (sections.has("profiles")) {
     const s = await livePage(browser, o.trialmatch, key);
+    await s.page.route(`${o.trialmatch}/proof/malformed_network.hocon`, (route) => route.fulfill({ contentType: "text/plain", body: '{ "tools": [ { "name": "front", "instructions": "Answer.", "tools": ["ghost"] } ] }' }));
     const internal = await s.page.evaluate(async (k) => {
       const { Engine } = await import("/runtime/engine.js");
       const { OtariConnect } = await import("/runtime/otari-connect.js");
@@ -118,7 +119,7 @@ try {
         tools,
         wrongNetwork: await stop(() => engine.resolveRemote(`${thoracic}/thoracic_cohorts_v2`, chain, undefined, engine.top.manifest)),
         notAllowed: await stop(() => engine.resolveRemote("https://example.org/any_network", chain, undefined, engine.top.manifest)),
-        invalidNetwork: await stop(() => engine._compile(location.origin, engine.top.manifest, { name: "malformed_network", hocon: `data:application/json,${encodeURIComponent(JSON.stringify({ tools: [{ name: "front", instructions: "Answer.", tools: ["ghost"] }] }))}` })),
+        invalidNetwork: await stop(() => engine._compile(location.origin, engine.top.manifest, { name: "malformed_network", hocon: "/proof/malformed_network.hocon" })),
         cycle: await stop(() => engine.resolveRemote(`${thoracic}/thoracic_cohorts`, [...chain, `${thoracic}::thoracic_cohorts`], undefined, engine.top.manifest)),
         budget: [consumeRemoteBudget(plan, `${thoracic}::thoracic_cohorts`), consumeRemoteBudget(plan, `${thoracic}::thoracic_cohorts`)],
       };

@@ -33,10 +33,17 @@ async function webkitCsp(browser) {
   const vault = await vaultFrame(page);
   await vault.waitForSelector('.finding[data-verdict="conflict"]');
   await page.waitForFunction(() => window.trialmatch.seam.offers === 10);
+  await vault.evaluate(() => window.vault.libs);
   await vault.click('[data-sample="synthetic-pathology-tm0412.pdf"]');
   await vault.waitForSelector(".intake-list");
+  await vault.click(".intake-actions .quiet");
+  await vault.click(".intake-actions .primary");
+  await vault.waitForFunction(() => window.vault.rendered.caseId === "imported");
+  const download = page.waitForEvent("download");
+  await vault.click("#export");
+  const file = await download;
   await context.close();
-  return { errors };
+  return { errors, dossier: file.suggestedFilename() };
 }
 
 const chromium = await launch("chromium");

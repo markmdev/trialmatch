@@ -2,12 +2,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { OUT } from "./lib.mjs";
 
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
-const a4 = read(`${OUT}a4/${process.argv[2] ?? "a4-conformance-timing-profiles"}.json`);
+const runs = (process.argv.length > 2 ? process.argv.slice(2) : ["a4-conformance-timing-profiles"]).map((name) => read(`${OUT}a4/${name}.json`));
+const a4 = { ...Object.assign({}, ...runs), spend: { cost_usd: runs.reduce((n, r) => n + r.spend.cost_usd, 0) } };
 const judge = read(`${OUT}judge/judge.json`);
 const nodes = read(`${OUT}a4/trial-node.json`);
 const versions = read("out/deploy.json");
 const receipts = read("conformance/receipts.json");
 const money = (n) => `$${n.toFixed(4)}`;
+const quote = (text) => `"${text.replace(/\.$/, "")}"`;
 
 const p = a4.profiles;
 const timing = a4.timing;
@@ -33,7 +35,7 @@ const behaviors = [
   {
     check: "After user approval, load an exact named network from a second origin and run it locally in the caller's browser.",
     pass: desk.centers.every((c) => c[1] === "answered") && Boolean(p.exact_peer.wrongNetwork),
-    evidence: `After the visitor allowed each center, thoracic_cohorts, biomarker_cohorts and regional_cohorts ran in this tab from their own origins. A request for thoracic_cohorts_v2 was refused: "${p.exact_peer.wrongNetwork.replace(/ at \S+;/, ";")}"`,
+    evidence: `After the visitor allowed each center, thoracic_cohorts, biomarker_cohorts and regional_cohorts ran in this tab from their own origins. A request for thoracic_cohorts_v2 was refused: ${quote(p.exact_peer.wrongNetwork.replace(/ at \S+;/, ";"))}.`,
   },
   {
     check: "When a user key is active, show that the second site never receives it and cannot change the caller's router.",
@@ -48,7 +50,7 @@ const behaviors = [
   {
     check: "Stop an invalid network, a composition cycle, an over-budget request, and a denied origin with visible errors.",
     pass: [stops.invalid_network, stops.cycle, stops.budget[1], stops.denied_origin].every(Boolean),
-    evidence: `Invalid network: "${stops.invalid_network.replace(/ \([^)]*\)/, "")}". Cycle: "${stops.cycle.split(":")[0]}". Over budget: "${stops.budget[1]}". Denied origin: "${stops.denied_origin}".`,
+    evidence: `Invalid network: ${quote(stops.invalid_network.replace(/ \([^)]*\)/, ""))}. Cycle: ${quote(stops.cycle.split(":")[0])}. Over budget: ${quote(stops.budget[1])}. Denied origin: ${quote(stops.denied_origin)}.`,
   },
 ].map(({ pass, ...b }) => ({ ...b, result: pass ? "pass" : "fail" }));
 
