@@ -13,8 +13,8 @@ export function write(name, files) {
   return files.size;
 }
 
-export function buildAll(origins) {
-  const out = { trialmatch: write("trialmatch", plannerBundle(origins)) };
+export function buildAll(origins, options = {}) {
+  const out = { trialmatch: write("trialmatch", plannerBundle(origins, options)) };
   for (const id of CENTER_IDS) out[id] = write(id, centerFiles(id, origins).files);
   return out;
 }

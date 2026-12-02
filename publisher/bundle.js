@@ -146,6 +146,7 @@ export function centerBundle(records, registry, { callers = [], workerName }) {
   pub("_headers", [...CORS, `/${name}.network.json`].map((p) => `${p}\n  Access-Control-Allow-Origin: *\n`).join("") + "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n");
   files.set("worker.js", read("publisher/worker.js"));
   files.set("api.js", read("publisher/api.js"));
+  files.set("offer.js", read("publisher/offer.js"));
   files.set("wrangler.jsonc", json({
     name: workerName,
     main: "./worker.js",

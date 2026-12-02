@@ -62,6 +62,8 @@ export const RECEIPT_SCHEMA = {
   },
 };
 
+export const dayOf = (now) => now.toISOString().slice(0, 10);
+export const recordsExpired = (records, now = new Date()) => dayOf(now) > records.valid_until;
 export const offerId = (center, nct, cohort) => `${center}:${nct}:${cohort}`;
 export const slotId = (cohort) => `${cohort.cohort_id}@${cohort.first_visit}`;
 
@@ -77,7 +79,7 @@ export function readProposal(proposal, records, { now = new Date() } = {}) {
   const refusals = [];
   if (proposal?.contract !== OFFER_CONTRACT) return { ok: false, offers: [], refusals: [`Not a ${OFFER_CONTRACT} proposal`] };
   if (proposal.records_version !== records.records_version) return { ok: false, offers: [], refusals: [`Proposal cites records ${proposal.records_version}; ${records.center.name} publishes ${records.records_version}`] };
-  if (now.toISOString().slice(0, 10) > records.valid_until) return { ok: false, offers: [], refusals: [`${records.center.name}'s records expired on ${records.valid_until}`] };
+  if (recordsExpired(records, now)) return { ok: false, offers: [], refusals: [`${records.center.name}'s records expired on ${records.valid_until}`] };
   const offers = [];
   for (const offer of proposal.offers ?? []) {
     const trial = records.trials.find((t) => t.nct === offer.nct);

@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname } from "node:path";
 import { MemoryLedger, handleApi } from "../publisher/api.js";
+import { MemoryBudget, handlePlannerApi } from "../planner/api.js";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -40,8 +41,15 @@ export function serve(name, port, folder = new URL(`../dist/${name}/public/`, im
   const rules = readHeaders(folder);
   const ledger = new MemoryLedger();
   const records = async () => JSON.parse(readFileSync(new URL("offers/records.json", folder), "utf8"));
+  const planner = { budget: new MemoryBudget(), judgeToken: "", version: { id: "local", tag: null }, receipts: async () => readFileSync(new URL("../receipts.json", folder), "utf8") };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, `http://127.0.0.1:${port}`);
+    if (url.pathname.startsWith("/api/") && existsSync(new URL("../receipts.json", folder))) {
+      const answer = await handlePlannerApi(new Request(url, { method: request.method, headers: request.headers }), planner);
+      response.writeHead(answer.status, Object.fromEntries(answer.headers));
+      response.end(Buffer.from(await answer.arrayBuffer()));
+      return;
+    }
     if (url.pathname.startsWith("/api/") && existsSync(new URL("offers/records.json", folder))) {
       const payload = ["GET", "HEAD"].includes(request.method) ? undefined : await body(request);
       const answer = await handleApi(new Request(url, { method: request.method, headers: request.headers, body: payload }), { ledger, records });

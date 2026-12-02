@@ -4,37 +4,37 @@
   "name": "Biomarker Center B",
   "label": "Biomarker Center B (test center)",
   "kind": "Precision oncology · test publisher",
-  "disclosure": "A TrialMatch test center. It wraps real ClinicalTrials.gov records with site operations written by the TrialMatch team. It is not a hospital and is not affiliated with any sponsor or trial site.",
+  "disclosure": "A TrialMatch test center. It wraps real ClinicalTrials.gov records with simulated January 2027 site operations written by the TrialMatch team. It is not a hospital and is not affiliated with any sponsor or trial site.",
   "network": "biomarker_cohorts",
-  "records_version": "biomarker-2026-12-02.1",
+  "records_version": "biomarker-2027-01.1",
   "published": "2026-12-02",
-  "valid_until": "2026-12-16",
+  "valid_until": "2027-01-31",
   "trials": [
     {
       "nct": "NCT07100080",
       "short": "Izalontamab brengitecan · EGFR-mutant NSCLC after EGFR TKI",
       "cohorts": [
-        { "cohort_id": "cohort-b", "label": "Cohort B · after third-generation TKI", "status": "open", "slots_open": 3, "stipend": "Travel stipend up to $400 per screening visit", "first_visit": "2026-12-08" }
+        { "cohort_id": "cohort-b", "label": "Cohort B · after third-generation TKI", "status": "open", "slots_open": 3, "stipend": "Travel stipend up to $400 per screening visit", "first_visit": "2027-01-20" }
       ]
     },
     {
       "nct": "NCT03191149",
       "short": "Osimertinib · EGFR exon 20 insertion",
       "cohorts": [
-        { "cohort_id": "single-arm", "label": "Single-arm Phase II", "status": "open", "slots_open": 1, "stipend": "none", "first_visit": "2026-12-15" }
+        { "cohort_id": "single-arm", "label": "Single-arm Phase II", "status": "open", "slots_open": 1, "stipend": "none", "first_visit": "2027-01-27" }
       ]
     },
     {
       "nct": "NCT06248606",
       "short": "Adagrasib + SRS · KRAS G12C NSCLC with brain metastases",
       "cohorts": [
-        { "cohort_id": "srs", "label": "SRS cohort", "status": "open", "slots_open": 2, "stipend": "none", "first_visit": "2026-12-10" }
+        { "cohort_id": "srs", "label": "SRS cohort", "status": "open", "slots_open": 2, "stipend": "none", "first_visit": "2027-01-25" }
       ]
     }
   ],
   "memo": [
     { "id": "B1", "text": "NCT07100080 Cohort B (after third-generation TKI) has 3 pre-screen slots. Travel stipend up to $400 per screening visit." },
-    { "id": "B2", "text": "NCT03191149 has 1 slot this month." },
+    { "id": "B2", "text": "NCT03191149 has 1 slot in late January." },
     { "id": "B3", "text": "NCT06248606 SRS cohort has 2 slots; radiation oncology joins the first visit." },
     { "id": "B4", "text": "Site memos do not change protocol eligibility. The study team confirms eligibility against the full protocol." }
   ]

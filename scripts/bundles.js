@@ -144,29 +144,35 @@ function vaultCsp(origin) {
   ].join("; ");
 }
 
-export function plannerBundle(origins) {
+export function receiptsFor(origins) {
+  const receipts = JSON.parse(text("conformance/receipts.json"));
+  return json({ ...receipts, workers: receipts.workers.map((w) => ({ ...w, origin: origins[w.id] })) });
+}
+
+export function plannerBundle(origins, { receiptsKv = "local-only" } = {}) {
   const files = new Map();
   const pub = (path, body) => files.set(`public/${path}`, body);
   const manifest = plannerManifest(origins);
   pub("index.html", read("site/index.html"));
   pub("results.html", read("site/results.html"));
   pub("conformance.html", read("site/conformance.html"));
-  const receipts = JSON.parse(text("conformance/receipts.json"));
-  pub("conformance/receipts.json", json({ ...receipts, workers: receipts.workers.map((w) => ({ ...w, origin: origins[w.id] })) }));
   pub("site/fonts.css", read("fonts/fonts.css"));
-  pub("site/fonts-NOTICE.txt", read("fonts/NOTICE.txt"));
+  pub("site/fonts/NOTICE.txt", read("fonts/NOTICE.txt"));
+  pub("site/fonts/OFL.txt", read("fonts/OFL.txt"));
   for (const name of readdirSync(new URL("benchmark/", root))) if (name.endsWith(".js") && name !== "bundle.js") pub(`benchmark/${name}`, read(`benchmark/${name}`));
   pub("results/benchmark.json", json(resultsData((path) => JSON.parse(text(path)))));
   for (const name of readdirSync(new URL("site/", root))) if (/\.(js|css)$/.test(name)) pub(`site/${name}`, read(`site/${name}`));
   for (const [path, bytes] of tree("runtime")) pub(`runtime/${path}`, bytes);
   for (const [path, bytes] of tree("criteria-kit")) if (path.endsWith(".js")) pub(`criteria-kit/${path}`, bytes);
   pub("publisher/offer.js", read("publisher/offer.js"));
-  for (const name of ["index.html", "cases.js", "intake.js", "dossier.js", "samples.js", "screening.js"]) pub(`vault/${name}`, read(`vault/${name}`));
+  for (const name of ["index.html", "cases.js", "intake.js", "dossier.js", "dossier-text.js", "samples.js", "screening.js"]) pub(`vault/${name}`, read(`vault/${name}`));
   pub("vault/vault.css", `${text("fonts/fonts.css")}\n${text("vault/vault.css")}`);
   pub("vault/vault.js", withOrigins(text("vault/vault.js"), origins));
   pub("vendor/pdf.mjs", read("node_modules/pdfjs-dist/build/pdf.min.mjs"));
   pub("vendor/pdf.worker.mjs", read("node_modules/pdfjs-dist/build/pdf.worker.min.mjs"));
   pub("vendor/pdf-lib.esm.min.js", read("node_modules/pdf-lib/dist/pdf-lib.esm.min.js"));
+  pub("vendor/pdf-lib-LICENSE.md", read("node_modules/pdf-lib/LICENSE.md"));
+  pub("vendor/pdfjs-LICENSE.txt", read("node_modules/pdfjs-dist/LICENSE"));
   pub("vendor/NOTICE.txt", "pdf.js (pdfjs-dist 6.5.438), Apache License 2.0, Mozilla Foundation.\npdf-lib 1.17.1, MIT License, Andrew Dillon.\n");
   pub("bridge/action-bridge.html", `<!doctype html>
 <html lang="en">
@@ -195,6 +201,20 @@ export function plannerBundle(origins) {
     "/runtime/sandbox-worker.js\n  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'\n",
     "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n",
   ].join(""));
-  files.set("wrangler.jsonc", json({ name: "trialmatch", compatibility_date: "2026-11-01", workers_dev: true, preview_urls: false, assets: { directory: "./public", html_handling: "auto-trailing-slash", not_found_handling: "404-page" } }));
+  files.set("worker.js", read("planner/worker.js"));
+  files.set("api.js", read("planner/api.js"));
+  files.set("receipts.json", receiptsFor(origins));
+  files.set("wrangler.jsonc", json({
+    name: "trialmatch",
+    main: "./worker.js",
+    compatibility_date: "2026-11-01",
+    workers_dev: true,
+    preview_urls: false,
+    assets: { directory: "./public", binding: "ASSETS", html_handling: "auto-trailing-slash", not_found_handling: "404-page", run_worker_first: ["/api/*"] },
+    durable_objects: { bindings: [{ name: "JUDGE_BUDGET", class_name: "JudgeBudget" }] },
+    migrations: [{ tag: "v1", new_sqlite_classes: ["JudgeBudget"] }],
+    version_metadata: { binding: "CF_VERSION_METADATA" },
+    kv_namespaces: [{ binding: "RECEIPTS", id: receiptsKv }],
+  }));
   return files;
 }

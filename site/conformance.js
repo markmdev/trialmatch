@@ -33,33 +33,44 @@ function originRow({ worker, ms, manifest, network, error }) {
     el("td", {}, pass(ok, ok ? `200 · ${ms} ms` : `${manifest.status} / ${network.status}`)));
 }
 
+const shortId = (id) => (id ? id.slice(0, 8) : "unknown");
+
+async function readJson(path) {
+  const response = await fetch(path, { cache: "no-store" });
+  if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+  return response.json();
+}
+
 async function main() {
-  const data = await (await fetch("./conformance/receipts.json", { cache: "no-store" })).json();
-  $("receipt-line").textContent = `Receipts from ${data.checked_on}. The origin table below is read live from this browser; nothing on this page calls a model.`;
+  const [data, live] = await Promise.all([readJson("./api/receipts"), readJson("./api/version")]);
+  $("operators").textContent = data.operators;
   const head = el("tr", {}, ...["Agent", "Origin", "Network", "Tools", "Peers and actions", "Read now"].map((t) => el("th", { textContent: t })));
   $("origins").replaceChildren(el("thead", {}, head), el("tbody", {}, data.workers.map((w) => el("tr", {}, el("th", { scope: "row", textContent: w.name }), el("td", { colSpan: 5, className: "hint", textContent: "Reading…" })))));
   const probes = await Promise.all(data.workers.map((w) => probe(w).catch((error) => ({ worker: w, error: error.message }))));
   $("origins").tBodies[0].replaceChildren(...probes.map(originRow));
-  const live = probes.filter((p) => !p.error && p.manifest.status === 200 && p.network.status === 200).length;
-  $("origins-meta").textContent = `${live} of ${probes.length} answered`;
-  $("probe-mode").dataset.mode = live === probes.length ? "live" : "prepared";
-  $("probe-text").textContent = `${live}/${probes.length} origins live`;
-
-  $("profile").replaceChildren(...data.profile.map((p) => el("li", {},
-    el("div", { className: "check-head" }, el("strong", { textContent: p.check }), pass(p.result === "pass")),
-    el("p", { textContent: p.evidence }))));
-  $("profile-meta").textContent = `${data.profile.filter((p) => p.result === "pass").length} of ${data.profile.length} pass · live run ${data.checked_on}`;
+  const reachable = probes.filter((p) => !p.error && p.manifest.status === 200 && p.network.status === 200).length;
+  $("origins-meta").textContent = `${reachable} of ${probes.length} answered`;
+  const same = live.id && live.id === data.planner_version;
+  $("version-line").replaceChildren(`Planner version running now: `, el("code", { textContent: shortId(live.id) }), ` · receipts below exercised `, el("code", { textContent: shortId(data.planner_version) }), " ", pass(same, same ? "Same version" : "Different version"));
+  $("probe-mode").dataset.mode = reachable === probes.length ? "live" : "prepared";
+  $("probe-text").textContent = `${reachable}/${probes.length} origins reachable`;
 
   $("partner").replaceChildren(
     el("thead", {}, el("tr", {}, ...["Origin", "Network", "Version checked", "Exit", "Warnings"].map((t) => el("th", { textContent: t })))),
     el("tbody", {}, data.workers.map((w) => el("tr", {},
       el("th", { scope: "row" }, w.name, el("div", { className: "hint", textContent: host(w.origin) })),
-      el("td", {}, el("code", { textContent: `${w.network}` })),
+      el("td", {}, el("code", { textContent: w.network })),
       el("td", {}, el("code", { textContent: w.version ?? "" })),
       el("td", {}, pass(w.exit === 0, `exit ${w.exit}`)),
       el("td", { className: "why", textContent: w.warnings ? `${w.warnings} · ${w.note ?? ""}` : "0" })))));
-  $("partner-meta").textContent = `${data.workers.filter((w) => w.exit === 0).length} of ${data.workers.length} exit 0 · revision ${data.checker.revision}`;
-  $("partner-foot").textContent = `${data.checker.name} from ${data.checker.from}, pinned at ${data.checker.revision}, ${data.checker.caller}.`;
+  $("partner-meta").textContent = `${data.workers.filter((w) => w.exit === 0).length} of ${data.workers.length} exit 0 · ${data.checked_on}`;
+  $("partner-foot").textContent = `${data.checker.name} from ${data.checker.from}, pinned at ${data.checker.revision}, ${data.checker.caller}. It checks the published artifacts only; it calls no model.`;
+
+  $("profile").replaceChildren(...data.behaviors.map((p) => el("li", {},
+    el("div", { className: "check-head" }, el("strong", { textContent: p.check }), pass(p.result === "pass")),
+    el("p", { textContent: p.evidence }))));
+  $("profile-meta").textContent = `${data.behaviors.filter((p) => p.result === "pass").length} of ${data.behaviors.length} pass · ${data.checked_on}`;
+  $("profile-foot").textContent = `Wording from the sponsor profile's MVP interoperability checks. One live run against planner version ${shortId(data.planner_version)}, with real model calls.`;
 
   $("node-cmd").textContent = data.trial_node.command;
   $("node-what").textContent = data.trial_node.what;
@@ -78,5 +89,5 @@ async function main() {
 main().catch((error) => {
   $("probe-mode").dataset.mode = "prepared";
   $("probe-text").textContent = "Could not read receipts";
-  $("receipt-line").textContent = `The page could not load its receipts: ${error.message}`;
+  $("operators").textContent = `The page could not load its receipts: ${error.message}`;
 });

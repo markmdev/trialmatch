@@ -35,22 +35,24 @@
   <main class="results conformance" aria-busy="true" id="conformance">
     <section class="intro">
       <span class="lab">Open Agentic Web profile · four live origins</span>
-      <h1>Four independent agents, one public contract, and a private frame none of them can reach.</h1>
+      <h1>Four agent sites, one public contract, and a private frame none of them can reach.</h1>
       <p class="lede">The planner and the three test centers are separate Cloudflare Workers. Each publishes an agent manifest and a network. The planner reaches a center only through that center's published network, only after the visitor allows it, and never with anything from the private workspace.</p>
-      <p id="receipt-line" class="provenance"></p>
+      <p id="operators" class="provenance"></p>
     </section>
     <section class="panel" aria-labelledby="origins-title">
-      <div class="panel-head"><h2 id="origins-title">Live origins · read from this browser just now</h2><span id="origins-meta" class="meta"></span></div>
+      <div class="panel-head"><h2 id="origins-title">1 · Reachable now · read from this browser</h2><span id="origins-meta" class="meta"></span></div>
+      <p id="version-line" class="foot"></p>
       <div class="table-wrap"><table id="origins" class="grid rows"></table></div>
     </section>
-    <section class="panel" aria-labelledby="profile-title">
-      <div class="panel-head"><h2 id="profile-title">The seven profile checks</h2><span id="profile-meta" class="meta"></span></div>
-      <ol id="profile" class="checklist"></ol>
-    </section>
     <section class="panel" aria-labelledby="partner-title">
-      <div class="panel-head"><h2 id="partner-title">check_partner.mjs on every live origin</h2><span id="partner-meta" class="meta"></span></div>
+      <div class="panel-head"><h2 id="partner-title">2 · check_partner.mjs receipt · public artifacts</h2><span id="partner-meta" class="meta"></span></div>
       <div class="table-wrap"><table id="partner" class="grid"></table></div>
       <p id="partner-foot" class="foot"></p>
+    </section>
+    <section class="panel" aria-labelledby="profile-title">
+      <div class="panel-head"><h2 id="profile-title">3 · The seven interoperability checks · live inference receipt</h2><span id="profile-meta" class="meta"></span></div>
+      <p id="profile-foot" class="foot"></p>
+      <ol id="profile" class="checklist"></ol>
     </section>
     <section class="panel" aria-labelledby="node-title">
       <div class="panel-head"><h2 id="node-title">trial-node · any recruiting study becomes a center</h2><span id="node-meta" class="meta"></span></div>

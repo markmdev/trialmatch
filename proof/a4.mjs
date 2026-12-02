@@ -118,6 +118,7 @@ try {
         tools,
         wrongNetwork: await stop(() => engine.resolveRemote(`${thoracic}/thoracic_cohorts_v2`, chain, undefined, engine.top.manifest)),
         notAllowed: await stop(() => engine.resolveRemote("https://example.org/any_network", chain, undefined, engine.top.manifest)),
+        invalidNetwork: await stop(() => engine._compile(location.origin, engine.top.manifest, { name: "malformed_network", hocon: `data:application/json,${encodeURIComponent(JSON.stringify({ tools: [{ name: "front", instructions: "Answer.", tools: ["ghost"] }] }))}` })),
         cycle: await stop(() => engine.resolveRemote(`${thoracic}/thoracic_cohorts`, [...chain, `${thoracic}::thoracic_cohorts`], undefined, engine.top.manifest)),
         budget: [consumeRemoteBudget(plan, `${thoracic}::thoracic_cohorts`), consumeRemoteBudget(plan, `${thoracic}::thoracic_cohorts`)],
       };
@@ -153,7 +154,7 @@ try {
       inbound_buyer: inbound,
       key_router_isolation: { keyLeaks: closed.keyLeaks, keyInLocalStorage: closed.keyInLocalStorage },
       private_context: { frame: privateFrame, messagesFromVault: closed.messagesFromVault, privateTokensSentToModel: closed.privateLeaks },
-      visible_stops: { cycle: internal.cycle, budget: internal.budget },
+      visible_stops: { invalid_network: internal.invalidNetwork, cycle: internal.cycle, budget: internal.budget, denied_origin: internal.notAllowed },
       calls: closed.calls.map((c) => ({ model: c.response_model, tools: c.tools, cost: Number(c.usage?.cost_usd ?? 0) })),
     };
   }

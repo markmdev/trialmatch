@@ -30,7 +30,7 @@
         <button id="live" class="btn" type="button"><span class="live-dot" aria-hidden="true"></span>Ask centers live</button>
       </div>
     </header>
-    <p class="notice">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b></p>
+    <p class="notice">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b> <span id="judge" class="judge" role="status" hidden></span></p>
   </div>
 
   <main class="desk">
@@ -88,7 +88,7 @@
     <form method="dialog" id="consent-form">
       <div class="sheet-in">
         <h2 id="consent-title">Ask the centers' agents?</h2>
-        <p>Each center's own cohort desk runs in this tab on your Otari key. It receives only this public request:</p>
+        <p id="consent-key">Each center's own cohort desk runs in this tab on your Otari key. It receives only this public request:</p>
         <blockquote id="consent-brief" class="brief"></blockquote>
         <fieldset id="consent-centers" class="center-picks"><legend class="lab">Centers</legend></fieldset>
         <p class="never">Never sent: the report, values read from it, screening results, the case.</p>

@@ -1,3 +1,5 @@
+import { recordsExpired } from "./offer.js";
+
 export const FIELDS = ["offer_id", "offer_version", "slot_id", "request_nonce"];
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
@@ -18,20 +20,20 @@ function validRequest(body) {
   return null;
 }
 
-function checkOffer(records, body, today) {
+function checkOffer(records, body, now) {
   const [center, nct, cohortId] = body.offer_id.split(":");
   const trial = records.trials.find((t) => t.nct === nct);
   const cohort = trial?.cohorts.find((c) => c.cohort_id === cohortId);
   if (center !== records.center.id || !cohort) return "No such offer at this site";
   if (body.offer_version !== records.records_version) return `Offer version ${body.offer_version} is out of date; the site publishes ${records.records_version}`;
-  if (today > records.valid_until) return `This site's offers expired on ${records.valid_until}`;
+  if (recordsExpired(records, now)) return `This site's offers expired on ${records.valid_until}`;
   if (trial.requests === "disabled") return "This study does not take requests here";
   if (cohort.status !== "open" || cohort.slots_open < 1) return `${cohort.label} is ${cohort.status} at this site`;
   if (body.slot_id !== `${cohort.cohort_id}@${cohort.first_visit}`) return "That slot is no longer published";
   return null;
 }
 
-export async function handleApi(request, { ledger, records }) {
+export async function handleApi(request, { ledger, records, now = () => new Date() }) {
   const url = new URL(request.url);
   if (url.pathname === "/api/prescreen-requests" && request.method === "POST") {
     if (request.headers.get("origin") !== url.origin) return json(403, { error: "Requests are accepted only from this site's own confirmation window" });
@@ -42,7 +44,7 @@ export async function handleApi(request, { ledger, records }) {
       if (!(error instanceof SyntaxError)) throw error;
       return json(400, { error: "Body must be JSON" });
     }
-    const invalid = validRequest(body) ?? checkOffer(await records(), body, new Date().toISOString().slice(0, 10));
+    const invalid = validRequest(body) ?? checkOffer(await records(), body, now());
     if (invalid) return json(422, { error: invalid });
     const { status, record } = await ledger.record(body);
     if (status === "conflict") return json(409, { error: "This request code was already used for a different request" });

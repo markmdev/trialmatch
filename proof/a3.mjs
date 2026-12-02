@@ -209,18 +209,15 @@ async function receipts() {
     const s = await session();
     try {
       const before = servers.thoracic.ledger.count();
-      writeFileSync(file, original.replace('"records_version": "thoracic-2026-12-02.1"', '"records_version": "thoracic-2026-12-02.2"'));
-      await openRequest(s.page);
-      const check = await s.page.locator("#request-check").innerText();
-      const owner = await continueToOwner(s.page, s.context);
-      await owner.waitForSelector("text=Request not sent");
-      const ownerText = await owner.locator("main").innerText();
-      await owner.screenshot({ path: save("a3/owner-refused-stale.png", new Uint8Array()) });
-      await owner.click("text=Close");
+      writeFileSync(file, original.replace(/"records_version": "(thoracic-[^"]+)"/, '"records_version": "$1-republished"'));
+      const popups = [];
+      s.context.on("page", (p) => popups.push(p.url()));
+      await s.page.locator('[data-center="thoracic"] .offer').first().locator("button.request").click();
       await s.page.waitForSelector('[data-center="thoracic"] .request-result');
       const shown = await s.page.locator('[data-center="thoracic"] .request-result').innerText();
+      const previewed = await s.page.evaluate(() => document.getElementById("request").open);
       const posts = s.egress.filter((r) => r.method === "POST" && r.url.endsWith("/api/prescreen-requests")).length;
-      out.push({ name: "Center refuses a stale offer version", preview_check: check, owner: ownerText, shown, posts, ledger_writes: servers.thoracic.ledger.count() - before, pass: posts === 0 && servers.thoracic.ledger.count() === before && /Refresh the offer/.test(ownerText) });
+      out.push({ name: "A republished center refuses a stale offer before any preview or window", shown, previewed, popups: popups.length, posts, ledger_writes: servers.thoracic.ledger.count() - before, pass: !previewed && popups.length === 0 && posts === 0 && servers.thoracic.ledger.count() === before && /now publishes/.test(shown) });
     } finally {
       writeFileSync(file, original);
       await s.context.close();

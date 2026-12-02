@@ -1,4 +1,4 @@
-import { RECEIPT_SCHEMA, REQUEST_ACTION, REQUEST_SCHEMA, findCohort } from "../tm/offer.js";
+import { RECEIPT_SCHEMA, REQUEST_ACTION, REQUEST_SCHEMA, findCohort, recordsExpired } from "../tm/offer.js";
 
 const CALLERS = JSON.parse(document.querySelector("meta[name=trialmatch-callers]")?.content ?? "[]");
 const FIELDS = ["offer_id", "offer_version", "slot_id", "request_nonce"];
@@ -40,7 +40,7 @@ function confirmAndSend(args, callerOrigin) {
       const found = findCohort(recs, args.offer_id);
       const problem = !found ? "This site publishes no such cohort."
         : args.offer_version !== recs.records_version ? `This offer is version ${args.offer_version}; the site now publishes ${recs.records_version}. Refresh the offer first.`
-        : new Date().toISOString().slice(0, 10) > recs.valid_until ? `This site's offers expired on ${recs.valid_until}.`
+        : recordsExpired(recs) ? `This site's offers expired on ${recs.valid_until}.`
         : found.cohort.status !== "open" || found.cohort.slots_open < 1 ? `${found.cohort.label} is ${found.cohort.status} at this site.`
         : args.slot_id !== `${found.cohort.cohort_id}@${found.cohort.first_visit}` ? "That slot is no longer published." : null;
       const who = new URL(callerOrigin).host;

@@ -1,23 +1,19 @@
-import { execFileSync } from "node:child_process";
-import { origins, save } from "./lib.mjs";
-import { ask, costOf, launch, livePage, settled } from "./live.mjs";
-import { otariKey } from "./otari.mjs";
-import { write } from "../scripts/build.mjs";
+import { readFileSync } from "node:fs";
+import { allowAll, enterKey, launch, origins, save, stubRouter, vaultFrame } from "./lib.mjs";
+import { buildAll, write } from "../scripts/build.mjs";
 import { centerFiles } from "../scripts/bundles.js";
-import { wranglerDeploy } from "../scripts/deploy.mjs";
+import { serveAll, stopAll } from "../scripts/serve.mjs";
 
-const o = origins("origins.live.json");
-const key = otariKey();
+const o = origins("origins.local.json");
 const CENTERS = ["thoracic", "biomarker", "regional"];
-
 const cohortOf = (spec, nct, id) => spec.trials.find((t) => t.nct === nct).cohorts.find((c) => c.cohort_id === id);
 const memo = (spec, id, text) => { spec.memo.find((m) => m.id === id).text = text; };
-const bump = (spec) => { spec.records_version = spec.records_version.replace(/\.1$/, ".2"); };
+const bump = (spec) => { spec.records_version = `${spec.records_version}-delta`; };
 
 const DELTAS = {
   thoracic: {
     offer: "thoracic:NCT06908304:randomized",
-    change: "Randomized cohort paused at the site",
+    expect: { before: { status: "Open", slots: "1 slot", visit: "first visit 26 Jan" }, after: { status: "Paused at this site", slots: "", visit: "" } },
     patch: (s) => {
       Object.assign(cohortOf(s, "NCT06908304", "randomized"), { status: "paused", slots_open: 0, first_visit: "none" });
       memo(s, "A2", "NCT06908304 randomized cohort is paused at this site this week; no new pre-screens.");
@@ -27,92 +23,81 @@ const DELTAS = {
   },
   biomarker: {
     offer: "biomarker:NCT07100080:cohort-b",
-    change: "Cohort B down to 1 slot, first visit moved to 11 December",
+    expect: { before: { status: "Open", slots: "3 slots", visit: "first visit 20 Jan" }, after: { status: "Open", slots: "1 slot", visit: "first visit 27 Jan" } },
     patch: (s) => {
-      Object.assign(cohortOf(s, "NCT07100080", "cohort-b"), { slots_open: 1, first_visit: "2026-12-11" });
-      memo(s, "B1", "NCT07100080 Cohort B (after third-generation TKI) has 1 pre-screen slot left, first visits from 11 December. Travel stipend up to $400 per screening visit.");
+      Object.assign(cohortOf(s, "NCT07100080", "cohort-b"), { slots_open: 1, first_visit: "2027-01-27" });
+      memo(s, "B1", "NCT07100080 Cohort B (after third-generation TKI) has 1 pre-screen slot left, first visits from 27 January. Travel stipend up to $400 per screening visit.");
       bump(s);
       return s;
     },
   },
   regional: {
     offer: "regional:NCT06109558:cohort-a",
-    change: "Cohort A (MET amplification) reopened with 1 slot",
+    expect: { before: { status: "Paused at this site", slots: "", visit: "" }, after: { status: "Open", slots: "1 slot", visit: "first visit 26 Jan" } },
     patch: (s) => {
-      Object.assign(cohortOf(s, "NCT06109558", "cohort-a"), { status: "open", slots_open: 1, first_visit: "2026-12-10" });
-      memo(s, "C1", "NCT06109558 Cohort A reopened at this site after drug resupply: 1 pre-screen slot, first visit 10 December. Cohort B is closed here.");
+      Object.assign(cohortOf(s, "NCT06109558", "cohort-a"), { status: "open", slots_open: 1, first_visit: "2027-01-26" });
+      memo(s, "C1", "NCT06109558 Cohort A reopened at this site after drug resupply: 1 pre-screen slot, first visit 26 January. Cohort B is closed here.");
       bump(s);
       return s;
     },
   },
 };
 
-function deploy(id, options = {}) {
-  write(id, centerFiles(id, o, options).files);
-  return { id, ...wranglerDeploy(id), variant: options.network === false ? "removed" : options.patch ? "delta" : "original" };
-}
-
-async function registryOnly() {
-  const out = {};
-  for (const nct of ["NCT06908304", "NCT07100080", "NCT06109558"]) {
-    const study = await (await fetch(`https://clinicaltrials.gov/api/v2/studies/${nct}?fields=NCTId,OverallStatus,LastUpdatePostDate`)).json();
-    out[nct] = { status: study.protocolSection.statusModule.overallStatus, updated: study.protocolSection.statusModule.lastUpdatePostDateStruct?.date };
-  }
-  return out;
-}
+const served = () => CENTERS.map((id) => JSON.parse(readFileSync(`dist/${id}/public/offers/records.json`, "utf8")));
 
 async function snapshot(browser, label) {
-  const s = await livePage(browser, o.trialmatch, key);
-  const run = await ask(s.page, CENTERS);
-  await s.vault.waitForFunction((n) => document.querySelectorAll("#ledger tbody tr").length === n, run.centers.reduce((n, c) => n + c.offers, 0));
-  const vault = await s.vault.evaluate(() => ({
-    verdicts: window.vault.rendered.verdicts,
-    summary: document.getElementById("summary").innerText,
-    cards: Object.fromEntries([...document.querySelectorAll("#ledger tbody tr")].map((c) => [c.dataset.offer, { ops: c.querySelector(".study").textContent, verdict: c.querySelector(".verdict").textContent }])),
-  }));
-  const centers = await s.page.evaluate(() => [...document.querySelectorAll(".slip")].map((c) => ({ id: c.dataset.center, state: c.querySelector(".slip-state").textContent, reason: c.querySelector(".slip-reason")?.textContent ?? null })));
-  await s.page.screenshot({ path: save(`a4/deltas-${label}.png`, new Uint8Array()) });
-  const calls = await settled(s.watch);
-  await s.context.close();
-  return { label, run: run.centers.map((c) => ({ id: c.id, status: c.status, offers: c.offers, paint_ms: c.paintMs, reason: c.reason })), vault, centers, cost: costOf(calls), calls: calls.map((c) => ({ request_id: c.request_id, cost: Number(c.usage?.cost_usd ?? 0), model: c.response_model ?? c.otari_model })) };
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await stubRouter(context, { records: served() });
+  const page = await context.newPage();
+  await page.goto(`${o.trialmatch}/`);
+  const vault = await vaultFrame(page);
+  await vault.waitForSelector('.finding[data-verdict="conflict"]');
+  await allowAll(page);
+  await enterKey(page, "otk_stub_local_proof_key_not_real");
+  await page.waitForFunction(() => window.trialmatch.log.runs.length === 1, null, { timeout: 30_000 });
+  const expected = await page.evaluate(() => [...window.trialmatch.state.centers.values()].reduce((n, c) => n + (c.shown ? c.offers.length : 0), 0));
+  await vault.waitForFunction((n) => document.querySelectorAll("#ledger tbody tr").length === n, expected);
+  const dispatch = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".slip li.offer")].map((li) => [li.dataset.offer, {
+    status: li.querySelector(".st").textContent.trim(),
+    slots: li.querySelector(".sl").textContent.trim(),
+    visit: li.querySelector(".visit").textContent.trim(),
+  }])));
+  const ledger = await vault.evaluate(() => Object.fromEntries([...document.querySelectorAll("#ledger tbody tr")].map((tr) => [tr.dataset.offer, { verdict: tr.querySelector(".verdict").textContent, site: tr.querySelector(".site")?.textContent ?? "Open" }])));
+  const centers = await page.evaluate(() => [...document.querySelectorAll(".slip")].map((c) => ({ id: c.dataset.center, state: c.querySelector(".slip-state").textContent })));
+  const summary = await vault.evaluate(() => document.getElementById("summary").innerText.split("\n")[0]);
+  await page.screenshot({ path: save(`deltas/${label}.png`, new Uint8Array()) });
+  await context.close();
+  return { label, dispatch, ledger, centers, summary };
 }
 
-const deploys = [];
+buildAll(o);
+const servers = await serveAll(o);
 const browser = await launch("chromium");
 const out = {};
 try {
-  out.registry_before = await registryOnly();
   out.before = await snapshot(browser, "before");
-  for (const id of CENTERS) deploys.push(deploy(id, { patch: DELTAS[id].patch }));
+  for (const id of CENTERS) write(id, centerFiles(id, o, { patch: DELTAS[id].patch }).files);
   out.after = await snapshot(browser, "after");
-  out.registry_after = await registryOnly();
-  deploys.push(deploy("thoracic", { network: false }));
+  write("thoracic", centerFiles("thoracic", o, { network: false }).files);
   out.removed = await snapshot(browser, "removed");
 } finally {
-  for (const id of CENTERS) deploys.push(deploy(id));
+  for (const id of CENTERS) write(id, centerFiles(id, o).files);
   await browser.close();
+  await stopAll(servers);
 }
-out.deploys = deploys;
+const same = (seen, want) => Boolean(seen) && Object.entries(want).every(([k, v]) => seen[k] === v);
 out.deltas = CENTERS.map((id) => {
-  const offer = DELTAS[id].offer;
-  const before = out.before.vault.cards[offer];
-  const after = out.after.vault.cards[offer];
-  const nct = offer.split(":")[1];
-  const registrySaw = out.registry_before[nct].status !== out.registry_after[nct].status;
-  return { center: id, offer, change: DELTAS[id].change, before: before?.ops, after: after?.ops, shown_in_vault: Boolean(before && after && before.ops !== after.ops), registry_only: `${out.registry_before[nct].status} → ${out.registry_after[nct].status}`, registry_reproduces: registrySaw };
+  const { offer, expect } = DELTAS[id];
+  const before = out.before.dispatch[offer];
+  const after = out.after.dispatch[offer];
+  const vaultBefore = out.before.ledger[offer];
+  const vaultAfter = out.after.ledger[offer];
+  const vaultFollows = expect.after.status === "Open" ? vaultAfter?.site === "Open" : vaultAfter?.site === expect.after.status;
+  return { center: id, offer, before, after, vault_before: vaultBefore, vault_after: vaultAfter, pass: same(before, expect.before) && same(after, expect.after) && vaultFollows };
 });
-const thoracicOffers = Object.keys(out.removed.vault.cards).filter((k) => k.startsWith("thoracic:"));
-out.removal = { thoracic: out.removed.centers.find((c) => c.id === "thoracic"), offers_left_in_vault: thoracicOffers.length, pass: thoracicOffers.length === 0 && /Unavailable/.test(out.removed.centers.find((c) => c.id === "thoracic").state) };
-out.restored = CENTERS.map((id) => {
-  const network = { thoracic: "thoracic_cohorts", biomarker: "biomarker_cohorts", regional: "regional_cohorts" }[id];
-  let exit = 0;
-  try {
-    execFileSync(process.execPath, [process.env.CHECK_PARTNER, `${o[id]}/${network}`], { encoding: "utf8" });
-  } catch (error) {
-    exit = error.status;
-  }
-  return { id, check_partner_exit: exit };
-});
-out.spend = { cost_usd: out.before.cost + out.after.cost + out.removed.cost, request_ids: [out.before, out.after, out.removed].flatMap((s) => s.calls.map((c) => c.request_id)).filter(Boolean) };
-save("a4/deltas.json", out);
-console.log(JSON.stringify({ deltas: out.deltas, removal: out.removal, restored: out.restored, deploys: out.deploys, spend: out.spend.cost_usd }, null, 1));
+const thoracicLeft = Object.keys(out.removed.ledger).filter((k) => k.startsWith("thoracic:")).length + Object.keys(out.removed.dispatch).filter((k) => k.startsWith("thoracic:")).length;
+const thoracicState = out.removed.centers.find((c) => c.id === "thoracic").state;
+out.removal = { thoracic_state: thoracicState, thoracic_offers_left: thoracicLeft, others_answered: out.removed.centers.filter((c) => c.id !== "thoracic").map((c) => c.state), pass: thoracicLeft === 0 && /Unavailable/.test(thoracicState) && out.removed.centers.filter((c) => c.id !== "thoracic").every((c) => c.state === "Answered") };
+save("deltas/deltas.json", out);
+for (const d of out.deltas) console.log(d.pass ? "PASS" : "FAIL", d.center, JSON.stringify(d.before), "→", JSON.stringify(d.after), "· vault", JSON.stringify(d.vault_before), "→", JSON.stringify(d.vault_after));
+console.log(out.removal.pass ? "PASS" : "FAIL", "removal", JSON.stringify(out.removal));

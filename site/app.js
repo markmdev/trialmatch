@@ -1,15 +1,18 @@
 import { Engine } from "../runtime/engine.js";
 import { OtariConnect } from "../runtime/otari-connect.js";
-import { offerId, slotId } from "../publisher/offer.js";
 import { PUBLIC_BRIEF, askCenter, host, openCenter, splitLink } from "./centers.js";
 import { finishConnect, forgetKey, keepKey, tabKey } from "./key.js";
 import { STRATA, readJson, searchUrl, summaryRow } from "./registry.js";
 import { FIELDS, NOT_SENT, requestArgs, requestSlot } from "./request.js";
 import { readStudy, rulesetFromStudy } from "./rules.js";
+import { offersFrom, slotRequestPlan } from "./offers.js";
 import { createSeam } from "./seam.js";
+import { judgeRouter, judgeStatus, takeJudgeToken } from "./judge.js";
 
 const $ = (id) => document.getElementById(id);
 const ADDED = "trialmatch-added-centers";
+const judge = takeJudgeToken(location.href);
+if (judge.address !== null) history.replaceState(history.state, "", judge.address);
 const params = new URLSearchParams(location.search);
 const MODEL = params.get("model") ?? "";
 
@@ -37,18 +40,6 @@ const SITE = { open: "Open", paused: "Paused at this site", closed: "Closed at t
 const shortDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : d;
 const title = (s) => s.charAt(0) + s.slice(1).toLowerCase().replaceAll("_", " ");
 
-function offersFrom(records) {
-  return records.trials.flatMap((trial) => trial.cohorts.map((cohort) => ({
-    offer_id: offerId(records.center.id, trial.nct, cohort.cohort_id),
-    offer_version: records.records_version,
-    slot_id: slotId(cohort),
-    center: records.center,
-    trial,
-    cohort,
-    requestable: cohort.status === "open" && cohort.slots_open > 0 && trial.requests !== "disabled",
-  })));
-}
-
 function numberOf(offer) {
   if (!numbers.has(offer.offer_id)) numbers.set(offer.offer_id, numbers.size + 1);
   return numbers.get(offer.offer_id);
@@ -63,7 +54,7 @@ function vaultOffer(offer) {
     nct: offer.trial.nct,
     short: offer.trial.short,
     title: offer.trial.title,
-    cohort: { ...offer.cohort },
+    cohort: { ...offer.cohort, status: offer.historical ? "expired" : offer.cohort.status },
     registry_version: live?.version ?? offer.trial.registry_version,
     requestable: offer.requestable,
   };
@@ -149,9 +140,9 @@ function centerCard(center) {
     const reg = state.registry.get(offer.trial.nct);
     const delta = reg && reg.status === "RECRUITING" && offer.cohort.status !== "open";
     const open = offer.cohort.status === "open";
-    const button = offer.requestable ? el("button", { className: "btn quiet request", type: "button", textContent: "Request slot", disabled: Boolean(reg?.status && reg.status !== "RECRUITING") }) : null;
+    const button = offer.requestable || (offer.historical && open) ? el("button", { className: "btn quiet request", type: "button", textContent: "Request slot", disabled: offer.historical || Boolean(reg?.status && reg.status !== "RECRUITING"), title: offer.historical ? "Records expired" : "" }) : null;
     if (button) button.onclick = () => startRequest(center, offer);
-    return el("li", { className: "offer" },
+    const row = el("li", { className: "offer" },
       el("span", { className: "num", textContent: pad(numberOf(offer)) }),
       el("div", { className: "offer-main" },
         el("span", { className: "offer-t", title: offer.trial.short }, el("span", { className: "nct", textContent: offer.trial.nct }), offer.trial.short),
@@ -159,10 +150,12 @@ function centerCard(center) {
         el("div", { className: "cells" },
           el("span", { className: `st st-${offer.cohort.status}` }, el("i", { ariaHidden: "true" }), SITE[offer.cohort.status] ?? offer.cohort.status),
           el("span", { className: "sl", textContent: open ? `${offer.cohort.slots_open} slot${offer.cohort.slots_open === 1 ? "" : "s"}` : "" }),
-          el("span", { textContent: open ? `first visit ${shortDate(offer.cohort.first_visit)}` : "" }))),
+          el("span", { className: "visit", textContent: open ? `first visit ${shortDate(offer.cohort.first_visit)}` : "" }))),
       button,
       offer.cohort.stipend !== "none" ? el("span", { className: "stipend", textContent: offer.cohort.stipend }) : null,
       delta ? el("p", { className: "delta", textContent: `Registry still lists this study as recruiting; this site says ${offer.cohort.status}.` }) : null);
+    row.dataset.offer = offer.offer_id;
+    return row;
   });
   card.append(el("ul", { className: "offers" }, ...rows));
   return card;
@@ -253,7 +246,9 @@ async function sweep() {
 
 function centerFromRecords({ id, link, records, manifest, source }) {
   const { origin, network } = splitLink(link);
-  return { id, link, origin, network, records, manifest, source, offers: offersFrom(records), shown: true, status: source === "live" ? "live" : "prepared", statusText: source === "live" ? "Answered" : "Prepared", at: Date.now() };
+  const offers = offersFrom(records, new Date());
+  const historical = source !== "live" && offers.some((o) => o.historical);
+  return { id, link, origin, network, records, manifest, source, offers, historical, shown: true, status: source === "live" ? "live" : "prepared", statusText: source === "live" ? "Answered" : historical ? "Historical" : "Prepared", reason: historical ? `Records valid until ${shortDate(records.valid_until)} have expired. Shown for reference; slot requests are off.` : null, at: Date.now() };
 }
 
 async function loadPrepared() {
@@ -359,6 +354,17 @@ function keySheet() {
   });
 }
 
+async function renderJudge() {
+  if (judge.address === null) return;
+  const note = $("judge");
+  note.hidden = false;
+  const status = judge.token ? await judgeStatus(judge.token) : { active: false };
+  note.dataset.state = status.active ? "active" : "refused";
+  note.textContent = status.active ? "Judge live access active" : "Judge link not recognised · Ask centers live uses your own Otari key";
+  if (status.active) $("consent-key").textContent = "Each center's own cohort desk runs in this tab on TrialMatch's judge access. It receives only this public request:";
+  else judge.token = null;
+}
+
 function renderKey() {
   $("forget").hidden = !tabKey().key;
 }
@@ -392,7 +398,7 @@ async function askLive() {
     }
     const allowAt = performance.now();
     run.allowAt = allowAt;
-    const setup = tabKey().key ? tabKey() : await keySheet();
+    const setup = judge.token ? { key: judge.token, router: judgeRouter(location.origin) } : tabKey().key ? tabKey() : await keySheet();
     if (!setup?.key) {
       run.outcome = "no key";
       $("run-note").hidden = false;
@@ -486,16 +492,15 @@ async function startRequest(center, offer) {
     showRequestResult(center, offer, { status: "refused", message: `${host(center.origin)} could not be reached: ${error.message} Nothing was sent.` });
     return;
   }
-  const current = live.records.records_version === offer.offer_version;
-  const bridge = live.manifest.actions?.bridge;
-  if (!bridge) {
-    entry.outcome = "no-action";
-    showRequestResult(center, offer, { status: "refused", message: `${live.records.center.name} takes no slot requests here. Nothing was sent.` });
+  const plan = slotRequestPlan(offer, center, live, new Date());
+  if (plan.problem) {
+    entry.outcome = "refused-before-preview";
+    showRequestResult(center, offer, { status: "refused", message: plan.problem });
     return;
   }
-  const target = { ...center, ...live, bridgeUrl: new URL(bridge, `${live.origin}/`).href };
+  const target = { ...center, ...live, bridgeUrl: plan.bridgeUrl };
   const args = requestArgs(offer);
-  const check = current ? `Offer version ${offer.offer_version} matches what ${live.records.center.name} publishes now.` : `This offer is version ${offer.offer_version}; ${live.records.center.name} now publishes ${live.records.records_version}. The center will refuse it; ask the centers live to refresh.`;
+  const check = `Offer version ${offer.offer_version} matches what ${live.records.center.name} publishes now, valid until ${shortDate(live.records.valid_until)}.`;
   const choice = await previewRequest(target, offer, args, check);
   entry.args = args;
   if (!choice.go) {
@@ -523,6 +528,7 @@ async function start() {
     if (value) addCenter(value);
   };
   renderKey();
+  renderJudge();
   const connected = await finishConnect();
   if (connected) $("run-note").textContent = connected.message;
   const prepared = await loadPrepared();
