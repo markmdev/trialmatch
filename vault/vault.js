@@ -3,13 +3,13 @@ import { ALTERATION_LABELS } from "../criteria-kit/variants.js";
 import { CASES } from "./cases.js";
 import { extractFacts, profileFrom, readPdf } from "./intake.js";
 import { SAMPLES } from "./samples.js";
+import { caseTag, dossierFacts, dossierIntro, factView, intakeStop } from "./dossier-text.js";
 import { SECTION, SUPPORT, checksRun, leadOf, present, quoted, screenOffers, summarize, unitText } from "./screening.js";
 
 const PLANNER = "TRIALMATCH_ORIGIN";
 const SVG = "http://www.w3.org/2000/svg";
 const $ = (id) => document.getElementById(id);
-const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", "ckd-epi-2021": "CKD-EPI 2021" };
-const SITE_STATUS = { open: "Open", paused: "Paused at this site", closed: "Closed at this site" };
+const SITE_STATUS = { open: "Open", paused: "Paused at this site", closed: "Closed at this site", expired: "Historical · site records expired" };
 const OUTCOME = { conflict: "Conflict", clear: "No conflict", unknown: "Oncologist" };
 const LABELS = { conflict: "Documented criterion conflict", clear: "No conflict in checks run", unknown: "Needs oncologist check", pending: "Waiting for rules" };
 const state = { caseId: "TM-0412", imported: null, offers: [], rulesets: new Map(), receipt: null, intake: null, confirmed: new Map(), selected: null };
@@ -32,28 +32,6 @@ const pad = (n) => String(n).padStart(2, "0");
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const currentCase = () => (state.caseId === "imported" ? state.imported : CASES[state.caseId]);
 
-function factView(profile) {
-  const f = profile.facts ?? {};
-  const src = profile.source ?? "imported report";
-  const out = [];
-  const push = (key, label, value, unit, detail) => out.push({ key, label, value, unit, detail, source: f[key]?.source ?? src, display: `${label} ${value}${unit ? ` ${unit}` : ""}${detail ? ` · ${detail}` : ""}` });
-  for (const d of profile.genomics?.detected ?? []) push(d.gene.toLowerCase(), d.gene, ALTERATION_LABELS[d.alteration] ?? d.alteration, "", d.copy_number ? `CN ${d.copy_number}` : d.detail);
-  if (f.crcl) push("crcl", "CrCl", f.crcl.value, "mL/min", METHOD[f.crcl.method] ?? f.crcl.method);
-  if (f.egfr_rate) push("egfr_rate", "eGFR", f.egfr_rate.value, "mL/min/1.73 m²", METHOD[f.egfr_rate.method] ?? f.egfr_rate.method);
-  if (f.creatinine) push("creatinine", "Creatinine", f.creatinine.value, "mg/dL", f.creatinine.uln ? `ULN ${f.creatinine.uln}` : null);
-  const latest = [...(profile.therapies?.items ?? [])].sort((a, b) => String(b.start).localeCompare(String(a.start)))[0];
-  if (latest) push("therapy", "Last line", latest.agent, "", `${latest.outcome ?? ""} ${latest.end ?? ""}`.trim());
-  if (f.age) push("age", "Age", f.age.value, "", null);
-  if (f.ecog) push("ecog", "ECOG", f.ecog.value, "", null);
-  if (f.anc) push("anc", "ANC", f.anc.value, unitText(f.anc.unit), null);
-  if (f.platelets) push("platelets", "Platelets", f.platelets.value, unitText(f.platelets.unit), null);
-  if (f.hemoglobin) push("hemoglobin", "Hb", f.hemoglobin.value, "g/dL", null);
-  if (f.bilirubin && state.caseId === "imported") push("bilirubin", "Bilirubin", f.bilirubin.value, "mg/dL", f.bilirubin.uln ? `ULN ${f.bilirubin.uln}` : null);
-  if (profile.therapies) push("history", "History complete", profile.therapies.history_complete ? "yes" : "not confirmed", "", null);
-  if (profile.genomics?.tested_genes?.length) push("panel", "Panel", profile.genomics.tested_genes.join(", "), "", null);
-  return out;
-}
-
 const WIDTH = { egfr: 7, met: 6, crcl: 6, creatinine: 6, therapy: 7, age: 3, ecog: 3, anc: 4, platelets: 5, hemoglobin: 4, history: 6, panel: 7 };
 
 function usedFact(entry) {
@@ -68,10 +46,11 @@ function usedFact(entry) {
 function renderCase(profile, selected) {
   $("case-select").value = state.caseId;
   $("case-summary").textContent = profile ? (profile.summary ?? profile.label) : "No report imported yet";
+  $("case-tag").textContent = caseTag(profile ?? { id: "imported" });
   const lead = leadOf(selected?.run);
   const used = usedFact(lead);
   const conflict = selected?.run?.verdict === "conflict";
-  $("facts").replaceChildren(...(profile ? factView(profile) : []).map((f) => {
+  $("facts").replaceChildren(...(profile ? factView(profile, { imported: state.caseId === "imported" }) : []).map((f) => {
     const li = el("li", { className: `fact k-${f.key}${f.key === used ? ` used${conflict ? " is-conflict" : ""}` : ""}`, title: `Source: ${f.source}` },
       el("span", { className: "lab", textContent: f.label }),
       el("b", {}, f.value, f.unit ? el("small", { textContent: f.unit }) : null),
@@ -149,14 +128,14 @@ function findingView({ offer, run }, open) {
     const collate = el("div", { className: `collate${view.ruler ? " has-scale" : ""}` },
       side("Report", view.report, lead.outcome),
       side("Protocol", view.protocol));
-    if (view.ruler) {
-      collate.append(el("figure", { className: "scale" }, rulerSvg(view.ruler, lead.outcome),
-        el("figcaption", {}, why, view.ruler.kind === "boxes" ? el("span", { className: "lab", textContent: `${view.ruler.caption} · filled: report · outlined: protocol accepts` }) : null)));
-    }
     collate.append(el("figure", { className: "source" },
       el("span", { className: "lab", textContent: lead.section === "conditions" ? "Conditions studied, verbatim" : "Source, verbatim" }),
       el("blockquote", { className: "quote", textContent: quoted(lead.text) }),
       el("figcaption", {}, el("sup", { textContent: pad(offer.n) }), citation(lead, offer, run))));
+    if (view.ruler) {
+      collate.append(el("figure", { className: "scale" }, rulerSvg(view.ruler, lead.outcome),
+        el("figcaption", {}, why, view.ruler.kind === "boxes" ? el("span", { className: "lab", textContent: `${view.ruler.caption} · filled: report · outlined: protocol accepts` }) : null)));
+    }
     collate.querySelector("blockquote").dataset.protocolQuote = "";
     box.append(collate);
   }
@@ -198,6 +177,8 @@ function ledgerRows(s) {
       el("td", { className: `w-n${run && checksRun(run) === 1 ? " thin" : ""}`, textContent: run ? checksRun(run) : "" }),
       el("td", { className: "w-u", textContent: run ? run.unchecked.length : "" }));
     row.dataset.offer = offer.offer_id;
+    row.setAttribute("aria-label", `Show finding ${pad(offer.n)}: ${offer.nct} ${offer.short.split(" · ")[0]}, ${offer.center.name}, ${offer.cohort.status === "open" ? LABELS[verdict] : SITE_STATUS[offer.cohort.status]}`);
+    row.setAttribute("aria-controls", "finding");
     row.setAttribute("aria-selected", String(offer.offer_id === state.selected));
     row.onclick = () => select(offer.offer_id, matchMedia("(max-width: 699px)").matches);
     row.onkeydown = (e) => {
@@ -251,7 +232,7 @@ function validOffer(o) {
   if (!Number.isInteger(o.n) || o.n < 1 || o.n > 999) return false;
   if (!/^NCT\d{8}$/.test(o.nct) || typeof o.offer_id !== "string" || typeof o.short !== "string") return false;
   const c = o.cohort;
-  return c && ["open", "paused", "closed"].includes(c.status) && Number.isInteger(c.slots_open) && typeof c.label === "string" && typeof o.center?.name === "string";
+  return c && ["open", "paused", "closed", "expired"].includes(c.status) && Number.isInteger(c.slots_open) && typeof c.label === "string" && typeof o.center?.name === "string";
 }
 
 window.addEventListener("message", (event) => {
@@ -280,24 +261,24 @@ async function loadPdfjs() {
   return pdfjs;
 }
 
-async function intake(name, bytes) {
+async function intake(name, bytes, { fixture = false } = {}) {
   const lib = await loadPdfjs();
   const read = await readPdf(bytes, lib);
   const panel = $("intake-result");
   if (!read.ok) {
     state.intake = { name, status: read.kind };
-    panel.replaceChildren(el("p", { className: "intake-stop", textContent: `${read.reason} Nothing was filled in. Enter values by hand or ask for a text-based export.` }));
+    panel.replaceChildren(el("p", { className: "intake-stop", textContent: intakeStop(read.kind, read.reason) }));
     window.vault.intakeResults.push({ name, status: read.kind, candidates: 0 });
     return;
   }
   if (!read.textItems) {
     state.intake = { name, status: "no-text" };
-    panel.replaceChildren(el("p", { className: "intake-stop", textContent: "This PDF has no text layer (a scan or photo). Nothing was filled in. Enter values by hand." }));
+    panel.replaceChildren(el("p", { className: "intake-stop", textContent: intakeStop("no-text") }));
     window.vault.intakeResults.push({ name, status: "no-text", candidates: 0 });
     return;
   }
   const found = extractFacts(read.pages, name);
-  state.intake = { name, status: "text", ...found };
+  state.intake = { name, fixture, status: "text", ...found };
   state.confirmed = new Map();
   window.vault.intakeResults.push({ name, status: "text", candidates: found.candidates.length, ambiguities: found.ambiguities.length });
   renderIntake(true);
@@ -333,7 +314,7 @@ function renderIntake(fresh = false) {
   confirmAll.onclick = () => { for (const c of x.candidates) state.confirmed.set(c.id, c); renderIntake(); };
   const use = el("button", { className: "btn primary", type: "button", textContent: `Screen with ${state.confirmed.size} confirmed value${state.confirmed.size === 1 ? "" : "s"}`, disabled: !state.confirmed.size });
   use.onclick = () => {
-    state.imported = { ...profileFrom([...state.confirmed.values()], { asOf: new Date().toISOString().slice(0, 10) }), id: "imported", label: `Imported: ${x.name}`, summary: `Imported from ${x.name} · ${state.confirmed.size} confirmed values`, source: x.name };
+    state.imported = { ...profileFrom([...state.confirmed.values()], { asOf: new Date().toISOString().slice(0, 10) }), id: "imported", label: "Imported report", summary: `Imported from ${x.name} · ${state.confirmed.size} confirmed values`, source: x.name, fixture: x.fixture };
     state.caseId = "imported";
     $("case-select").querySelector("option[value=imported]").disabled = false;
     render();
@@ -355,7 +336,7 @@ async function exportDossier() {
     verdict: run.verdict, label: run.label, conflicts: run.conflicts, clears: run.clears, unknowns: run.unknowns, unchecked: run.unchecked,
   }));
   const generatedAt = new Date().toISOString();
-  const bytes = await buildDossier({ caseView: { label: profile.label, facts: factView(profile) }, screenings, generatedAt });
+  const bytes = await buildDossier({ caseView: { label: profile.label, intro: dossierIntro(profile, generatedAt), facts: dossierFacts(profile) }, screenings, generatedAt });
   window.vault.lastDossier = { bytes: Array.from(bytes), caseId: state.caseId, generatedAt, screenings: screenings.map((s) => ({ nct: s.nct, verdict: s.verdict, conflicts: s.conflicts.length, unknowns: s.unknowns.length, unchecked: s.unchecked.length })) };
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
   const a = el("a", { href: url, download: `trialmatch-dossier-${profile.id ?? "case"}.pdf` });
@@ -368,12 +349,16 @@ async function exportDossier() {
 
 $("case-select").addEventListener("change", (e) => { state.caseId = e.target.value; render(); });
 $("export").addEventListener("click", exportDossier);
+$("jump-intake").addEventListener("click", () => {
+  $("intake").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  $("file").focus({ preventScroll: true });
+});
 $("more-samples").addEventListener("click", () => {
   const more = $("more");
   more.hidden = !more.hidden;
   $("more-samples").setAttribute("aria-expanded", String(!more.hidden));
 });
-for (const b of document.querySelectorAll("[data-sample]")) b.addEventListener("click", () => intake(b.dataset.sample, Uint8Array.from(atob(SAMPLES[b.dataset.sample]), (c) => c.charCodeAt(0))));
+for (const b of document.querySelectorAll("[data-sample]")) b.addEventListener("click", () => intake(b.dataset.sample, Uint8Array.from(atob(SAMPLES[b.dataset.sample]), (c) => c.charCodeAt(0)), { fixture: true }));
 $("file").addEventListener("change", async (e) => { for (const f of e.target.files) await intake(f.name, new Uint8Array(await f.arrayBuffer())); });
 const slot = $("slot");
 slot.addEventListener("dragover", (e) => { e.preventDefault(); slot.classList.add("over"); });

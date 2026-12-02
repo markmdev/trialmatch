@@ -32,10 +32,10 @@ export async function buildDossier({ caseView, screenings, generatedAt }) {
     if (current) flush();
   };
   line("Physician Pre-Screen Referral Dossier", { f: bold, size: 16, gap: 8 });
-  line(`${caseView.label} - SYNTHETIC, not a patient. Generated ${generatedAt} in the browser; nothing was uploaded.`, { color: MUTED });
+  for (const text of caseView.intro) line(text, { color: MUTED });
   line("Research and nurse-navigator pre-screening. Your oncology team confirms eligibility.", { color: MUTED, gap: 12 });
   line("Confirmed facts used", { f: bold, size: 12, gap: 6 });
-  for (const fact of caseView.facts) line(`${fact.display}  (source: ${fact.source})`, { indent: 8 });
+  for (const fact of caseView.facts) line(fact, { indent: 8 });
   if (!caseView.facts.length) line("None confirmed.", { indent: 8 });
   y -= 6;
   for (const s of screenings) {

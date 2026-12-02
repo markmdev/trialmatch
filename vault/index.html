@@ -26,12 +26,32 @@
           </select>
           <svg viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
         </span>
-        <span class="tag">Synthetic · not a patient</span>
+        <span class="tag" id="case-tag">Synthetic · not a patient</span>
         <p class="case-sum" id="case-summary"></p>
+        <button type="button" class="jump" id="jump-intake">Import a report</button>
       </div>
       <ul class="facts" id="facts" aria-label="Confirmed facts"></ul>
     </section>
-    <section class="intake" aria-label="Import a report">
+    <section class="screening" aria-label="Screening">
+      <div class="s-head">
+        <span class="lab">Screening against center offers</span>
+        <span id="receipt" class="receipt"></span>
+      </div>
+      <section id="summary" class="summary" aria-live="polite"></section>
+      <article id="finding" class="finding" aria-live="polite"></article>
+      <table class="ledger" id="ledger">
+        <thead><tr>
+          <th class="num lab" scope="col">No.</th><th class="w-verdict lab" scope="col">Screening result</th><th class="lab" scope="col">Study</th>
+          <th class="w-r lab" scope="col">Report</th><th class="w-p lab" scope="col">Protocol</th><th class="w-n lab" scope="col">Run</th><th class="w-u lab" scope="col">Not checked</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="export-row">
+        <button id="export" type="button" class="btn quiet">Export physician dossier</button>
+        <p id="export-note" class="export-note" aria-live="polite"></p>
+      </div>
+    </section>
+    <section class="intake" id="intake" aria-label="Import a report" tabindex="-1">
       <div class="slot" id="slot">
         <label class="drop" id="drop">
           <input id="file" type="file" accept="application/pdf" multiple>
@@ -49,23 +69,6 @@
         </div>
       </div>
       <div id="intake-result" class="intake-panel" aria-live="polite"></div>
-    </section>
-    <section class="screening" aria-label="Screening">
-      <div class="s-head">
-        <span class="lab">Screening against center offers</span>
-        <span id="receipt" class="receipt"></span>
-        <button id="export" type="button" class="btn quiet">Export physician dossier</button>
-      </div>
-      <p id="export-note" class="export-note" aria-live="polite"></p>
-      <section id="summary" class="summary" aria-live="polite"></section>
-      <article id="finding" class="finding" aria-live="polite"></article>
-      <table class="ledger" id="ledger">
-        <thead><tr>
-          <th class="num lab" scope="col">No.</th><th class="w-verdict lab" scope="col">Screening result</th><th class="lab" scope="col">Study</th>
-          <th class="w-r lab" scope="col">Report</th><th class="w-p lab" scope="col">Protocol</th><th class="w-n lab" scope="col">Run</th><th class="w-u lab" scope="col">Not checked</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
     </section>
     <footer class="vault-foot">
       <p>Research and nurse-navigator pre-screening. Your oncology team confirms eligibility.</p>
