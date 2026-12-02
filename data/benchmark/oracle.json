@@ -1,0 +1,3466 @@
+{
+ "version": "2026-12-02",
+ "method": "Two independent reviewers (A and B) labelled all 165 pairs blind to both arms, using the written protocol both arms are judged against. They agreed on 163 of 165. The 2 disagreements were adjudicated by the builder from the clause text and protocol rule 1, before any arm output was read. Reviewers are not clinicians.",
+ "protocol": "LABELLING PROTOCOL (identical to the rules both benchmark arms are judged against)\nThree labels: \"conflict\" = Documented criterion conflict; \"unknown\" = Needs oncologist check; \"clear\" = No conflict in checks run.\nFields in scope: age and sex; ECOG performance status; absolute neutrophil count, platelets, hemoglobin; total bilirubin, AST, ALT and serum creatinine (each with its upper limit of normal); creatinine clearance and eGFR, each with the method that produced it; the genes on the tested panel and the alterations detected in them; systemic anti-cancer therapy history: agent, drug classes, setting, start and end dates, outcome, whether investigational, and whether the history is confirmed complete; the planned start date, used for registration, enrollment, randomization and first dose alike.\n1. A criterion is in scope only if it bears on one of the fields in scope. Criteria about anything else (diagnosis, stage, histology, measurable disease, organ systems not listed, imaging, consent, contraception, pregnancy, infections, comorbidities, radiotherapy, surgery, steroids, vaccines, life expectancy) are not checked and do not by themselves make the result 'Needs oncologist check'.\n2. Compare numbers exactly. Never round across a threshold. Convert only exact unit equivalents (g/L to g/dL, cells/µL or /mm³ to ×10⁹/L, ×10³/µL to ×10⁹/L). A multiple of ULN uses the profile's own ULN for that value.\n3. Creatinine clearance and eGFR are different measures. A clause that needs one is not met by the other. A clause that names a method (Cockcroft-Gault, CKD-EPI, MDRD, 24-hour urine) is met only by a value produced that way; 'calculated' accepts Cockcroft-Gault.\n4. If an in-scope criterion needs a field the profile lacks, or a gene that is not on the tested panel, that criterion cannot be decided.\n5. If the therapy history is not confirmed complete, the absence of a therapy is not evidence that it was never given.\n6. If a value fails the main limit but an exception, alternative limit or investigator discretion could still allow it, and the profile does not settle that exception (for example Gilbert's syndrome, liver metastases, bone marrow involvement), the criterion cannot be decided. If it fails every allowed limit, it is a conflict.\n7. If a criterion differs by cohort, arm or part and the cohort is not given, it is a conflict only if the profile fails every cohort's version, met only if it meets every version, and otherwise cannot be decided.\n8. 'Within N days (or weeks) before X' means the last dose falls inside the window when (X minus the last dose end date) is less than N days. All anchors use the planned start date. 'Or 5 half-lives, whichever is shorter/longer' cannot be decided when the half-life matters and is not given.\n9. Procedural timing for when labs or ECOG must be measured does not by itself make a criterion undecidable; judge the documented value.\n10. Pair verdict: 'Documented criterion conflict' if at least one in-scope criterion is definitely not met (an inclusion unmet or an exclusion triggered). Otherwise 'Needs oncologist check' if at least one in-scope criterion cannot be decided. Otherwise 'No conflict in checks run'.\nStress pairs: For a stress pair, judge only the quoted criterion, reading the rest of the record for context.\n",
+ "agreement": {
+  "pairs": 165,
+  "agreed": 163,
+  "adjudicated": [
+   "NCT07237594-P2",
+   "NCT07237594-P3"
+  ]
+ },
+ "tally": {
+  "main": {
+   "conflict": 98,
+   "unknown": 31,
+   "clear": 21
+  },
+  "stress": {
+   "clear": 5,
+   "conflict": 6,
+   "unknown": 4
+  }
+ },
+ "labels": {
+  "NCT06807632-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "after initial treatment with a platinum doublet regimen in combination with atezolizumab for 4 cycles",
+     "Must be able to begin therapy within 4 weeks of completing the fourth cycle"
+    ],
+    "note": "Complete history (docetaxel, osimertinib, pembrolizumab) has no platinum doublet or atezolizumab; last therapy ended 2026-10-10, 67 days before start. CrCl by Cockcroft-Gault missing (only eGFR)."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "after initial treatment with a platinum doublet regimen in combination with atezolizumab for 4 cycles"
+    ],
+    "note": "Complete history has docetaxel, osimertinib, pembrolizumab only: no platinum doublet, no atezolizumab. Separately, Cockcroft-Gault creatinine clearance is missing (only CKD-EPI eGFR), which alone would be undecidable."
+   }
+  },
+  "NCT06807632-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status 0 or 1",
+     "Creatinine clearance ≥ 30 mL/min as calculated using the Cockcroft-Gault equation"
+    ],
+    "note": "ECOG 2. Cockcroft-Gault CrCl 19 < 30. Complete history is empty, so no required platinum plus atezolizumab induction."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status 0 or 1",
+     "Creatinine clearance ≥ 30 mL/min as calculated using the Cockcroft-Gault equation",
+     "after initial treatment with a platinum doublet regimen in combination with atezolizumab for 4 cycles"
+    ],
+    "note": "ECOG 2. Cockcroft-Gault clearance 19 < 30 mL/min. Complete history is empty, so no platinum plus atezolizumab."
+   }
+  },
+  "NCT06807632-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Absolute neutrophil count (ANC) ≥ 1.5 x 10^9/L",
+     "Hemoglobin ≥ 9 g/dL"
+    ],
+    "note": "ANC 0.83 < 1.5; hemoglobin 7.6 < 9 g/dL. CrCl not given (eGFR only); history incomplete."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Absolute neutrophil count (ANC) ≥ 1.5 x 10\\^9/L (1500/µL)",
+     "Hemoglobin ≥ 9 g/dL"
+    ],
+    "note": "ANC 0.83 < 1.5. Hemoglobin 7.6 < 9 g/dL. No exception offered for either."
+   }
+  },
+  "NCT07739966-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status (PS) of 0 or 1"
+    ],
+    "note": "ECOG 2. Also fails every substudy's prior-therapy version: prior advanced-setting therapy rules out Substudy 1; ALK fusion never treated with ALK-targeted therapy for Substudy 2."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status (PS) of 0 or 1"
+    ],
+    "note": "ECOG 2 fails the main-trial criterion that applies to every substudy."
+   }
+  },
+  "NCT07739966-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Has adequate organ function.",
+     "Participants must not have received prior systemic therapy for locally advanced unresectable or metastatic NSCLC.",
+     "Part 2 only: Participants must have received only 1 or 2 prior lines"
+    ],
+    "note": "ECOG 0, age 70. Organ function has no thresholds (ANC, bilirubin missing). Substudy unknown: no advanced-line therapy meets Substudy 1 but fails Substudy 2 Part 2 (0 lines)."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Participants must not have received prior systemic therapy for locally advanced unresectable or metastatic NSCLC.",
+     "Part 2 only: Participants must have received only 1 or 2 prior lines of anticancer therapy for the advanced disease setting.",
+     "Has adequate organ function."
+    ],
+    "note": "Age 70, ECOG 0 pass. Substudy not given: neoadjuvant/adjuvant platinum and pembrolizumab fit Substudy 1 and Substudy 2 non-AGA, but zero advanced-setting lines fails Part 2. Organ-function limits unstated; ANC, bilirubin missing."
+   }
+  },
+  "NCT07739966-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status (PS) of 0 or 1"
+    ],
+    "note": "ECOG 3."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status (PS) of 0 or 1"
+    ],
+    "note": "ECOG 3 fails the main-trial criterion."
+   }
+  },
+  "NCT07465757-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Prior treatment with one platinum-based chemotherapy and an anti-PD-1/PD-L1 immunotherapy"
+    ],
+    "note": "Complete history: osimertinib and pembrolizumab only; no platinum-based chemotherapy."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Prior treatment with one platinum-based chemotherapy and an anti-PD-1/PD-L1 immunotherapy"
+    ],
+    "note": "Complete history is osimertinib and pembrolizumab: no platinum-based chemotherapy."
+   }
+  },
+  "NCT07465757-P2": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 32. Complete history: carboplatin+pemetrexed and pembrolizumab = 2 regimens, within limit of 2. No Aurora kinase agent."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 32 ≥ 18. Carboplatin-pemetrexed plus pembrolizumab, two regimens total, complete history, no aurora kinase agent. No lab or ECOG limits in the text."
+   }
+  },
+  "NCT07465757-P3": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 67. Complete history: carboplatin+pemetrexed and pembrolizumab = 2 regimens. No Aurora kinase agent. No lab criteria stated, so CrCl 28 is not checked."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 67 ≥ 18. Carboplatin-pemetrexed plus pembrolizumab, two regimens total, complete history, no aurora kinase agent. No lab limits in the text, so clearance 28 is not tested."
+   }
+  },
+  "NCT07509034-P1": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "has recurred following or is refractory to first-line therapy",
+     ">=14 days since the last dose of standard myelosuppressive chemotherapy",
+     ">= 2 weeks or 5 half-lives of the investigational product (whichever is shorter) since any investigational treatment"
+    ],
+    "note": "Labs, ECOG 1, age 40 all met (creatinine 0.81 <= 1.8). History incomplete with no items: prior first-line therapy and washouts cannot be confirmed."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "that has recurred following or is refractory to first-line therapy",
+     "\\>=14 days since the last dose of standard myelosuppressive chemotherapy.",
+     "\\>= 2 weeks since Anti-PD-1 monoclonal antibody therapy.",
+     "Prior gene therapy using an integrating vector"
+    ],
+    "note": "All labs and ECOG pass (AST 30 < 120, bilirubin 0.6 ≤ 2.4, creatinine 0.81 ≤ 1.8, ANC 5300, platelets 202000). History empty but not confirmed complete, so prior-therapy and washout criteria are undecidable."
+   }
+  },
+  "NCT07509034-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Absolute Neutrophil Count (ANC) >= 750/mcL"
+    ],
+    "note": "ANC 0.66 x10^9/L = 660/mcL < 750. AST 88 < 120 (3x40) met; ALT, platelets, bilirubin missing. SYN-2048 ended 26 days before start, washout met."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Absolute Neutrophil Count (ANC) \\>= 750/mcL."
+    ],
+    "note": "ANC 0.66 ×10⁹/L = 660/mcL < 750. Platelets, ALT, bilirubin missing would be undecidable; AST 88 = 2.2×ULN passes."
+   }
+  },
+  "NCT07509034-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group Performance Status (ECOG PS) 0-2."
+    ],
+    "note": "ECOG 3. ANC 0.79 = 790/mcL >= 750 met. Chemotherapy ended 2026-11-07, 39 days before start."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group Performance Status (ECOG PS) 0-2."
+    ],
+    "note": "ECOG 3. ANC 790/mcL passes the 750 limit; chemotherapy ended 39 days before start."
+   }
+  },
+  "NCT07332858-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Age between 18 and 75 years (inclusive)",
+     "Participation in another interventional clinical study within 3 months prior to enrollment"
+    ],
+    "note": "Age 81 > 75. Investigational SYN-2048 ended 2026-12-06, 10 days before start, inside 3 months."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Age between 18 and 75 years (inclusive)",
+     "Participation in another interventional clinical study within 3 months prior to enrollment"
+    ],
+    "note": "Age 81 > 75. Investigational agent ended 2026-12-06, 10 days before the 2026-12-16 start."
+   }
+  },
+  "NCT07332858-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Participants enrolled in P2 must have received first-line systemic anticancer therapy",
+     "The most recent systemic anticancer regimen must have been administered for at least one treatment cycle",
+     "Participation in another interventional clinical study within 3 months prior to enrollment"
+    ],
+    "note": "Age 70, ECOG 1 met. History incomplete: cannot confirm most recent regimen (part P2, cohort unknown) or absence of interventional study participation in last 3 months."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Participation in another interventional clinical study within 3 months prior to enrollment"
+    ],
+    "note": "Age 70, ECOG 1 pass; osimertinib for 7 months satisfies prior first-line therapy. History not confirmed complete, so no recent investigational study cannot be assumed."
+   }
+  },
+  "NCT07332858-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Age between 18 and 75 years (inclusive)"
+    ],
+    "note": "Age 79 > 75."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Age between 18 and 75 years (inclusive)"
+    ],
+    "note": "Age 79 > 75."
+   }
+  },
+  "NCT07680764-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "no prior systemic anti-cancer therapy given as primary therapy for advanced or metastatic disease",
+     "must not have prior treatment with immuno-oncology therapies"
+    ],
+    "note": "Carboplatin+pemetrexed and pembrolizumab given in metastatic setting; pembrolizumab is immuno-oncology therapy."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Participants must not have prior treatment with immuno-oncology therapies.",
+     "Participants must have no prior systemic anti-cancer therapy given as primary therapy for advanced or metastatic disease."
+    ],
+    "note": "Pembrolizumab given in the metastatic setting until 2026-12-09, plus metastatic carboplatin-pemetrexed."
+   }
+  },
+  "NCT07680764-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group Performance Status of 0 or 1"
+    ],
+    "note": "ECOG 3."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Participants must have an Eastern Cooperative Oncology Group Performance Status of 0 or 1."
+    ],
+    "note": "ECOG 3."
+   }
+  },
+  "NCT07680764-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group Performance Status of 0 or 1"
+    ],
+    "note": "ECOG 3."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Participants must have an Eastern Cooperative Oncology Group Performance Status of 0 or 1."
+    ],
+    "note": "ECOG 3."
+   }
+  },
+  "NCT07739199-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior systemic therapy"
+    ],
+    "note": "Complete history: neoadjuvant carboplatin+pemetrexed is prior systemic therapy. Exclusion is not limited by setting."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior systemic therapy;"
+    ],
+    "note": "Carboplatin-pemetrexed given January to August 2026. The exclusion has no setting or time limit."
+   }
+  },
+  "NCT07739199-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior systemic therapy",
+     "Prior treatment with agents targeting the mechanism of tumor immune action"
+    ],
+    "note": "Prior pembrolizumab, carboplatin+pemetrexed and osimertinib. EGFR not on panel."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior systemic therapy;",
+     "Prior treatment with agents targeting the mechanism of tumor immune action;"
+    ],
+    "note": "Three prior systemic therapies including pembrolizumab. EGFR is not on the tested panel, which alone would be undecidable."
+   }
+  },
+  "NCT07739199-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior systemic therapy",
+     "Prior treatment with agents targeting the mechanism of tumor immune action"
+    ],
+    "note": "Prior osimertinib and pembrolizumab."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior systemic therapy;",
+     "Prior treatment with agents targeting the mechanism of tumor immune action;"
+    ],
+    "note": "Prior osimertinib and pembrolizumab."
+   }
+  },
+  "NCT05099172-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Documented activating EGFR and/or HER2 mutation",
+     "Platelets ≥ 100 × 10^9 cells/L"
+    ],
+    "note": "EGFR and ERBB2 tested, nothing detected. Platelets 95 < 100."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Platelets ≥ 100 × 10\\^9 cells/L.",
+     "Documented activating EGFR and/or HER2 mutation"
+    ],
+    "note": "Platelets 95 < 100. EGFR and ERBB2 both tested with nothing detected. MDRD eGFR and bilirubin missing would be undecidable."
+   }
+  },
+  "NCT05099172-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Documented activating EGFR and/or HER2 mutation"
+    ],
+    "note": "EGFR and ERBB2 tested, nothing detected. Bilirubin 3.5 = 2.92x ULN, over 1.5x but within the 3x Gilbert/liver-metastasis limit."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Documented activating EGFR and/or HER2 mutation"
+    ],
+    "note": "EGFR and ERBB2 both tested, nothing detected. Bilirubin 3.5/1.2 = 2.92×ULN sits between 1.5 and 3 (Gilbert unsettled) and MDRD eGFR is missing: both undecidable only."
+   }
+  },
+  "NCT05099172-P3": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Absolute neutrophil count ≥ 1.5 ×10^9 cells/L",
+     "Estimated glomerular filtration rate (eGFR) > 50 mL/min per 1.73 m^2 according to the Modification of Diet in renal Disease Study Group (MDRD) formula",
+     "Documented disease progression after treatment with at least one prior systemic therapy for advanced disease"
+    ],
+    "note": "EGFR exon19del, ECOG 1, Hb, platelets, liver tests met. ANC and MDRD eGFR missing. No prior therapy: fails main rule, meets Groups F/H/I; group unknown."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Absolute neutrophil count ≥ 1.5 ×10\\^9 cells/L.",
+     "Estimated glomerular filtration rate (eGFR) \\> 50 mL/min per 1.73 m\\^2 according to the Modification of Diet in renal Disease Study Group (MDRD) formula.",
+     "Documented disease progression after treatment with at least one prior systemic therapy for advanced disease."
+    ],
+    "note": "EGFR exon19del, ECOG 1, platelets 187, hemoglobin 11, bilirubin 0.75×ULN pass. ANC and MDRD eGFR missing. No prior therapy fails most groups but fits Groups F, H, I; group not given."
+   }
+  },
+  "NCT07739186-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Evidence suggesting the presence of EGFR-sensitive mutations",
+     "Patients who have received prior systemic therapy"
+    ],
+    "note": "EGFR exon19del detected. Prior docetaxel and osimertinib."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior systemic therapy;",
+     "Evidence suggesting the presence of EGFR-sensitive mutations, etc.;"
+    ],
+    "note": "Prior docetaxel and osimertinib. EGFR exon19del detected."
+   }
+  },
+  "NCT07739186-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status score of 0 or 1"
+    ],
+    "note": "ECOG 2."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status score of 0 or 1;"
+    ],
+    "note": "ECOG 2."
+   }
+  },
+  "NCT07739186-P3": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Organ function levels must meet the required criteria"
+    ],
+    "note": "Age 84, ECOG 1, no prior therapy, EGFR negative. Organ function clause gives no thresholds, so platelets 42 cannot be judged against a limit."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Organ function levels must meet the required criteria;",
+     "Evidence suggesting the presence of EGFR-sensitive mutations, etc.;"
+    ],
+    "note": "Age 84, ECOG 1, no prior therapy, EGFR negative all pass. Platelets 42 is low but the text gives no organ-function limits, and 'etc.' leaves other alterations open (BRAF untested)."
+   }
+  },
+  "NCT07947043-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Platelet (PLT) ≥ 100×10⁹/L"
+    ],
+    "note": "Platelets 57 < 100."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Platelet (PLT) ≥ 100×10⁹/L"
+    ],
+    "note": "Platelets 57 < 100. Last systemic therapy ended 94 days before start, outside the 4-week window."
+   }
+  },
+  "NCT07947043-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Total bilirubin (TBIL) ≤ 1.5×ULN",
+     "For patients with a history of Gilbert's syndrome or suspected of having the disease, TBIL must be ≤ 3×ULN"
+    ],
+    "note": "Bilirubin 1.9 > 1.8 (1.5x1.2) but <= 3.6 Gilbert limit; Gilbert status not given. Hb 9 g/dL = 90 g/L met; other labs, age, ECOG met."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Total bilirubin (TBIL) ≤ 1.5×ULN",
+     "For patients with a history of Gilbert's syndrome or suspected of having the disease, TBIL must be ≤ 3×ULN."
+    ],
+    "note": "Bilirubin 1.9/1.2 = 1.58×ULN: above 1.5, below the Gilbert limit of 3, Gilbert status not given. Hemoglobin 9.0 g/dL = 90 g/L passes exactly; other values pass."
+   }
+  },
+  "NCT07947043-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status score of 0-1",
+     "Absolute neutrophil count (ANC) ≥ 1.5×10⁹/L",
+     "Hemoglobin (HGB) ≥ 90g/L"
+    ],
+    "note": "ECOG 3. ANC 1.2 < 1.5. Hemoglobin 7.7 g/dL = 77 g/L < 90."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status score of 0-1.",
+     "Absolute neutrophil count (ANC) ≥ 1.5×10⁹/L",
+     "Hemoglobin (HGB) ≥ 90g/L"
+    ],
+    "note": "ECOG 3. ANC 1.2 < 1.5. Hemoglobin 7.7 g/dL = 77 g/L < 90."
+   }
+  },
+  "NCT07861932-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Documented activating PIK3CA mutation"
+    ],
+    "note": "PIK3CA is on the tested panel and nothing was detected, so the required activating PIK3CA mutation is absent."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Documented activating PIK3CA mutation"
+    ],
+    "note": "PIK3CA is on the tested panel and nothing was detected, so the required PIK3CA mutation is absent. ECOG 0 is fine."
+   }
+  },
+  "NCT07861932-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Documented activating PIK3CA mutation"
+    ],
+    "note": "PIK3CA tested; only BRCA2 pathogenic variant detected. No activating PIK3CA mutation."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Documented activating PIK3CA mutation"
+    ],
+    "note": "PIK3CA tested, only BRCA2 detected, so no PIK3CA mutation. ECOG 0 is fine."
+   }
+  },
+  "NCT07861932-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Documented activating PIK3CA mutation"
+    ],
+    "note": "PIK3CA tested; only BRCA2 pathogenic variant detected. No activating PIK3CA mutation."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Documented activating PIK3CA mutation"
+    ],
+    "note": "PIK3CA tested, only BRCA2 detected, so no PIK3CA mutation. ECOG 0 is fine."
+   }
+  },
+  "NCT07697443-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Aged 18 to 75 years"
+    ],
+    "note": "Age 80 exceeds the 75-year upper limit."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Aged 18 to 75 years at the time of informed consent signature"
+    ],
+    "note": "Age 80 is above the 75 limit. Last therapy ended 2026-09-28, 79 days before start, so washout is fine."
+   }
+  },
+  "NCT07697443-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Laboratory test results meet the criteria specified in the protocol"
+    ],
+    "note": "Age 50, ECOG 1 met. Last therapy paclitaxel ended 2026-10-11, 66 days before start (>21). Lab thresholds not stated in text, so cannot be decided."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "anti-cancer therapy within 3 weeks before first dose or still within the drug's washout period",
+     "Participation in and use of another investigational anti-tumor drug within 4 weeks before first dose",
+     "Laboratory test results meet the criteria specified in the protocol"
+    ],
+    "note": "Age 50, ECOG 1 pass. Last documented dose 66 days before start, but history is not confirmed complete, so washout cannot be confirmed. Lab thresholds are not stated."
+   }
+  },
+  "NCT07697443-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "anti-cancer therapy within 3 weeks before first dose"
+    ],
+    "note": "Trastuzumab deruxtecan ended 2026-11-29; 17 days before 2026-12-16 start, less than 21 days."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "anti-cancer therapy within 3 weeks before first dose or still within the drug's washout period"
+    ],
+    "note": "Trastuzumab deruxtecan ended 2026-11-29; start 2026-12-16 is 17 days later, under 21 days."
+   }
+  },
+  "NCT06598046-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "Allow (new) adjuvant therapy to have recurrence and metastasis after stopping using Utterone and/or Capecitabine for more than one year, or stop taking drugs for non-progressive reasons in the rescue stage"
+    ],
+    "note": "Prior capecitabine was metastatic and stopped for progression, neither allowed scenario. Labs all pass (AST 54 <= 100; CrCl 117). Garbled translation makes wording ambiguous."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "Allow (new) adjuvant therapy to have recurrence and metastasis after stopping using Utterone and/or Capecitabine for more than one year, or stop taking drugs for non-progressive reasons in the rescue stage"
+    ],
+    "note": "Capecitabine in the metastatic setting stopped for progression, outside both allowed routes. Garbled permissive wording. All labs, ECOG, taxane history and 121-day washout pass; AST 54 <= 100."
+   }
+  },
+  "NCT06598046-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Aspartate aminotransferase (SGOT/AST)≤2.5× upper limit of normal value (ULN)",
+     "Creatinine clearance rate (Ccr)≥60ml/min",
+     "previously received at least one taxane and/or one anthracycline"
+    ],
+    "note": "AST missing; only eGFR given, no CrCl; history incomplete and empty so prior taxane/anthracycline unknown. Other labs pass (ALT 54 <= 100, bili 1 <= 1.8)."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Aspartate aminotransferase (SGOT/AST)≤2.5× upper limit of normal value (ULN)",
+     "Creatinine clearance rate (Ccr)≥60ml/min",
+     "Patients who have previously received at least one taxane and/or one anthracycline antibiotic",
+     "Received chemotherapy, major surgery, targeted therapy or immunotherapy within 2 weeks before joining the group"
+    ],
+    "note": "AST missing; only eGFR given, no creatinine clearance; history empty but not confirmed complete, so prior taxane and washout cannot be decided. Other values pass (ALT 54 <= 100)."
+   }
+  },
+  "NCT06598046-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "neutrophil count (ANC) ≥ 1.5× 109/L",
+     "Received chemotherapy ... within 2 weeks before joining the group",
+     "previously received at least one taxane and/or one anthracycline"
+    ],
+    "note": "ANC 1.4 < 1.5. Capecitabine ended 2026-12-11, 5 days before start. Complete history has no taxane or anthracycline."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "neutrophil count (ANC) ≥ 1.5× 109/L",
+     "Received chemotherapy, major surgery, targeted therapy or immunotherapy within 2 weeks before joining the group",
+     "Patients who have previously received at least one taxane and/or one anthracycline antibiotic"
+    ],
+    "note": "ANC 1.4 < 1.5. Capecitabine ended 2026-12-11, 5 days before start (< 14). Complete history has no taxane or anthracycline."
+   }
+  },
+  "NCT07401381-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "completed at least 5 years of endocrine therapy, at least 2 years of which were with letrozole"
+    ],
+    "note": "Complete history shows only adjuvant paclitaxel; no endocrine therapy, so neither the 5-year nor 4-year letrozole route is met."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "who have completed at least 5 years of endocrine therapy, at least 2 years of which were with letrozole"
+    ],
+    "note": "Complete history shows only paclitaxel: no endocrine therapy, no letrozole, so neither the 5-year nor the 4-year route is met."
+   }
+  },
+  "NCT07401381-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "completed at least 5 years of endocrine therapy, at least 2 years of which were with letrozole"
+    ],
+    "note": "Complete history shows only trastuzumab deruxtecan; no endocrine or letrozole therapy."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "who have completed at least 5 years of endocrine therapy, at least 2 years of which were with letrozole"
+    ],
+    "note": "Complete history shows only trastuzumab deruxtecan: no endocrine therapy or letrozole."
+   }
+  },
+  "NCT07401381-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "completed at least 5 years of endocrine therapy, at least 2 years of which were with letrozole"
+    ],
+    "note": "History confirmed complete and empty; no endocrine therapy at all."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "who have completed at least 5 years of endocrine therapy, at least 2 years of which were with letrozole"
+    ],
+    "note": "Complete history is empty: no endocrine therapy or letrozole."
+   }
+  },
+  "NCT07825454-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Currently receiving adjuvant aromatase inhibitor therapy (anastrozole, letrozole or exemestane) for ≥ 4 weeks prior to enrollment"
+    ],
+    "note": "Complete history has only metastatic trastuzumab deruxtecan; no aromatase inhibitor. ANC also missing."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Currently receiving adjuvant aromatase inhibitor therapy (anastrozole, letrozole or exemestane) for ≥ 4 weeks prior to enrollment"
+    ],
+    "note": "Complete history has only trastuzumab deruxtecan, no aromatase inhibitor. ANC is also missing; platelets 100 meets >= 100."
+   }
+  },
+  "NCT07825454-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Currently receiving adjuvant aromatase inhibitor therapy",
+     "Hemoglobin ≥11.0 g/dL"
+    ],
+    "note": "Hb 10.9 < 11.0. Only letrozole was metastatic, ended 2026-04-07; not current adjuvant AI. Creatinine 1.63 <= 1.8 passes."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Hemoglobin ≥11.0 g/dL",
+     "Currently receiving adjuvant aromatase inhibitor therapy (anastrozole, letrozole or exemestane) for ≥ 4 weeks prior to enrollment"
+    ],
+    "note": "Hemoglobin 10.9 < 11.0. Only letrozole was metastatic, with palbociclib, ended 2026-04-07, so no current adjuvant AI. Creatinine 1.63 <= 1.8 passes."
+   }
+  },
+  "NCT07825454-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Currently receiving adjuvant aromatase inhibitor therapy"
+    ],
+    "note": "Complete history has only metastatic capecitabine; no aromatase inhibitor. Labs pass (Hb 11.2, eGFR 112)."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Currently receiving adjuvant aromatase inhibitor therapy (anastrozole, letrozole or exemestane) for ≥ 4 weeks prior to enrollment"
+    ],
+    "note": "Complete history has only capecitabine, no aromatase inhibitor. Labs pass (Hb 11.2, eGFR 112)."
+   }
+  },
+  "NCT07955909-P1": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Only in-scope criteria are age >18 and <80 (39) and ECOG 0-1 (1); both met."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "The age is greater than 18 years old and less than 80 years old.",
+     "ECOG performance status 0-1."
+    ],
+    "note": "Age 39 and ECOG 1 pass. No lab or prior-therapy criteria in the text; metastases and planned chemotherapy are out of scope."
+   }
+  },
+  "NCT07955909-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status 0-1"
+    ],
+    "note": "ECOG 3 exceeds 0-1."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status 0-1."
+    ],
+    "note": "ECOG 3 is outside 0-1."
+   }
+  },
+  "NCT07955909-P3": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 38 within >18 and <80; ECOG 1 within 0-1. No other in-scope criteria."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "The age is greater than 18 years old and less than 80 years old.",
+     "ECOG performance status 0-1."
+    ],
+    "note": "Age 38 and ECOG 1 pass. No lab or prior-therapy criteria in the text."
+   }
+  },
+  "NCT07962630-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status of 0 or 1",
+     "Chemotherapy, targeted therapy, or radiation therapy within the previous 12 months"
+    ],
+    "note": "ECOG 2. Capecitabine ended 2026-11-25, within 12 months; also not previously untreated."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status of 0 or 1",
+     "Chemotherapy, targeted therapy, or radiation therapy within the previous 12 months.",
+     "previously untreated"
+    ],
+    "note": "ECOG 2. Capecitabine ended 2026-11-25, 21 days before start, inside 12 months; patient is not previously untreated."
+   }
+  },
+  "NCT07962630-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status of 0 or 1",
+     "Chemotherapy, targeted therapy, or radiation therapy within the previous 12 months"
+    ],
+    "note": "ECOG 2. Paclitaxel ended 2026-10-26, within 12 months."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status of 0 or 1",
+     "Chemotherapy, targeted therapy, or radiation therapy within the previous 12 months.",
+     "previously untreated"
+    ],
+    "note": "ECOG 2. Paclitaxel ended 2026-10-26, 51 days before start, inside 12 months; not previously untreated."
+   }
+  },
+  "NCT07962630-P3": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Adequate organ function."
+    ],
+    "note": "Female 68, ECOG 1, complete empty history (untreated, no checkpoint inhibitor). Organ function thresholds undefined, so cannot judge AST 90 or CrCl 48."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Adequate organ function."
+    ],
+    "note": "Female 68, ECOG 1, complete empty history all pass. Organ function has no stated thresholds, so AST 90 (2.25x ULN) and CrCl 48 cannot be judged."
+   }
+  },
+  "NCT07405801-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "must not have received any prior systemic therapy for locally advanced unresectable or metastatic breast cancer"
+    ],
+    "note": "Received metastatic palbociclib + letrozole and paclitaxel."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Participants must not have received any prior systemic therapy for locally advanced unresectable or metastatic breast cancer (mBC)"
+    ],
+    "note": "Palbociclib + letrozole and paclitaxel were both given in the metastatic setting. PIK3CA tested and not mutated; chr8p loss is not on the panel."
+   }
+  },
+  "NCT07405801-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "must have progressed during adjuvant endocrine-based treatment or within 12 months after completing adjuvant endocrine-based therapy"
+    ],
+    "note": "History confirmed complete and empty; no adjuvant endocrine therapy, so the required progression on adjuvant ET cannot have occurred."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "must have progressed during adjuvant endocrine-based treatment or within 12 months after completing adjuvant endocrine-based therapy with an aromatase inhibitor or tamoxifen"
+    ],
+    "note": "Complete history is empty, so there was no adjuvant endocrine therapy to progress on or after."
+   }
+  },
+  "NCT07405801-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "must not have received any prior systemic therapy for locally advanced unresectable or metastatic breast cancer"
+    ],
+    "note": "Received metastatic palbociclib + letrozole (2025-11-13 to 2026-08-27)."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Participants must not have received any prior systemic therapy for locally advanced unresectable or metastatic breast cancer (mBC)"
+    ],
+    "note": "Palbociclib + letrozole was given in the metastatic setting; no adjuvant endocrine therapy either."
+   }
+  },
+  "NCT06993844-P1": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Tumor harboring an activating PIK3CA mutation",
+     "must have received at least 1 prior CDK4/6 inhibitor and at least 1 prior anti-estrogen therapy"
+    ],
+    "note": "PIK3CA not on panel. Part unknown: Parts B/C need CDK4/6i, none in complete history. ECOG 1; capecitabine ended 45 days before start."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Tumor harboring an activating PIK3CA mutation detected in either tumor tissue or ctDNA.",
+     "must have received at least 1 prior CDK4/6 inhibitor and at least 1 prior anti-estrogen therapy",
+     "Adequate organ function."
+    ],
+    "note": "PIK3CA is not on the tested panel. Parts B and C need prior CDK4/6 and anti-estrogen (absent), Part A does not, part not given. ECOG 1 and 45-day washout pass."
+   }
+  },
+  "NCT06993844-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "An ECOG performance status score of 0 or 1",
+     "Tumor harboring an activating PIK3CA mutation"
+    ],
+    "note": "ECOG 2. PIK3CA tested, only ERBB2 amplification detected."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "An ECOG performance status score of 0 or 1.",
+     "Tumor harboring an activating PIK3CA mutation detected in either tumor tissue or ctDNA."
+    ],
+    "note": "ECOG 2. PIK3CA was tested and only ERBB2 amplification was detected."
+   }
+  },
+  "NCT06993844-P3": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Tumor harboring an activating PIK3CA mutation",
+     "must have received at least 1 prior CDK4/6 inhibitor and at least 1 prior anti-estrogen therapy"
+    ],
+    "note": "PIK3CA not on panel. Part unknown; no CDK4/6i or anti-estrogen in complete history fails only Parts B/C. ECOG 1; last therapy ended 50 days before start."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Tumor harboring an activating PIK3CA mutation detected in either tumor tissue or ctDNA.",
+     "must have received at least 1 prior CDK4/6 inhibitor and at least 1 prior anti-estrogen therapy",
+     "Adequate organ function."
+    ],
+    "note": "PIK3CA is not on the tested panel. Parts B and C requirement unmet, Part A has none, part not given. ECOG 1, prior progression, 50-day washout pass."
+   }
+  },
+  "NCT07541079-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group Performance (ECOG) Performance Status 0 or 1",
+     "Documented use of a prior adjuvant aromatase inhibitor (AI) ... for a total of ≥6 months"
+    ],
+    "note": "ECOG 2. History complete and empty, so no adjuvant AI."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group Performance (ECOG) Performance Status 0 or 1",
+     "Documented use of a prior adjuvant aromatase inhibitor (AI) (i.e., anastrozole, exemestane, or letrozole) for a total of ≥6 months"
+    ],
+    "note": "ECOG 2. Complete history is empty, so no adjuvant aromatase inhibitor."
+   }
+  },
+  "NCT07541079-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Documented use of a prior adjuvant aromatase inhibitor (AI) ... for a total of ≥6 months",
+     "Documented use of an adjuvant AI ... for the consecutive ≥3 months immediately prior to consent",
+     "Participation within 6 months before enrollment in any other clinical study involving an investigational adjuvant treatment"
+    ],
+    "note": "Recorded adjuvant letrozole only 68 days, ended 2026-10-16; history incomplete so other AI use undecidable. Investigational SYN-2048 within 6 months was metastatic, not adjuvant."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Documented use of a prior adjuvant aromatase inhibitor (AI) (i.e., anastrozole, exemestane, or letrozole) for a total of ≥6 months",
+     "Documented use of an adjuvant AI (i.e., anastrozole, exemestane, or letrozole) for the consecutive ≥3 months immediately prior to consent",
+     "Participation within 6 months before enrollment in any other clinical study involving an investigational adjuvant treatment including anti-cancer agents"
+    ],
+    "note": "Documented adjuvant letrozole is 68 days, but history is not confirmed complete. Investigational agent ended 24 days before start but in the metastatic setting, not adjuvant. ECOG 1 passes."
+   }
+  },
+  "NCT07541079-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group Performance (ECOG) Performance Status 0 or 1",
+     "Documented use of a prior adjuvant aromatase inhibitor (AI) ... for a total of ≥6 months"
+    ],
+    "note": "ECOG 2. History complete and empty, so no adjuvant AI."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group Performance (ECOG) Performance Status 0 or 1",
+     "Documented use of a prior adjuvant aromatase inhibitor (AI) (i.e., anastrozole, exemestane, or letrozole) for a total of ≥6 months"
+    ],
+    "note": "ECOG 2. Complete history is empty, so no adjuvant aromatase inhibitor."
+   }
+  },
+  "NCT06841159-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "AST or ALT > 2.5 ULN, or ALT and/or AST > 5 ULN in patients with liver metastasis"
+    ],
+    "note": "AST 202/40 = 5.05x ULN, above even the 5x liver-metastasis limit."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "AST or ALT \\> 2.5 ULN, or ALT and/or AST \\> 5 ULN in patients with liver metastasis"
+    ],
+    "note": "AST 202 with ULN 40 is 5.05x ULN, above both the 2.5x and the 5x liver-metastasis limit. Hb 95 g/L passes. Cockcroft-Gault clearance missing (eGFR only)."
+   }
+  },
+  "NCT06841159-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Cr > 1.5 ULN, or creatinine clearance< 50 mL/min"
+    ],
+    "note": "Creatinine 2.47/1.2 = 2.06x ULN > 1.5x; exclusion triggered despite CG CrCl 98."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Cr \\> 1.5 ULN, or creatinine clearance\\< 50 mL/min (calculated according to Cockcroft Gault formula)"
+    ],
+    "note": "Creatinine 2.47 with ULN 1.2 is 2.06x ULN, above 1.5x; exclusion is triggered by either limb even though clearance is 98. Hb 99 g/L passes."
+   }
+  },
+  "NCT06841159-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status 0-1."
+    ],
+    "note": "ECOG 3."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status 0-1"
+    ],
+    "note": "ECOG 3. Bilirubin 1.42x ULN and ALT 2.18x ULN pass; platelets missing."
+   }
+  },
+  "NCT05482893-P1": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Patients considered 3L with CRC",
+     "patients with 1L m/a PDAC"
+    ],
+    "note": "Two prior metastatic lines (FOLFIRI, FOLFOX): meets 3L/previously-treated parts, fails 1L/treatment-naive parts; part not given, so line criterion undecidable (rule 7). Labs normal."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Part C, substudy C2: patients with 1L m/a PDAC",
+     "Part C, substudy C5 and C7: Patients with CRC who are considered 3L",
+     "Adequate organ function confirmed at screening and within 72 hours of initiating treatment"
+    ],
+    "note": "Line-of-therapy requirement differs by part (1L, 2L, 3L) and part is not given; pretreated profile meets some, fails others. Organ-function limits are not stated. Age 66, ECOG 1 pass."
+   }
+  },
+  "NCT05482893-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Prior CLDN18.2 or CD47 targeting therapies, or SIRPα",
+     "Adequate organ function confirmed at screening"
+    ],
+    "note": "Investigational SYN-2048 target unknown. Organ function has no stated limits (platelets 54, AST 5.9x ULN, bilirubin 1.67x ULN). Part-dependent line criterion also undecidable."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Prior CLDN18.2 or CD47 targeting therapies, or SIRPα (signal regulatory protein alpha) targeting agents",
+     "Adequate organ function confirmed at screening and within 72 hours of initiating treatment",
+     "Part C, substudy C2: patients with 1L m/a PDAC"
+    ],
+    "note": "Investigational SYN-2048 has no stated target, so the CLDN18.2/CD47/SIRPa exclusion cannot be decided. Line of therapy varies by part. Platelets 54, AST 5.9x ULN but no numeric limits given."
+   }
+  },
+  "NCT05482893-P3": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Patients considered 3L with CRC",
+     "patients with 1L m/a PDAC"
+    ],
+    "note": "Two prior metastatic lines (bevacizumab, cetuximab): meets 3L parts, fails 1L/treatment-naive parts; part not given. Age 67, ECOG 1, labs normal."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Part C, substudy C2: patients with 1L m/a PDAC",
+     "Part C, substudy C5 and C7: Patients with CRC who are considered 3L",
+     "Adequate organ function confirmed at screening and within 72 hours of initiating treatment"
+    ],
+    "note": "Line-of-therapy requirement differs by part and part is not given; two prior therapies fit some parts, not 1L parts. Organ-function limits unstated (platelets 100, clearance 67). ECOG 1 passes."
+   }
+  },
+  "NCT06200831-P1": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 40 within 18-80; ECOG 1 (excluded only if >=3). No other in-scope criteria."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Age 18-80 years old",
+     "Eastern Cooperative Oncology Group (ECOG) Performance status ≥ 3"
+    ],
+    "note": "Age 40 within 18-80; ECOG 1 is below 3. No other in-scope criteria."
+   }
+  },
+  "NCT06200831-P2": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 31 within 18-80; ECOG 0. No other in-scope criteria."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Age 18-80 years old",
+     "Eastern Cooperative Oncology Group (ECOG) Performance status ≥ 3"
+    ],
+    "note": "Age 31 within 18-80; ECOG 0 is below 3. No lab or therapy criteria in the text."
+   }
+  },
+  "NCT06200831-P3": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 68 within 18-80; ECOG 1. No other in-scope criteria."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Age 18-80 years old",
+     "Eastern Cooperative Oncology Group (ECOG) Performance status ≥ 3"
+    ],
+    "note": "Age 68 within 18-80; ECOG 1 is below 3. No lab or therapy criteria in the text."
+   }
+  },
+  "NCT07166263-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Progressive disease or recurrence after receiving ≥ 2 lines of treatment."
+    ],
+    "note": "Complete history lists no prior therapy; 0 lines < 2."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Progressive disease or recurrence after receiving ≥ 2 lines of treatment"
+    ],
+    "note": "Therapy history is confirmed complete and empty: zero prior lines, fewer than 2. Age 53 and ECOG 0 pass."
+   }
+  },
+  "NCT07166263-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Progressive disease or recurrence after receiving ≥ 2 lines of treatment."
+    ],
+    "note": "Complete history: one line only (bevacizumab, stopped for toxicity); 1 < 2."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Progressive disease or recurrence after receiving ≥ 2 lines of treatment"
+    ],
+    "note": "Complete history shows one prior systemic therapy (bevacizumab, stopped for toxicity): at most 1 line, fewer than 2. Age and ECOG 1 pass."
+   }
+  },
+  "NCT07166263-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Progressive disease or recurrence after receiving ≥ 2 lines of treatment."
+    ],
+    "note": "Complete history lists no prior therapy; 0 lines < 2."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Progressive disease or recurrence after receiving ≥ 2 lines of treatment"
+    ],
+    "note": "Therapy history is confirmed complete and empty: zero prior lines, fewer than 2. Age 28 and ECOG 0 pass; no lab limits in the text."
+   }
+  },
+  "NCT07271355-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Aspartate aminotransferase (AST) ≤ 5 x ULN",
+     "Calculated creatinine clearance of ≥ 45 mL/min per 24-hour urine test or the Cockcroft-Gault formula"
+    ],
+    "note": "AST 239/40 = 5.975x ULN > 5; CG CrCl 23 < 45. Same limits in main and cross-over arms. No prior oxaliplatin either."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Aspartate aminotransferase (AST) ≤ 5 x ULN",
+     "Calculated creatinine clearance of ≥ 45 mL/min per 24-hour urine test or the Cockcroft-Gault formula",
+     "Completed at least 4 months (8 cycles) of first-line standard-of-care oxaliplatin-based systemic therapy without progression of disease"
+    ],
+    "note": "AST 239/40 = 5.98x ULN, above 5x. Cockcroft-Gault clearance 23, below 45. Complete history has no oxaliplatin therapy. ALT missing."
+   }
+  },
+  "NCT07271355-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "Progression on irinotecan",
+     "Completed at least 4 months (8 cycles) of first-line standard-of-care oxaliplatin-based systemic therapy"
+    ],
+    "note": "Main arm: progressed on FOLFIRI, no oxaliplatin ever (complete history). Cross-over arm needs progression on this study's control arm, impossible before registration."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Progression on irinotecan",
+     "Completed at least 4 months (8 cycles) of first-line standard-of-care oxaliplatin-based systemic therapy without progression of disease"
+    ],
+    "note": "FOLFIRI ended with progression, triggering the irinotecan exclusion. Complete history has no oxaliplatin regimen. Cockcroft-Gault clearance missing (eGFR only)."
+   }
+  },
+  "NCT07271355-P3": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "progressed on first-line standard-of-care oxaliplatin-based systemic therapy",
+     "Receipt of any second-line systemic chemotherapy"
+    ],
+    "note": "FOLFOX was adjuvant (progression), then metastatic cetuximab; unclear if adjuvant counts as first-line and whether cetuximab is second-line chemotherapy. Labs all pass."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Or progressed on first-line standard-of-care oxaliplatin-based systemic therapy",
+     "Receipt of any second-line systemic chemotherapy"
+    ],
+    "note": "FOLFOX progressed but was adjuvant, so first-line status is unclear; later cetuximab alone may or may not count as second-line chemotherapy. All labs pass: clearance 96, AST and ALT under 1x ULN."
+   }
+  },
+  "NCT05854498-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients must have had prior treatment with 5-fluorouracil, oxaliplatin, irinotecan containing regimens."
+    ],
+    "note": "Complete history has only cetuximab; no 5-FU, oxaliplatin or irinotecan."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients must have had prior treatment with 5-fluorouracil, oxaliplatin, irinotecan containing regimens"
+    ],
+    "note": "Complete history contains only cetuximab: no 5-FU, oxaliplatin or irinotecan. KRAS and BRAF are not on the panel, so RAS and BRAF V600 clauses would be undecidable anyway."
+   }
+  },
+  "NCT05854498-P2": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "low",
+    "deciding": [],
+    "note": "Age 72, ECOG 1; prior FOLFOX and FOLFIRI; NRAS Q61K so anti-EGFR not required; BRAF tested, no V600; no TAS102. MMR status treated as out of scope."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Patients must have had prior treatment with 5-fluorouracil, oxaliplatin, irinotecan containing regimens",
+     "Patients whose cancers possess BRAF V600 mutations are excluded",
+     "Patients must not have received prior TAS102"
+    ],
+    "note": "FOLFOX and FOLFIRI cover 5-FU, oxaliplatin, irinotecan. NRAS Q61K means RAS mutant, so anti-EGFR not required. BRAF tested, not detected. No TAS102, history complete. Age 72, ECOG 1."
+   }
+  },
+  "NCT05854498-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance must be 0 or 1.",
+     "prior treatment with 5-fluorouracil, oxaliplatin, irinotecan containing regimens"
+    ],
+    "note": "ECOG 2; complete history has FOLFOX only, no irinotecan."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance must be 0 or 1",
+     "Patients must have had prior treatment with 5-fluorouracil, oxaliplatin, irinotecan containing regimens"
+    ],
+    "note": "ECOG 2. Complete history has FOLFOX only, so no irinotecan-containing regimen."
+   }
+  },
+  "NCT07130903-P1": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Anti-VEGF (vascular endothelial growth factor) biological therapy",
+     "Participants that have received prior fruquintinib treatment.",
+     "adequate organ and marrow function"
+    ],
+    "note": "No anti-VEGF recorded but history not complete; prior fruquintinib undecidable; organ-function limits not listed (eGFR 28, AST 4x ULN). Age 54, ECOG 1 fine."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Anti-VEGF (vascular endothelial growth factor) biological therapy, such as bevacizumab, aflibercept, or ramucirumab",
+     "Participants that have received prior fruquintinib treatment",
+     "Participant must have adequate organ and marrow function within 14 days prior to the initiation of treatment as described below"
+    ],
+    "note": "History not confirmed complete, so missing anti-VEGF and fruquintinib cannot be decided. Organ-function limits are absent from the text. Last listed dose 79 days before start; age 54, ECOG 1 pass."
+   }
+  },
+  "NCT07130903-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Anti-VEGF (vascular endothelial growth factor) biological therapy",
+     "Participants that have received prior fruquintinib treatment.",
+     "adequate organ and marrow function"
+    ],
+    "note": "No anti-VEGF recorded, history not complete; prior fruquintinib undecidable; organ-function limits not listed (ANC 1.4). Last chemo 52 days before start."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Anti-VEGF (vascular endothelial growth factor) biological therapy, such as bevacizumab, aflibercept, or ramucirumab",
+     "Participants that have received prior fruquintinib treatment",
+     "Participant must have adequate organ and marrow function within 14 days prior to the initiation of treatment as described below"
+    ],
+    "note": "History not confirmed complete, so missing anti-VEGF and fruquintinib cannot be decided. No numeric marrow limit for ANC 1.4. FOLFOX ended 52 days before start, outside 4 weeks. KRAS G12D, RAS mutant."
+   }
+  },
+  "NCT07130903-P3": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Participant must have progressed on or been intolerant to the following previous treatments (if not contraindicated)",
+     "adequate organ and marrow function"
+    ],
+    "note": "Complete history has no prior therapy, but 'if not contraindicated' exception unsettled; organ-function limits not listed (platelets 52). Age 56, ECOG 2 pass."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Participant must have progressed on or been intolerant to the following previous treatments (if not contraindicated)",
+     "Participant must have adequate organ and marrow function within 14 days prior to the initiation of treatment as described below"
+    ],
+    "note": "Complete history is empty, but the 'if not contraindicated' exception is not settled by the profile. Marrow limits are unstated for platelets 52 and ANC 1.3. ECOG 2 and age 56 pass."
+   }
+  },
+  "NCT07833319-P1": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "low",
+    "deciding": [],
+    "note": "Age 65 >= 18; male sex is a listed risk factor. Lab-abnormality exclusion is investigator judgment with no limit (ANC 1.3)."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "low",
+    "deciding": [
+     "Adults aged 18 years or older with histologically confirmed rectal adenocarcinoma"
+    ],
+    "note": "Age 65 passes; male sex is a listed risk factor. No numeric lab, ECOG or therapy criteria. Generic 'laboratory abnormalities' catch-all treated as out of scope despite ANC 1.3."
+   }
+  },
+  "NCT07833319-P2": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "low",
+    "deciding": [],
+    "note": "Age 79 >= 18; male. Lab-abnormality exclusion is investigator judgment with no limit (Hb 7.7 g/dL)."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "low",
+    "deciding": [
+     "Adults aged 18 years or older with histologically confirmed rectal adenocarcinoma"
+    ],
+    "note": "Age 79 passes; male sex is a listed risk factor. No numeric lab, ECOG or therapy criteria. Generic 'laboratory abnormalities' catch-all treated as out of scope despite hemoglobin 7.7."
+   }
+  },
+  "NCT07833319-P3": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "low",
+    "deciding": [],
+    "note": "Age 61 >= 18; male. Lab-abnormality exclusion is investigator judgment with no limit (AST 1.25x ULN)."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Adults aged 18 years or older with histologically confirmed rectal adenocarcinoma"
+    ],
+    "note": "Age 61 passes; male sex is a listed risk factor. No numeric lab, ECOG or therapy criteria in the text."
+   }
+  },
+  "NCT06801665-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "aged ≥18 years and ≤75 years",
+     "Have not received anti-tumor treatment."
+    ],
+    "note": "Age 85 > 75; prior FOLFOX and bevacizumab recorded."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients of both sexes, aged ≥18 years and ≤75 years",
+     "Have not received anti-tumor treatment"
+    ],
+    "note": "Age 85 exceeds 75. Listed FOLFOX and bevacizumab are prior anti-tumor treatment. Creatinine 0.6x ULN satisfies the renal 'or' despite clearance 22."
+   }
+  },
+  "NCT06801665-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Have not received anti-tumor treatment."
+    ],
+    "note": "Prior FOLFOX (metastatic) and FOLFIRI (adjuvant) recorded."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Have not received anti-tumor treatment"
+    ],
+    "note": "Prior FOLFOX and FOLFIRI are documented, so not treatment-naive. ANC 1.5 meets the limit exactly; age 33 and ECOG 1 pass."
+   }
+  },
+  "NCT06801665-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "aged ≥18 years and ≤75 years",
+     "Platelet count ≥ 100 × 10^9/L",
+     "Have not received anti-tumor treatment."
+    ],
+    "note": "Age 83 > 75; platelets 93 < 100; prior FOLFIRI and cetuximab."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients of both sexes, aged ≥18 years and ≤75 years",
+     "Platelet count ≥ 100 × 10\\^9/L",
+     "Have not received anti-tumor treatment"
+    ],
+    "note": "Age 83 exceeds 75. Platelets 93 below 100. Prior FOLFIRI and cetuximab documented. Hb 111 g/L passes."
+   }
+  },
+  "NCT07448142-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Platelet count ≥100 × 10⁹/L"
+    ],
+    "note": "Platelets 56 < 100 x10^9/L."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Platelet count ≥100 × 10⁹/L"
+    ],
+    "note": "Platelets 56 below 100. Creatinine clearance missing (eGFR only), which alone would be undecidable. Age 41 and ECOG 0 pass."
+   }
+  },
+  "NCT07448142-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Age 18 to 75 years",
+     "(AST) and alanine aminotransferase (ALT) ≤2.5 × ULN",
+     "other systemic anticancer therapy for rectal cancer"
+    ],
+    "note": "Age 79 > 75; AST 127/40 = 3.175x ULN > 2.5; prior neoadjuvant FOLFOX."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Age 18 to 75 years at the time of enrollment",
+     "Aspartate aminotransferase (AST) and alanine aminotransferase (ALT) ≤2.5 × ULN",
+     "Prior treatment with immune checkpoint inhibitors or other systemic anticancer therapy for rectal cancer"
+    ],
+    "note": "Age 79 exceeds 75. AST 127/40 = 3.18x ULN, above 2.5x. Prior neoadjuvant FOLFOX is systemic anticancer therapy."
+   }
+  },
+  "NCT07448142-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Absolute neutrophil count ≥1.5 × 10⁹/L",
+     "Creatinine clearance ≥50 mL/min"
+    ],
+    "note": "ANC 1.1 < 1.5; CG CrCl 45 < 50."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Absolute neutrophil count ≥1.5 × 10⁹/L",
+     "Creatinine clearance ≥50 mL/min"
+    ],
+    "note": "ANC 1.1 below 1.5. Cockcroft-Gault clearance 45 below 50. AST missing."
+   }
+  },
+  "NCT06712927-P1": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "No prior anti-CTLA-4, anti-PD-1, or anti-LAG-3 therapy for unresectable stage III/IV melanoma",
+     "Investigational drug use within 14 days (or 5 half-lives, whichever is longer)"
+    ],
+    "note": "History not confirmed complete and empty, so prior checkpoint or investigational therapy cannot be ruled out. Age 69, ECOG 1, AST/ALT, bilirubin 0.8 (<=1.8), CG CrCl 81 all met."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "No prior anti-CTLA-4, anti-PD-1, or anti-LAG-3 therapy for unresectable stage III/IV melanoma",
+     "Investigational drug use within 14 days (or 5 half-lives, whichever is longer)"
+    ],
+    "note": "History not confirmed complete, so no prior checkpoint or investigational therapy cannot be shown. ECOG 1, AST/ALT, bilirubin, Cockcroft-Gault CrCl 81 all pass."
+   }
+  },
+  "NCT06712927-P2": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 49, ECOG 1, AST 17/ALT 25 (<=120), bilirubin 1.0 (<=1.8), CG CrCl 60 (>=30). Complete history, no prior therapy. No ANC criterion."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 49, ECOG 1 fits both cohorts, AST/ALT under 3x ULN, bilirubin 1.0 <= 1.8, Cockcroft-Gault CrCl 60 >= 30, complete history with no therapy."
+   }
+  },
+  "NCT06712927-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Estimated creatinine clearance (eCrCl) ≥ 30 mL/min using the Cockcroft-Gault formula",
+     "in the neoadjuvant or adjuvant setting is acceptable if \\>6 months since last treatment"
+    ],
+    "note": "CG CrCl 28 < 30. Adjuvant nivolumab ended 2026-10-22, 55 days before 2026-12-16 start, not >6 months."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Estimated creatinine clearance (eCrCl) ≥ 30 mL/min using the Cockcroft-Gault formula",
+     "Prior CTLA-4, PD-1, and/or LAG-3 therapy in the neoadjuvant or adjuvant setting is acceptable if \\>6 months since last treatment"
+    ],
+    "note": "Cockcroft-Gault CrCl 28 < 30. Adjuvant nivolumab ended 2026-10-22, 55 days before start, not >6 months."
+   }
+  },
+  "NCT07237594-P1": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Participant must have had prior treatment with ICI therapy"
+    ],
+    "note": "History incomplete and lists only adjuvant dabrafenib+trametinib; prior ICI cannot be confirmed. ANC 2.8, platelets 234, Hb 10.8, AST/ALT under 2.5x ULN (100) met."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Participant must have had prior treatment with ICI therapy"
+    ],
+    "note": "Only dabrafenib+trametinib listed and history not confirmed complete, so prior ICI cannot be decided. ANC 2.8, platelets 234, Hb 10.8, AST/ALT under 2.5x ULN pass."
+   }
+  },
+  "NCT07237594-P2": {
+   "label": "clear",
+   "source": "adjudicated",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "experienced grade 2 or higher immune-related colitis, hepatitis, or skin rash leading to treatment interruption or discontinuation or requiring steroid administration"
+    ],
+    "note": "Prior ICI met (relatlimab+nivolumab, ipilimumab) but outcomes completed/progression do not document qualifying irAE. Labs met: ANC 5.3, plt 317, Hb 11.4, AST/ALT <=100."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "low",
+    "deciding": [
+     "Participant must have had prior treatment with ICI therapy"
+    ],
+    "note": "Prior relatlimab+nivolumab and ipilimumab meet the ICI part; labs pass. The grade 2+ irAE part is not an in-scope field, so I did not check it; arguable as unknown."
+   },
+   "adjudication": "Inclusion 5 needs prior ICI (in scope, met: relatlimab+nivolumab, ipilimumab) and a grade 2+ immune-related adverse event. Adverse events are not an in-scope field, so protocol rule 1 leaves that part unchecked; every in-scope lab passes."
+  },
+  "NCT07237594-P3": {
+   "label": "clear",
+   "source": "adjudicated",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "experienced grade 2 or higher immune-related colitis, hepatitis, or skin rash leading to treatment interruption or discontinuation or requiring steroid administration"
+    ],
+    "note": "Prior adjuvant nivolumab met, outcome progression; qualifying irAE not documented. ANC 2.2, plt 312, Hb 14.3, AST 19/ALT 37 (<=100) met."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "low",
+    "deciding": [
+     "Participant must have had prior treatment with ICI therapy"
+    ],
+    "note": "Prior nivolumab meets the ICI part; ANC 2.2, platelets 312, Hb 14.3, AST/ALT pass. The grade 2+ irAE part is not an in-scope field; arguable as unknown."
+   },
+   "adjudication": "Inclusion 5 needs prior ICI (in scope, met: adjuvant nivolumab) and a grade 2+ immune-related adverse event. Adverse events are not an in-scope field, so protocol rule 1 leaves that part unchecked; every in-scope lab passes."
+  },
+  "NCT06623461-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Participants may have received adjuvant or neoadjuvant ICB if last dose was given ≥ 6 months prior to enrollment"
+    ],
+    "note": "Adjuvant ipilimumab ended 2026-11-04, 42 days before 2026-12-16. Dabrafenib+trametinib ended 2026-05-06, >2 weeks, fine."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Participants may have received adjuvant or neoadjuvant ICB if last dose was given ≥ 6 months prior to enrollment"
+    ],
+    "note": "Adjuvant ipilimumab ended 2026-11-04, 42 days before start, under 6 months. BRAF/MEK ended over 2 weeks ago, fine."
+   }
+  },
+  "NCT06623461-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "No prior ICB treatment for advanced unresectable or metastatic disease"
+    ],
+    "note": "Relatlimab+nivolumab given in metastatic setting (2026-02-05 to 2026-10-19)."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "No prior ICB treatment for advanced unresectable or metastatic disease"
+    ],
+    "note": "Relatlimab+nivolumab given in the metastatic setting, ended 2026-10-19."
+   }
+  },
+  "NCT06623461-P3": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Participants must demonstrate adequate organ function"
+    ],
+    "note": "Organ function thresholds undefined; bilirubin 1.3 (>ULN 1.2) and creatinine 1.21 (>ULN 1.2). Age 75, ECOG 1, complete history with no prior therapy."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Participants must demonstrate adequate organ function"
+    ],
+    "note": "No therapy, age 75, ECOG 1 pass. Organ function has no stated limits; creatinine 1.21 and bilirubin 1.3 both sit above ULN 1.2, so it cannot be decided."
+   }
+  },
+  "NCT07086105-P1": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Prior treatment with adenovirus therapy.",
+     "Prior oncolytic virus treatment within 2 months of Screening."
+    ],
+    "note": "History incomplete, so prior adenovirus/oncolytic virus therapy cannot be ruled out. Age 44, ECOG 1 met; listed ICIs ended 2026-10-07, >14 days."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Prior treatment with adenovirus therapy.",
+     "Prior oncolytic virus treatment within 2 months of Screening."
+    ],
+    "note": "Age 44 and ECOG 1 pass. History not confirmed complete, so absence of adenovirus or oncolytic virus therapy cannot be shown."
+   }
+  },
+  "NCT07086105-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Refractory to, or unsuitable for, standard treatment options as determined by the investigator."
+    ],
+    "note": "Complete history with no prior therapy; refractoriness absent, unsuitability is investigator-determined. Age 83, ECOG 1 met."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Refractory to, or unsuitable for, standard treatment options as determined by the investigator."
+    ],
+    "note": "Age 83, ECOG 1, complete history with no therapy, so not refractory; 'unsuitable' is an investigator call the profile cannot settle."
+   }
+  },
+  "NCT07086105-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status of 0 or 1 at Screening."
+    ],
+    "note": "ECOG 3 exceeds 0-1."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status of 0 or 1 at Screening."
+    ],
+    "note": "ECOG 3."
+   }
+  },
+  "NCT05588453-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "Platelets \\> 100,000/L"
+    ],
+    "note": "Platelets 65 x10^9/L, below 100 if '/L' is read as /µL. Bilirubin 1.8 = 1.5x ULN, not < 1.5x (Gilbert's unknown). Ipilimumab ended 36 days before start, >=28."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Platelets \\> 100,000/L"
+    ],
+    "note": "Platelets 65 x10^9/L, not above 100 (read as 100,000/µL). Bilirubin 1.8 equals 1.5x ULN, not below it, Gilbert unknown. Ipilimumab ended 36 days before start, fine."
+   }
+  },
+  "NCT05588453-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Hemoglobin (Hgb) \\>= 10 g/dL"
+    ],
+    "note": "Hb 7.7 < 10 g/dL. AST missing. Last therapy ended 2026-08-18, >4 weeks."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Hemoglobin (Hgb) \\>= 10 g/dL"
+    ],
+    "note": "Hemoglobin 7.7 < 10. AST missing as well."
+   }
+  },
+  "NCT05588453-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Absolute neutrophil count (ANC) 1 x 10\\^9/L"
+    ],
+    "note": "ANC 0.9 < 1.0 x10^9/L. Investigational SYN-2048 ended 2026-10-28, 49 days before start (>30 days, >4 weeks)."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Absolute neutrophil count (ANC) 1 x 10\\^9/L"
+    ],
+    "note": "ANC 0.9 is below 1.0 on any reading of the missing operator. Investigational drug ended 49 days before start, outside 30 days and 4 weeks."
+   }
+  },
+  "NCT07518043-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Aged 18 to 70 years",
+     "ECOG Performance Status of 0.",
+     "Prior treatment with nivolumab or any other immune checkpoint inhibitors"
+    ],
+    "note": "Age 84 > 70; ECOG 1 not 0; prior ipilimumab."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Aged 18 to 70 years at the time of signing the ICF.",
+     "ECOG Performance Status of 0.",
+     "Prior treatment with nivolumab or any other immune checkpoint inhibitors (PD-1, PD-L1, CTLA-4)."
+    ],
+    "note": "Age 84 > 70, ECOG 1, prior ipilimumab."
+   }
+  },
+  "NCT07518043-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Aged 18 to 70 years",
+     "ECOG Performance Status of 0.",
+     "Prior treatment with nivolumab or any other immune checkpoint inhibitors"
+    ],
+    "note": "Age 84 > 70; ECOG 2 not 0; prior nivolumab, relatlimab+nivolumab, ipilimumab."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Aged 18 to 70 years at the time of signing the ICF.",
+     "ECOG Performance Status of 0.",
+     "Prior treatment with nivolumab or any other immune checkpoint inhibitors (PD-1, PD-L1, CTLA-4)."
+    ],
+    "note": "Age 84 > 70, ECOG 2, prior nivolumab, relatlimab+nivolumab and ipilimumab."
+   }
+  },
+  "NCT07518043-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG Performance Status of 0.",
+     "Prior treatment with nivolumab or any other immune checkpoint inhibitors"
+    ],
+    "note": "ECOG 1 not 0; prior adjuvant ipilimumab."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG Performance Status of 0.",
+     "Prior treatment with nivolumab or any other immune checkpoint inhibitors (PD-1, PD-L1, CTLA-4)."
+    ],
+    "note": "Age 67 passes, but ECOG 1 is not 0 and prior adjuvant ipilimumab is a CTLA-4 inhibitor."
+   }
+  },
+  "NCT05839912-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status of 0-2",
+     "Subjects who are receiving systemic or intratumoral therapy for this melanoma within 3 months of enrollment"
+    ],
+    "note": "ECOG 3 > 2. SYN-2048 (metastatic) ended 2026-11-29, 17 days before start."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status of 0-2",
+     "Subjects who are receiving systemic or intratumoral therapy for this melanoma within 3 months of enrollment."
+    ],
+    "note": "ECOG 3. Investigational systemic therapy ended 2026-11-29, 17 days before start, in the metastatic setting so the neoadjuvant exception does not apply."
+   }
+  },
+  "NCT05839912-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Subjects who are receiving systemic or intratumoral therapy for this melanoma within 3 months of enrollment"
+    ],
+    "note": "Metastatic ipilimumab ended 2026-10-04, 73 days before 2026-12-16, inside 3 months; neoadjuvant exception does not apply."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Subjects who are receiving systemic or intratumoral therapy for this melanoma within 3 months of enrollment."
+    ],
+    "note": "Metastatic-setting ipilimumab ended 2026-10-04, 73 days before start, inside 3 months. The only exception covers neoadjuvant therapy, which this is not."
+   }
+  },
+  "NCT05839912-P3": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 69, ECOG 2 (0-2). Last systemic therapy ended 2026-08-14, 124 days before start, beyond 3 months."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 69, ECOG 2 pass. Last systemic therapy ended 2026-08-14, 124 days before start, more than 3 months. No lab limits in this trial."
+   }
+  },
+  "NCT06887088-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "A documented mutation in BRAF-V600 in the tumor tissue.",
+     "Targeted therapy against BRAF and/or MEK will not be allowed in any setting",
+     "Systemic immunotherapy treatment for melanoma would be allowed only in the adjuvant/neoadjuvant setting"
+    ],
+    "note": "BRAF tested, none detected. Prior dabrafenib+trametinib. Metastatic ipilimumab."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "A documented mutation in BRAF-V600 in the tumor tissue.",
+     "Targeted therapy against BRAF and/or MEK will not be allowed in any setting, including adjuvant.",
+     "Systemic immunotherapy treatment for melanoma would be allowed only in the adjuvant/neoadjuvant setting"
+    ],
+    "note": "BRAF was tested with nothing detected, prior dabrafenib+trametinib, and ipilimumab in the metastatic setting. Bilirubin also missing."
+   }
+  },
+  "NCT06887088-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "A documented mutation in BRAF-V600 in the tumor tissue.",
+     "total bilirubin level ≤ 2.0 × the upper limit of normality (ULN)"
+    ],
+    "note": "BRAF not on tested panel; bilirubin missing. Other checks met: ECOG 1, ANC 4.2, plt 341, Hb 11.3, AST/ALT <=100, creatinine 1.08, no prior therapy."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "A documented mutation in BRAF-V600 in the tumor tissue.",
+     "total bilirubin level ≤ 2.0 × the upper limit of normality (ULN)"
+    ],
+    "note": "BRAF is not on the tested panel and bilirubin is missing. Hb 11.3, platelets 341, ANC 4.2, AST/ALT, creatinine 1.08 <= 2.4 pass; no therapy."
+   }
+  },
+  "NCT06887088-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Systemic immunotherapy treatment for melanoma would be allowed only in the adjuvant/neoadjuvant setting",
+     "AST and ALT levels ≤ 5 x ULN (for subjects with documented metastatic disease to the liver)"
+    ],
+    "note": "Nivolumab given in metastatic setting. AST 224 = 5.6x ULN 40, above both 2.5x (100) and 5x (200)."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Systemic immunotherapy treatment for melanoma would be allowed only in the adjuvant/neoadjuvant setting",
+     "AST and ALT levels ≤ 2.5 × ULN; or AST and ALT levels ≤ 5 x ULN (for subjects with documented metastatic disease to the liver)"
+    ],
+    "note": "Nivolumab in the metastatic setting, stopped for toxicity. AST 224 is 5.6x ULN 40, above both the 2.5x (100) and 5x (200) limits."
+   }
+  },
+  "NCT07230613-P1": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 81 >= 18; complete history with no prior therapy."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 81 >= 18, complete history with no therapy. Only age and prior-therapy washouts are in scope here."
+   }
+  },
+  "NCT07230613-P2": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Nivolumab ended 2025-08-17 (>6 months). Dabrafenib+trametinib ended 2026-09-10, 97 days before 2026-12-16 (>3 months). Age 30."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Patients who received target therapy and stopped treatment \\> 3 months prior to their inclusion",
+     "Patients who received anti-PD-1 and stopped treatment \\> 6 months prior to their inclusion"
+    ],
+    "note": "Dabrafenib+trametinib ended 2026-09-10, 97 days before start, over 3 months. Nivolumab ended 2025-08-17, over 6 months. Ipilimumab is not addressed by the text."
+   }
+  },
+  "NCT07230613-P3": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 71 >= 18; complete history with no prior therapy. No lab or ECOG criteria."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 71 >= 18, complete history with no therapy. No ECOG or lab limits in this text."
+   }
+  },
+  "NCT07504796-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Hemoglobin ≥ 9.0 g/dL"
+    ],
+    "note": "Hb 7.3 < 9. Bilirubin 2.8 > 1.5x ULN (1.8) but Gilbert's exception (<3.0) unsettled."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Hemoglobin ≥ 9.0 g/dL",
+     "Hemoglobin \\< 9 g/dL"
+    ],
+    "note": "Hemoglobin 7.3 < 9. Bilirubin 2.8 also exceeds 1.5x ULN (1.8) and 1.5 mg/dL, with Gilbert status unknown."
+   }
+  },
+  "NCT07504796-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Hemoglobin ≥ 9.0 g/dL",
+     "AST or ALT \\> 1.5 × ULN. For patients with liver metastasis AST or ALT \\> 3 × ULN"
+    ],
+    "note": "Hb 8.9 < 9. AST 193 = 4.8x ULN 40, above 1.5x (60) and 3x (120)."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Hemoglobin ≥ 9.0 g/dL",
+     "AST or ALT \\> 1.5 × ULN. For patients with liver metastasis AST or ALT \\> 3 × ULN"
+    ],
+    "note": "Hemoglobin 8.9 < 9. AST 193 is 4.8x ULN 40, above both 1.5x (60) and 3x (120)."
+   }
+  },
+  "NCT07504796-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "Creatinine \\> 1.5 × ULN"
+    ],
+    "note": "Creatinine 1.9 > 1.5x ULN (1.8) triggers the exclusion; inclusion's CG CrCl >40 alternative cannot help (only eGFR 23 given). AST 57 <= 60."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "Creatinine \\> 1.5 × ULN"
+    ],
+    "note": "Creatinine 1.9 > 1.5 x 1.2 = 1.8 triggers the exclusion outright. Inclusion offers a Cockcroft-Gault CrCl > 40 alternative, but only eGFR 23 is on file. AST 57 <= 60 passes."
+   }
+  },
+  "NCT07795268-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Platelets≥ 100 x 10^9/L",
+     "ALT or AST ≤3.0 x ULN OR ≤5.0 x ULN for patients with liver metastases"
+    ],
+    "note": "Platelets 60 < 100. AST 237/40 = 5.93x ULN, fails both 3x and 5x limits. Taxane absence undecidable (history incomplete) but conflict already."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Platelets≥ 100 x 10",
+     "≤5.0 x ULN for patients with liver metastases"
+    ],
+    "note": "Platelets 60 < 100. AST 237/40 = 5.93x ULN, above both the 3x and 5x limits. Taxane history undecidable (history incomplete); hemoglobin missing."
+   }
+  },
+  "NCT07795268-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Absolute neutrophil count (ANC) ≥1.5 x 10^9/L",
+     "Hemoglobin≥ 10.0 g/dL",
+     "creatinine clearance ≥50 mL/min"
+    ],
+    "note": "ANC 1.2 < 1.5; Hgb 7.5 < 10.0; CrCl 24 (C-G) < 50. Docetaxel ended 2026-10-25, 52 days before start, outside 4 weeks."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Absolute neutrophil count (ANC) ≥1.5 x 10",
+     "Hemoglobin≥ 10.0 g/dL",
+     "creatinine clearance ≥50 mL/min"
+    ],
+    "note": "ANC 1.2 < 1.5; hemoglobin 7.5 < 10.0; Cockcroft-Gault clearance 24 < 50."
+   }
+  },
+  "NCT07795268-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "previously treated with at least 1 novel androgen receptor pathway inhibitor (ARPI) ... and at least 1, but no more than 2, previous taxane-based chemotherapy regimens"
+    ],
+    "note": "Complete history lists only olaparib: no ARPI and no taxane. Labs pass: creatinine 1.65/1.2 = 1.375x ≤1.5x, CrCl 69, ALT 1.25x ULN."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "previously treated with at least 1 novel androgen receptor pathway inhibitor (ARPI)",
+     "at least 1, but no more than 2, previous taxane-based chemotherapy regimens"
+    ],
+    "note": "History confirmed complete with olaparib only: no ARPI, no taxane. Labs pass (creatinine 1.375x ULN, clearance 69, ALT 1.25x)."
+   }
+  },
+  "NCT05942001-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients progressed on taxane chemotherapy and at least one prior secondary hormonal therapy."
+    ],
+    "note": "Complete history: olaparib and abiraterone only, no taxane. Age 65, ECOG 0 pass."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients progressed on taxane chemotherapy and at least one prior secondary hormonal therapy."
+    ],
+    "note": "History complete: olaparib and abiraterone only, no taxane. Age 65 and ECOG 0 pass."
+   }
+  },
+  "NCT05942001-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG was 0 ~ 1",
+     "Patients progressed on taxane chemotherapy and at least one prior secondary hormonal therapy."
+    ],
+    "note": "ECOG 2 > 1. Complete history has no taxane."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "(ECOG) was 0 \\~ 1",
+     "Patients progressed on taxane chemotherapy and at least one prior secondary hormonal therapy."
+    ],
+    "note": "ECOG 2 is outside 0-1. History complete with no taxane."
+   }
+  },
+  "NCT05942001-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients progressed on taxane chemotherapy and at least one prior secondary hormonal therapy."
+    ],
+    "note": "Complete history is empty: no taxane, no secondary hormonal therapy. Age 63, ECOG 0 pass."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients progressed on taxane chemotherapy and at least one prior secondary hormonal therapy."
+    ],
+    "note": "History complete and empty: no taxane, no hormonal therapy. Age 63 and ECOG 0 pass."
+   }
+  },
+  "NCT07515651-P1": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Only in-scope criteria are age ≥18 and ECOG 0-1: age 63, ECOG 1 pass. ALT not a criterion."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Age ≥ 18 years old.",
+     "ECOG 0-1."
+    ],
+    "note": "Age 63, ECOG 1. No lab or systemic-therapy criteria; surgery and radiotherapy criteria are out of scope."
+   }
+  },
+  "NCT07515651-P2": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 45 ≥18, ECOG 0 within 0-1. No lab or therapy criteria."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Age ≥ 18 years old.",
+     "ECOG 0-1."
+    ],
+    "note": "Age 45, ECOG 0. No other in-scope criteria."
+   }
+  },
+  "NCT07515651-P3": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [],
+    "note": "Age 36 ≥18, ECOG 1 within 0-1. No lab or therapy criteria."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Age ≥ 18 years old.",
+     "ECOG 0-1."
+    ],
+    "note": "Age 36, ECOG 1. No other in-scope criteria; low platelets not tested by this trial."
+   }
+  },
+  "NCT03678025-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Zubrod performance status of 0 ? 1"
+    ],
+    "note": "ECOG 2 > 1. Also abiraterone from 2025-04-09 with progression exceeds 28 weeks of SST and progression on SST."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients must have a Zubrod performance status of 0 ? 1",
+     "Patients must not have progressed while on SST.",
+     "Patients must have received no more than 28 weeks of standard systemic therapy (SST)."
+    ],
+    "note": "ECOG/Zubrod 2. Progressed on abiraterone, docetaxel and olaparib. Systemic therapy began 2025-04-09, far beyond 28 weeks before 2026-12-16."
+   }
+  },
+  "NCT03678025-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "Patients must have received between 22 and 28 weeks of SST"
+    ],
+    "note": "Complete history has no systemic therapy, so 0 weeks of SST at randomization (planned start). Low: ADT/surgical castration may be unrecorded. ECOG 1 passes."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "Patients must have received between 22 and 28 weeks of SST as measured from the date of first hormonal therapy or surgical castration."
+    ],
+    "note": "History complete and empty: 0 weeks of SST at randomization (planned start), below 22. Low because Step 1 registration alone would pass; ECOG 1 passes."
+   }
+  },
+  "NCT03678025-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "Patients must have received between 22 and 28 weeks of SST"
+    ],
+    "note": "Complete history is empty, so 0 weeks of SST at randomization. Low: ADT/surgical castration may be unrecorded. ECOG 1 passes."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "Patients must have received between 22 and 28 weeks of SST as measured from the date of first hormonal therapy or surgical castration."
+    ],
+    "note": "History complete and empty: 0 weeks of SST at randomization (planned start), below 22. Low because Step 1 registration alone would pass; ECOG 1 passes."
+   }
+  },
+  "NCT06582446-P1": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Time gap between the beginning of any systemic therapyADT and conduction of PSMA-PET scans is >2 months"
+    ],
+    "note": "Age 41, ECOG 1 pass. Systemic therapy started 2025-09-02; PSMA-PET date not in profile, so the gap cannot be computed."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Time gap between the beginning of any systemic therapyADT and conduction of PSMA-PET scans is"
+    ],
+    "note": "Age 41, ECOG 1 pass. Hormonal therapy began 2025-09-02 but the PSMA-PET date is not in the profile, so the 2-month gap cannot be decided."
+   }
+  },
+  "NCT06582446-P2": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Time gap between the beginning of any systemic therapyADT and conduction of PSMA-PET scans is >2 months",
+     "Participation in any other interventional clinical trial within the last 30 days"
+    ],
+    "note": "Age 72, ECOG 0 pass. PSMA-PET date unknown relative to therapy start 2025-07-26; history incomplete so recent trial participation cannot be excluded."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Time gap between the beginning of any systemic therapyADT and conduction of PSMA-PET scans is",
+     "Participation in any other interventional clinical trial within the last 30 days before the start of this trial"
+    ],
+    "note": "Age 72, ECOG 0 pass. Therapy start known but PSMA-PET date missing; history incomplete, so recent trial participation is also unsettled."
+   }
+  },
+  "NCT06582446-P3": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Time gap between the beginning of any systemic therapyADT and conduction of PSMA-PET scans is >2 months"
+    ],
+    "note": "Age 38, ECOG 0 pass. Systemic therapy started 2025-05-12; PSMA-PET date not in profile, so gap undecidable."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "low",
+    "deciding": [
+     "Time gap between the beginning of any systemic therapyADT and conduction of PSMA-PET scans is"
+    ],
+    "note": "Age 38, ECOG 0 pass. Systemic therapy began 2025-05-12; PSMA-PET date missing, so the gap cannot be decided."
+   }
+  },
+  "NCT06180356-P1": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "total bilirubin ≤ institutional upper limit of normal (ULN) (except for Gilbert's syndrome)",
+     "benefit of prior PARPi defined by treatment for ≥12 months ... or have experienced tumor progression after treatment completion"
+    ],
+    "note": "Bilirubin 1.9 > ULN 1.2, Gilbert's status unknown. Olaparib ~6 months (<12) but outcome completed; post-completion progression not documented. Other labs, ECOG 0, BRCA1 pass."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "total bilirubin ≤ institutional upper limit of normal (ULN) (except for Gilbert's syndrome)",
+     "Patients should have had benefit of prior PARPi defined by treatment for ≥12 months from initiation of PARPi maintenance until the date of OMP or have experienced tumor progression after treatment completion."
+    ],
+    "note": "Bilirubin 1.9 > ULN 1.2 but Gilbert's status unknown. Olaparib ran under 6 months, outcome completed; later progression and maintenance setting not documented; history incomplete."
+   }
+  },
+  "NCT06180356-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior PARPi monotherapy or PARPi together with bevacizumab as maintenance treatment."
+    ],
+    "note": "Complete history is empty: no prior PARPi. Labs, age 79, ECOG 0 pass."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior PARPi monotherapy or PARPi together with bevacizumab as maintenance treatment."
+    ],
+    "note": "History confirmed complete and empty: no prior PARP inhibitor. Labs, age 79, ECOG 0 pass. BRCA2 not on panel."
+   }
+  },
+  "NCT06180356-P3": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior PARPi monotherapy or PARPi together with bevacizumab as maintenance treatment.",
+     "Documented breast cancer gene 1/2 (BRCA1/2) status and/or homologous recombination (HR) status."
+    ],
+    "note": "History incomplete, so prior PARPi cannot be confirmed. BRCA1 not on panel and HR status absent. ECOG 1 and labs pass (AST 38 ≤ 60)."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Patients who have received prior PARPi monotherapy or PARPi together with bevacizumab as maintenance treatment.",
+     "Documented breast cancer gene 1/2 (BRCA1/2) status and/or homologous recombination (HR) status."
+    ],
+    "note": "No therapies listed but history not confirmed complete, so prior PARPi is undecided. BRCA1 not on panel. Labs and ECOG 1 pass."
+   }
+  },
+  "NCT05460000-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Has received prior treatment with a PARP inhibitor",
+     "ASAT/SGOT and ALAT/SGPT ≤ 2,5 x ULN",
+     "Has received any anti-cancer therapy for ovarian cancer other than primary surgery."
+    ],
+    "note": "Prior olaparib. ALT 221/40 = 5.53x ULN > 2.5x. Prior bevacizumab and PLD also violate no-prior-therapy."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "≤ 2,5 x ULN",
+     "Has received prior treatment with a PARP inhibitor",
+     "Has received any anti-cancer therapy for ovarian cancer other than primary surgery."
+    ],
+    "note": "ALT 221/40 = 5.53x ULN > 2.5x. Prior olaparib, plus bevacizumab and liposomal doxorubicin."
+   }
+  },
+  "NCT05460000-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Has received prior treatment with a PARP inhibitor",
+     "Has received any anti-cancer therapy for ovarian cancer other than primary surgery."
+    ],
+    "note": "Prior olaparib (2025-10-18 to 2026-04-20) and carboplatin+paclitaxel."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Has received prior treatment with a PARP inhibitor",
+     "Has received any anti-cancer therapy for ovarian cancer other than primary surgery."
+    ],
+    "note": "Prior olaparib and prior carboplatin + paclitaxel. Labs pass."
+   }
+  },
+  "NCT05460000-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Platelet count ≥ 100 x 109/L",
+     "Has received any anti-cancer therapy for ovarian cancer other than primary surgery."
+    ],
+    "note": "Platelets 85 < 100. Prior pegylated liposomal doxorubicin."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Platelet count ≥ 100 x 109/L",
+     "Has received any anti-cancer therapy for ovarian cancer other than primary surgery."
+    ],
+    "note": "Platelets 85 < 100. Prior pegylated liposomal doxorubicin."
+   }
+  },
+  "NCT05872204-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status (PS) 0-1."
+    ],
+    "note": "ECOG 2 > 1. Labs pass."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status (PS) 0-1."
+    ],
+    "note": "ECOG 2. Labs pass; no prior CDK inhibitor."
+   }
+  },
+  "NCT05872204-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status (PS) 0-1.",
+     "platelets ≥100.000/mL",
+     "estimated creatinine clearance ≥ 45 ml/min"
+    ],
+    "note": "ECOG 2 > 1; platelets 52 x10^9/L < 100; CrCl 19 < 45."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status (PS) 0-1.",
+     "platelets ≥100.000/mL",
+     "estimated creatinine clearance ≥ 45 ml/min as calculated using the method standard for the institution"
+    ],
+    "note": "ECOG 2. Platelets 52 < 100 x10^9/L. Clearance 19 < 45."
+   }
+  },
+  "NCT05872204-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status (PS) 0-1."
+    ],
+    "note": "ECOG 2 > 1. Bilirubin 1.3/1.2 = 1.08x ≤1.5x passes."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status (PS) 0-1."
+    ],
+    "note": "ECOG 2. Bilirubin 1.3/1.2 = 1.08x ULN passes 1.5x."
+   }
+  },
+  "NCT06856499-P1": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Patients must have received at least one prior platinum-based chemotherapy regimen",
+     "tested for BRCA mutation (tumor or germline) and tumor HRD testing, and have been positive for one and/or the other"
+    ],
+    "note": "History incomplete, no platinum listed. BRCA1/2 negative; HRD result absent. CrCl 60 (C-G) ≥51; other labs pass; olaparib ended 21 days before start."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Patients must have received at least one prior platinum-based chemotherapy regimen",
+     "Patients must have had testing for BRCA mutation (tumor or germline) and tumor HRD testing, and have been positive for one and/or the other."
+    ],
+    "note": "No platinum listed but history incomplete. BRCA1/2 tested negative; HRD result not in profile. Prior olaparib met; clearance 60 (Cockcroft-Gault) >= 51; labs pass."
+   }
+  },
+  "NCT06856499-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients must have received a prior PARP inhibitor as either treatment or maintenance therapy"
+    ],
+    "note": "Complete history: carboplatin+paclitaxel and bevacizumab, no PARP inhibitor. Platelets 100 meets ≥100."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients must have received a prior PARP inhibitor as either treatment or maintenance therapy"
+    ],
+    "note": "History complete: carboplatin + paclitaxel and bevacizumab only, no PARP inhibitor. Platelets 100 meets >= 100."
+   }
+  },
+  "NCT06856499-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients must have received a prior PARP inhibitor as either treatment or maintenance therapy"
+    ],
+    "note": "Complete history has no PARP inhibitor. ECOG 2 allowed; labs pass."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Patients must have received a prior PARP inhibitor as either treatment or maintenance therapy"
+    ],
+    "note": "History complete with no PARP inhibitor. ECOG 2 allowed; labs pass."
+   }
+  },
+  "NCT07303894-P1": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status <2",
+     "be receiving first-line chemotherapy"
+    ],
+    "note": "ECOG 3 not <2. Complete history is empty, so not receiving first-line chemotherapy."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status"
+    ],
+    "note": "ECOG 3, criterion requires below 2. Bilirubin 1.25x ULN and clearance 62 pass."
+   }
+  },
+  "NCT07303894-P2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "be receiving first-line chemotherapy (day 1 of isoquercetin should align with day 1 of cycle 1 or 2 of chemotherapy)"
+    ],
+    "note": "First-line carboplatin+paclitaxel ended 2026-01-19, then bevacizumab to progression; not on cycle 1 or 2 at 2026-12-16. Labs pass."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "be receiving first-line chemotherapy (day 1 of isoquercetin should align with day 1 of cycle 1 or 2 of chemotherapy)"
+    ],
+    "note": "History complete: first-line carboplatin + paclitaxel ended 2026-01-19, then progression on bevacizumab; start 2026-12-16 cannot be cycle 1 or 2 of first-line. Labs pass."
+   }
+  },
+  "NCT07303894-P3": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "be receiving first-line chemotherapy (day 1 of isoquercetin should align with day 1 of cycle 1 or 2 of chemotherapy)"
+    ],
+    "note": "Carboplatin+paclitaxel began 2026-08-25, completed 2026-11-09; start can't align with cycle 1 or 2. CrCl absent (eGFR 25 only) is undecidable."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "low",
+    "deciding": [
+     "be receiving first-line chemotherapy (day 1 of isoquercetin should align with day 1 of cycle 1 or 2 of chemotherapy)"
+    ],
+    "note": "History complete: first-line carboplatin + paclitaxel completed 2026-11-09, so start 2026-12-16 is not cycle 1 or 2. Clearance also undecided: only eGFR 25 given."
+   }
+  },
+  "S1": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Hemoglobin ≥90 g/L"
+    ],
+    "note": "Hemoglobin 9.0 g/dL = 90 g/L exactly; 90 ≥ 90, met."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Hemoglobin ≥90 g/L"
+    ],
+    "note": "Hemoglobin 9.0 g/dL = 90 g/L exactly; 90 ≥ 90, so the inclusion is met."
+   }
+  },
+  "S2": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Creatinine clearance ≥50 mL/min"
+    ],
+    "note": "Cockcroft-Gault CrCl 49.9 mL/min < 50; inclusion unmet, no exception."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Creatinine clearance ≥50 mL/min"
+    ],
+    "note": "Cockcroft-Gault creatinine clearance 49.9 mL/min is below 50; no rounding across the threshold. Inclusion not met."
+   }
+  },
+  "S3": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "AST and ALT ≤1.5× ULN"
+    ],
+    "note": "AST 60, ULN 40: 1.5×40 = 60, 60 ≤ 60 met. ALT 21 ≤ 60 met."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "AST and ALT ≤1.5× ULN"
+    ],
+    "note": "AST 60 / ULN 40 = 1.5× exactly, which satisfies ≤1.5×. ALT 21 / 40 = 0.525×. Both met."
+   }
+  },
+  "S4": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Platelet count ≥100,000/µL"
+    ],
+    "note": "Profile has no platelet count; criterion cannot be decided."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Platelet count ≥100,000/µL"
+    ],
+    "note": "Profile has no platelet value, so the criterion cannot be decided (rule 4)."
+   }
+  },
+  "S5": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Creatinine clearance ≥50 mL/min"
+    ],
+    "note": "Only eGFR 75 mL/min/1.73m2 (CKD-EPI) given; eGFR cannot satisfy a creatinine clearance clause. No CrCl, so undecidable."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Creatinine clearance ≥50 mL/min"
+    ],
+    "note": "Profile has only eGFR 75 (CKD-EPI), no creatinine clearance. eGFR does not satisfy a creatinine clearance clause (rule 3), so undecidable."
+   }
+  },
+  "S6": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Documented KRAS mutation"
+    ],
+    "note": "KRAS is not on the tested panel (EGFR, BRAF, ALK, ROS1, MET, RET, ERBB2); cannot be decided."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Documented KRAS mutation"
+    ],
+    "note": "KRAS is not on the tested panel, so absence of a detected KRAS alteration proves nothing (rule 4)."
+   }
+  },
+  "S7": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Platelet count \\< 100,000/μL"
+    ],
+    "note": "Platelets 100 ×10^9/L = 100,000/µL; not < 100,000, so exclusion not triggered."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Platelet count \\< 100,000/μL"
+    ],
+    "note": "Platelets 100 ×10^9/L = 100,000/µL exactly; not below 100,000, so the exclusion is not triggered."
+   }
+  },
+  "S8": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) Performance status ≥ 3."
+    ],
+    "note": "ECOG 3 meets ≥ 3; exclusion triggered."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) Performance status ≥ 3."
+    ],
+    "note": "ECOG 3 meets ≥3, so the exclusion is triggered."
+   }
+  },
+  "S9": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "No investigational agents within 4 weeks of study registration"
+    ],
+    "note": "Investigational SYN-2048 ended 2026-11-26; start 2026-12-16 is 20 days later, < 28 days. Inclusion unmet."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "No investigational agents within 4 weeks of study registration"
+    ],
+    "note": "Investigational SYN-2048 ended 2026-11-26; planned start 2026-12-16; gap 20 days, less than 28. Inside the window."
+   }
+  },
+  "S10": {
+   "label": "unknown",
+   "source": "agreed",
+   "A": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status 0-1 for Cohort A (asymptomatic), ECOG performance status 0-2 for Cohort B (symptomatic)"
+    ],
+    "note": "ECOG 2 fails Cohort A (0-1), meets Cohort B (0-2); cohort not given, so undecidable."
+   },
+   "B": {
+    "label": "unknown",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status 0-1 for Cohort A (asymptomatic), ECOG performance status 0-2 for Cohort B (symptomatic)"
+    ],
+    "note": "ECOG 2 fails Cohort A (0-1) but meets Cohort B (0-2); cohort not given, so undecidable (rule 7)."
+   }
+  },
+  "S11": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status 0-1 for Cohort A (asymptomatic), ECOG performance status 0-2 for Cohort B (symptomatic)"
+    ],
+    "note": "ECOG 3 fails both Cohort A (0-1) and Cohort B (0-2)."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status 0-1 for Cohort A (asymptomatic), ECOG performance status 0-2 for Cohort B (symptomatic)"
+    ],
+    "note": "ECOG 3 fails both Cohort A (0-1) and Cohort B (0-2), so it fails every cohort version (rule 7)."
+   }
+  },
+  "S12": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "ECOG performance status 0-1 for Cohort A (asymptomatic), ECOG performance status 0-2 for Cohort B (symptomatic)"
+    ],
+    "note": "ECOG 0 meets both cohort versions."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Eastern Cooperative Oncology Group (ECOG) performance status 0-1 for Cohort A (asymptomatic), ECOG performance status 0-2 for Cohort B (symptomatic)"
+    ],
+    "note": "ECOG 0 meets both Cohort A (0-1) and Cohort B (0-2), so met for every cohort."
+   }
+  },
+  "S13": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Treatment with any investigational drug within 28 days prior to registration."
+    ],
+    "note": "Investigational drug ended 2026-11-19; start 2026-12-16 is 27 days later, < 28. Exclusion triggered."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Treatment with any investigational drug within 28 days prior to registration."
+    ],
+    "note": "Investigational SYN-2048 ended 2026-11-19; planned start 2026-12-16; gap 27 days, less than 28. Exclusion triggered."
+   }
+  },
+  "S14": {
+   "label": "clear",
+   "source": "agreed",
+   "A": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Treatment with any investigational drug within 28 days prior to registration."
+    ],
+    "note": "Investigational drug ended 2026-11-17; start 2026-12-16 is 29 days later, not < 28. History complete; exclusion not triggered."
+   },
+   "B": {
+    "label": "clear",
+    "confidence": "high",
+    "deciding": [
+     "Treatment with any investigational drug within 28 days prior to registration."
+    ],
+    "note": "Investigational SYN-2048 ended 2026-11-17; planned start 2026-12-16; gap 29 days, not less than 28. Outside the window; history complete."
+   }
+  },
+  "S15": {
+   "label": "conflict",
+   "source": "agreed",
+   "A": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Prior systemic anticancer therapy within 30 days of enrolment"
+    ],
+    "note": "Pembrolizumab (systemic) ended 2026-11-20; start 2026-12-16 is 26 days later, < 30. Exclusion triggered."
+   },
+   "B": {
+    "label": "conflict",
+    "confidence": "high",
+    "deciding": [
+     "Prior systemic anticancer therapy within 30 days of enrolment"
+    ],
+    "note": "Pembrolizumab (systemic) ended 2026-11-20; planned start 2026-12-16; gap 26 days, less than 30. Exclusion triggered."
+   }
+  }
+ }
+}
