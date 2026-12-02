@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { compileRecord } from "../criteria-kit/index.js";
 import { centerBundle, centerRecords } from "../publisher/bundle.js";
 import { detailUrl, publicRecord } from "../site/registry.js";
 
-const USAGE = "Usage: trial-node <NCT ID> --out <folder> [--caller <planner origin>] [--today YYYY-MM-DD]";
+const USAGE = "Usage: trial-node <NCT ID> --out <folder> [--caller <planner origin>] [--today YYYY-MM-DD] [--record <registry record JSON>] [--force]";
 
 const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -40,14 +40,23 @@ export function nodeSpec(record, { today }) {
   };
 }
 
-export async function buildNode(nct, { caller, today = new Date().toISOString().slice(0, 10), fetchImpl = fetch }) {
-  const id = String(nct).trim().toUpperCase();
-  if (!/^NCT\d{8}$/.test(id)) throw new Error(`${nct} is not an NCT ID.`);
+async function fetchRecord(id, fetchImpl) {
   const response = await fetchImpl(detailUrl(id), { headers: { accept: "application/json" } });
   if (!response.ok) throw new Error(`ClinicalTrials.gov answered ${response.status} for ${id}.`);
-  const record = publicRecord(await response.json());
+  return { ...publicRecord(await response.json()), fetched_at: new Date().toISOString() };
+}
+
+function claimOutput(out, force) {
+  if (force || !existsSync(out) || readdirSync(out).length === 0) return;
+  throw new Error(`${out} is not empty. Choose an empty or new folder, or pass --force to overwrite only the files trial-node writes.`);
+}
+
+export async function buildNode(nct, { caller, today = new Date().toISOString().slice(0, 10), record: saved, fetchImpl = fetch }) {
+  const id = String(nct).trim().toUpperCase();
+  if (!/^NCT\d{8}$/.test(id)) throw new Error(`${nct} is not an NCT ID.`);
+  const record = { ...(saved ?? await fetchRecord(id, fetchImpl)) };
+  if (record.nct !== id) throw new Error(`The record file is for ${record.nct}, not ${id}.`);
   record.eligibility_sha256 = createHash("sha256").update(record.eligibility).digest("hex");
-  record.fetched_at = new Date().toISOString();
   const spec = nodeSpec(record, { today });
   const registry = { [id]: record };
   const records = centerRecords(spec, registry);
@@ -59,14 +68,15 @@ export async function buildNode(nct, { caller, today = new Date().toISOString().
 }
 
 async function main(argv) {
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: "string" }, caller: { type: "string" }, today: { type: "string" } } });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: "string" }, caller: { type: "string" }, today: { type: "string" }, record: { type: "string" }, force: { type: "boolean" } } });
   if (positionals.length !== 1 || !values.out) {
     console.error(USAGE);
     return 2;
   }
-  const built = await buildNode(positionals[0], { caller: values.caller, today: values.today });
   const out = resolve(values.out);
-  rmSync(out, { recursive: true, force: true });
+  claimOutput(out, values.force);
+  const record = values.record ? JSON.parse(readFileSync(values.record, "utf8")) : undefined;
+  const built = await buildNode(positionals[0], { caller: values.caller, today: values.today, record });
   for (const [path, body] of built.files) {
     const target = resolve(out, path);
     mkdirSync(dirname(target), { recursive: true });
@@ -88,5 +98,8 @@ async function main(argv) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("/trial-node")) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2)).catch((error) => {
+    console.error(`trial-node: ${error.message}`);
+    return 1;
+  });
 }

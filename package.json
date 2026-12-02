@@ -4,7 +4,7 @@
   "private": true,
   "description": "TrialMatch: oncology trial pre-screening across independent center agents, with the patient's report kept in the browser.",
   "type": "module",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "bin": {
     "trial-node": "./trial-node/cli.mjs"
   },

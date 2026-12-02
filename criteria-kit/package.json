@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Typed, source-linked trial eligibility rules with three-valued evaluation: documented conflict, no conflict in checks run, or needs oncologist check.",
   "type": "module",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "exports": { ".": "./index.js" },
   "files": ["*.js", "LICENSE"]
 }

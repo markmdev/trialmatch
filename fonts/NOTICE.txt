@@ -1,4 +1,15 @@
-Instrument Sans, Copyright 2022 The Instrument Sans Project Authors. SIL Open Font License 1.1.
-STIX Two Text, Copyright 2001-2021 The STIX Fonts Project Authors. SIL Open Font License 1.1.
-IBM Plex Mono, Copyright 2017 IBM Corp. SIL Open Font License 1.1.
-Embedded as WOFF2 data so no font is ever fetched from another origin.
+fonts/fonts.css embeds subsets of three fonts as WOFF2 data, so no font is fetched from another origin.
+All three are licensed under the SIL Open Font License, Version 1.1. The full license text is in OFL.txt.
+
+Instrument Sans (variable, weights 400-700)
+  Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
+  Embedded name table: copyright "Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)", license URL "https://scripts.sil.org/OFL", version "Version 1.000;gftools[0.9.28]".
+
+STIX Two Text (variable, regular and italic, weights 400-700)
+  Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts), with Reserved Font Name "TM Math". STIX Fonts™ is a trademark of The Institute of Electrical and Electronics Engineers, Inc.
+  Embedded name table: copyright "Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts)", license URL "https://scripts.sil.org/OFL", version "Version 2.13 b171".
+
+TM Mono (Regular, Medium, SemiBold): a subset of IBM Plex Mono, renamed
+  Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+  Modified: subset to the glyphs TrialMatch uses and renamed "TM Mono" (PostScript TMMono-*), because the OFL does not let a modified version use the Reserved Font Name "Plex". The copyright notice is kept in the embedded name table.
+  Upstream name table: copyright "Copyright 2017 IBM Corp. All rights reserved.", license URL "http://scripts.sil.org/OFL", version "Version 2.3".

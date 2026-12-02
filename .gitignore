@@ -4,3 +4,5 @@ dist/
 .DS_Store
 out/
 origins.live.json
+deploy.live.json
+generated/
