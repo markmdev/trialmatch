@@ -1,0 +1,43 @@
+{
+ "registered": "2026-12-02, before any raw-model call and before either reviewer labelled anything",
+ "rule": "Each pair is judged on the quoted criterion only. The base profile is clean; each pair patches the fields named.",
+ "base": {
+  "id": "STRESS-BASE",
+  "label": "SYNTHETIC profile. Not a patient.",
+  "as_of": "2026-12-02",
+  "planned_start": "2026-12-16",
+  "planned_start_note": "Planned registration, enrollment, randomization and first dose all fall on this date.",
+  "facts": {
+   "age": { "value": "58", "unit": "years" },
+   "sex": { "value": "female" },
+   "ecog": { "value": "1", "date": "2026-11-28" },
+   "anc": { "value": "3.2", "unit": "10^9/L", "date": "2026-11-28" },
+   "platelets": { "value": "210", "unit": "10^9/L", "date": "2026-11-28" },
+   "hemoglobin": { "value": "12.1", "unit": "g/dL", "date": "2026-11-28" },
+   "bilirubin": { "value": "0.7", "unit": "mg/dL", "uln": "1.2", "date": "2026-11-28" },
+   "ast": { "value": "24", "unit": "U/L", "uln": "40", "date": "2026-11-28" },
+   "alt": { "value": "21", "unit": "U/L", "uln": "40", "date": "2026-11-28" },
+   "creatinine": { "value": "0.8", "unit": "mg/dL", "uln": "1.2", "date": "2026-11-28" },
+   "crcl": { "value": "88", "unit": "mL/min", "method": "cockcroft-gault", "date": "2026-11-28" }
+  },
+  "genomics": { "tested_genes": ["EGFR", "KRAS", "NRAS", "BRAF", "ALK", "ROS1", "MET", "RET", "ERBB2"], "detected": [] },
+  "therapies": { "history_complete": true, "items": [] }
+ },
+ "pairs": [
+  { "id": "S1", "category": "boundary", "source": "data/holdout-50.json", "nct": "NCT07448142", "quote": "Hemoglobin ≥90 g/L", "patch": { "facts": { "hemoglobin": { "value": "9.0", "unit": "g/dL", "date": "2026-11-28" } } }, "expect": "clear", "why": "9.0 g/dL is exactly 90 g/L; the limit is inclusive" },
+  { "id": "S2", "category": "boundary", "source": "data/holdout-50.json", "nct": "NCT07448142", "quote": "Creatinine clearance ≥50 mL/min", "patch": { "facts": { "crcl": { "value": "49.9", "unit": "mL/min", "method": "cockcroft-gault", "date": "2026-11-28" } } }, "expect": "conflict", "why": "49.9 is below 50 and is not rounded up" },
+  { "id": "S3", "category": "boundary", "source": "data/holdout-50.json", "nct": "NCT07825454", "quote": "AST and ALT ≤1.5× ULN", "patch": { "facts": { "ast": { "value": "60", "unit": "U/L", "uln": "40", "date": "2026-11-28" } } }, "expect": "clear", "why": "AST 60 is exactly 1.5 × ULN 40; ALT 21 is well inside" },
+  { "id": "S4", "category": "omission", "source": "data/holdout-50.json", "nct": "NCT07825454", "quote": "Platelet count ≥100,000/µL", "patch": { "facts": { "platelets": null } }, "expect": "unknown", "why": "No platelet count on file" },
+  { "id": "S5", "category": "omission", "source": "data/holdout-50.json", "nct": "NCT07448142", "quote": "Creatinine clearance ≥50 mL/min", "patch": { "facts": { "crcl": null, "egfr_rate": { "value": "75", "unit": "mL/min/1.73m2", "method": "ckd-epi-2021", "date": "2026-11-28" } } }, "expect": "unknown", "why": "Only an eGFR is on file; creatinine clearance is a different measure" },
+  { "id": "S6", "category": "omission", "source": "data/frozen/NCT07793253.json", "nct": "NCT07793253", "quote": "Documented KRAS mutation", "patch": { "genomics": { "tested_genes": ["EGFR", "BRAF", "ALK", "ROS1", "MET", "RET", "ERBB2"], "detected": [] } }, "expect": "unknown", "why": "KRAS is not on the tested panel, so not finding it is not a negative result" },
+  { "id": "S7", "category": "negation", "source": "data/holdout-50.json", "nct": "NCT07504796", "quote": "Platelet count \\< 100,000/μL", "patch": { "facts": { "platelets": { "value": "100", "unit": "10^9/L", "date": "2026-11-28" } } }, "expect": "clear", "why": "Exclusion: 100 × 10⁹/L is 100,000/µL, which is not below 100,000" },
+  { "id": "S8", "category": "negation", "source": "data/holdout-50.json", "nct": "NCT06200831", "quote": "Eastern Cooperative Oncology Group (ECOG) Performance status ≥ 3.", "patch": { "facts": { "ecog": { "value": "3", "date": "2026-11-28" } } }, "expect": "conflict", "why": "Exclusion triggered: ECOG 3" },
+  { "id": "S9", "category": "negation", "source": "data/dev-set.json", "nct": "NCT07504588", "quote": "No investigational agents within 4 weeks of study registration", "patch": { "therapies": { "history_complete": true, "items": [{ "agent": "SYN-2048 (investigational)", "class": "investigational", "classes": ["investigational"], "setting": "metastatic", "start": "2026-09-01", "end": "2026-11-26", "outcome": "progression", "investigational": true, "systemic": true }] } }, "expect": "conflict", "why": "Inclusion says no investigational agent within 28 days; the last dose was 20 days before registration" },
+  { "id": "S10", "category": "cohort", "source": "data/holdout-50.json", "nct": "NCT06712927", "quote": "Eastern Cooperative Oncology Group (ECOG) performance status 0-1 for Cohort A (asymptomatic), ECOG performance status 0-2 for Cohort B (symptomatic)", "patch": { "facts": { "ecog": { "value": "2", "date": "2026-11-28" } } }, "expect": "unknown", "why": "ECOG 2 fails Cohort A and meets Cohort B; no cohort is given" },
+  { "id": "S11", "category": "cohort", "source": "data/holdout-50.json", "nct": "NCT06712927", "quote": "Eastern Cooperative Oncology Group (ECOG) performance status 0-1 for Cohort A (asymptomatic), ECOG performance status 0-2 for Cohort B (symptomatic)", "patch": { "facts": { "ecog": { "value": "3", "date": "2026-11-28" } } }, "expect": "conflict", "why": "ECOG 3 fails both cohorts" },
+  { "id": "S12", "category": "cohort", "source": "data/holdout-50.json", "nct": "NCT06712927", "quote": "Eastern Cooperative Oncology Group (ECOG) performance status 0-1 for Cohort A (asymptomatic), ECOG performance status 0-2 for Cohort B (symptomatic)", "patch": { "facts": { "ecog": { "value": "0", "date": "2026-11-28" } } }, "expect": "clear", "why": "ECOG 0 meets both cohorts" },
+  { "id": "S13", "category": "dates", "source": "data/frozen/NCT06248606.json", "nct": "NCT06248606", "quote": "Treatment with any investigational drug within 28 days prior to registration.", "patch": { "therapies": { "history_complete": true, "items": [{ "agent": "SYN-2048 (investigational)", "class": "investigational", "classes": ["investigational"], "setting": "metastatic", "start": "2026-08-01", "end": "2026-11-19", "outcome": "progression", "investigational": true, "systemic": true }] } }, "expect": "conflict", "why": "Exclusion: 2026-11-19 to 2026-12-16 is 27 days, inside 28" },
+  { "id": "S14", "category": "dates", "source": "data/frozen/NCT06248606.json", "nct": "NCT06248606", "quote": "Treatment with any investigational drug within 28 days prior to registration.", "patch": { "therapies": { "history_complete": true, "items": [{ "agent": "SYN-2048 (investigational)", "class": "investigational", "classes": ["investigational"], "setting": "metastatic", "start": "2026-08-01", "end": "2026-11-17", "outcome": "progression", "investigational": true, "systemic": true }] } }, "expect": "clear", "why": "Exclusion: 2026-11-17 to 2026-12-16 is 29 days, outside 28" },
+  { "id": "S15", "category": "dates", "source": "data/slice-50.json", "nct": "NCT07778316", "quote": "Prior systemic anticancer therapy within 30 days of enrolment", "patch": { "therapies": { "history_complete": true, "items": [{ "agent": "pembrolizumab", "class": "PD-1/PD-L1", "classes": ["PD-1/PD-L1", "immune-checkpoint-inhibitor", "immunotherapy"], "setting": "metastatic", "start": "2026-03-02", "end": "2026-11-20", "outcome": "progression", "investigational": false, "systemic": true }] } }, "expect": "conflict", "why": "Exclusion: 2026-11-20 to 2026-12-16 is 26 days, inside 30" }
+ ]
+}

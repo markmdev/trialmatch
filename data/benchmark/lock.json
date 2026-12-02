@@ -1,0 +1,31 @@
+{
+ "registered_at": "2026-12-02T11:50:25.262Z",
+ "holdout_manifest_sha256": "847cc7a216efa3c4c287b8710c8edfadc638978b0f01d46f259d8f3db12213b5",
+ "profiles_sha256": "af4f88b460398faf9b1641d94614cc06cec7f711844e73e3fdca9b986bfe55d6",
+ "stress_sha256": "be6f700ff30230b069d906e5f35a1bb9caa425a36873a198918acd7c33195f6d",
+ "system_prompt_sha256": "c87bdea8df9eced5cebd3c3fa79deebb8893dae843dc359e91236271b18d304a",
+ "model": {
+  "route": "https://api.otari.ai/api/v1/chat/completions",
+  "model": "google/gemini-3.1-flash-lite",
+  "reasoning_effort": "none",
+  "temperature": 0,
+  "max_tokens": 400
+ },
+ "budget_usd": 0.3,
+ "arms": {
+  "raw": "The pinned model reads the public eligibility text and the synthetic profile and answers in the three-verdict vocabulary. Unparseable answers count as 'Needs oncologist check' and are reported separately.",
+  "hybrid": "criteria-kit compiles the public text once per trial (commit 5573241 rules) and screens each profile locally. Main pairs use screen(); stress pairs use screenSpan() on the quoted criterion."
+ },
+ "oracle": "Two independent reviewers label every pair from the full clauses, blind to both arms, using benchmark/protocol.js. Disagreements are adjudicated by reading the clauses; anything still open is labelled 'Needs oncologist check' and listed.",
+ "metrics": {
+  "false_clear_rate": "arm says clear on an oracle conflict / oracle conflicts",
+  "false_conflict_rate": "arm says conflict on an oracle clear / oracle clears",
+  "clear_precision": "oracle clear among arm clears",
+  "coverage": "arm non-abstentions / all pairs",
+  "unknown_rate": "arm abstentions / all pairs",
+  "clear_yield": "arm clears on oracle clears / oracle clears",
+  "caught_baseline_false_clears": "pairs where the raw arm said clear on an oracle conflict, split into hybrid blocked (conflict), abstained (unknown) and still false cleared (clear)",
+  "false_clears_on_oracle_unknown": "reported separately",
+  "intervals": "95% percentile intervals from 2,000 trial-cluster bootstrap resamples, seeded"
+ }
+}
