@@ -4,7 +4,7 @@ import { randomUuid } from "../runtime/web-crypto.js";
 import { REQUEST_ACTION } from "../publisher/offer.js";
 
 export const FIELDS = ["offer_id", "offer_version", "slot_id", "request_nonce"];
-export const NOT_SENT = ["Your report and every value read from it", "Screening results and conflicts", "Age, labs, genomics and treatment history", "Your name, contact details and Otari key"];
+export const NOT_SENT = ["Your report and every value read from it", "Screening results and conflicts", "Age, labs, genomics and treatment history", "Your name, contact details and model key"];
 
 const actions = new ActionRegistry();
 

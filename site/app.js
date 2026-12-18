@@ -8,6 +8,9 @@ import { readStudy, rulesetFromStudy } from "./rules.js";
 import { liveChanges, offersFrom, slotRequestPlan } from "./offers.js";
 import { createSeam } from "./seam.js";
 import { clearJudge, judgeRouter, judgeSession, judgeStatus } from "./judge.js";
+import { EnterKey } from "../runtime/enter-key.js";
+import { describeSetup } from "./providers.js";
+import { outcomeOf, partnerContact, stepOf, wirePartnerConsent } from "./planner.js";
 
 const $ = (id) => document.getElementById(id);
 const ADDED = "trialmatch-added-centers";
@@ -23,9 +26,10 @@ const state = {
   prepared: null,
   mode: "prepared",
   liveBusy: false,
+  plannerBusy: false,
   engine: null,
 };
-const log = { registryReads: [], runs: [], requests: [] };
+const log = { registryReads: [], runs: [], requests: [], planner: [] };
 const seam = createSeam(() => document.getElementById("vault")?.contentWindow);
 const numbers = new Map();
 window.trialmatch = { state, log, seam: seam.counts };
@@ -358,10 +362,14 @@ function keySheet() {
     $("key-connect").onclick = () => OtariConnect.connect((text) => { $("key-note").textContent = text; });
     $("key-form").onsubmit = (event) => {
       event.preventDefault();
-      const key = $("key-input").value.trim();
-      if (!key) return;
+      const kept = keepKey($("key-input").value, { siteOrigin: location.origin });
+      if (kept.problem) {
+        $("key-note").textContent = kept.problem;
+        return;
+      }
       $("key-input").value = "";
-      done(keepKey(key));
+      state.engine = null;
+      done(kept.setup);
     };
     $("key-cancel").onclick = () => done(null);
   });
@@ -375,6 +383,7 @@ function endJudge() {
   state.engine = null;
   $("judge").hidden = true;
   $("consent-key").textContent = OWN_KEY;
+  renderKey();
 }
 
 async function renderJudge() {
@@ -383,7 +392,7 @@ async function renderJudge() {
   note.hidden = false;
   const status = judge.token ? await judgeStatus(judge.token) : { active: false };
   note.dataset.state = status.active ? "active" : "refused";
-  $("judge-text").textContent = status.active ? "Judge live access active" : "Judge link not recognised · Ask centers live uses your own Otari key";
+  $("judge-text").textContent = status.active ? "Judge live access active" : "Judge link not recognised · Ask centers live uses your own model key";
   $("judge-clear").hidden = !status.active;
   $("judge-clear").onclick = endJudge;
   if (status.active) $("consent-key").textContent = "Each center's own cohort desk runs in this tab on TrialMatch's judge access. It receives only this public request:";
@@ -391,23 +400,175 @@ async function renderJudge() {
     clearJudge(sessionStorage);
     judge.token = null;
   }
+  renderKey();
+}
+
+function activeSetup() {
+  if (judge.token) return { key: judge.token, router: judgeRouter(location.origin), model: "" };
+  const kept = tabKey();
+  return kept.key ? kept : null;
 }
 
 function renderKey() {
-  $("forget").hidden = !tabKey().key;
+  const kept = tabKey();
+  $("forget").hidden = !kept.key;
+  const setup = activeSetup();
+  $("planner-key-form").hidden = Boolean(setup);
+  $("planner-setup").hidden = !setup;
+  $("planner-forget").hidden = Boolean(judge.token);
+  if (!setup) return;
+  const shown = describeSetup(setup, state.engine?.callerModel() || "the planner's model");
+  $("planner-setup-text").textContent = judge.token
+    ? "TrialMatch judge access · no key needed"
+    : `${shown.provider} · ${MODEL || shown.model} · key ••••${shown.keyEnd} · sent only to ${shown.host}`;
 }
 
 async function engineFor(setup) {
-  if (state.engine?.byokKey === setup.key) return state.engine;
-  const engine = new Engine({ originUrl: location.origin, byokKey: setup.key, routerOverride: setup.router || OtariConnect.routerFor(setup.key), modelOverride: MODEL, sandboxWorkerUrl: new URL("../runtime/sandbox-worker.js", import.meta.url).href });
+  const same = state.engine && state.engine.byokKey === setup.key && state.engine.setupRouter === setup.router && state.engine.setupModel === setup.model;
+  if (same) return state.engine;
+  const engine = new Engine({ originUrl: location.origin, byokKey: setup.key, routerOverride: setup.router || OtariConnect.routerFor(setup.key), modelOverride: MODEL || setup.model, sandboxWorkerUrl: new URL("../runtime/sandbox-worker.js", import.meta.url).href });
+  Object.assign(engine, { setupRouter: setup.router, setupModel: setup.model });
   engine.trace.addEventListener("event", ({ detail }) => {
-    if (detail.kind === "model_call" && detail.phase === "end") log.modelCalls.push({ model: detail.respModel ?? detail.model, usage: detail.usage ?? null, ms: Math.round(detail.durationMs), status: detail.status });
+    if (detail.kind === "model_call" && detail.phase === "end") log.modelCalls.push({ model: detail.respModel ?? detail.model, host: detail.routerHost, usage: detail.usage ?? null, ms: Math.round(detail.durationMs), status: detail.status });
   });
+  wirePartnerConsent(engine, partnerSheet);
   await engine.loadTop();
   state.engine = engine;
+  renderKey();
   return engine;
 }
 log.modelCalls = [];
+
+function partnerSheet(info) {
+  const dialog = $("partner");
+  const contact = partnerContact(info, [...state.centers.values()]);
+  $("partner-title").textContent = `Contact ${contact.name}?`;
+  $("partner-origin").textContent = contact.origin;
+  $("partner-request").textContent = contact.request;
+  dialog.showModal();
+  $("partner-deny").focus();
+  return new Promise((resolve) => {
+    const finish = (allowed) => {
+      dialog.removeEventListener("close", onClose);
+      $("partner-deny").onclick = null;
+      $("partner-allow").onclick = null;
+      if (dialog.open) dialog.close();
+      log.planner.at(-1)?.contacts.push({ origin: contact.origin, allowed });
+      resolve(allowed);
+    };
+    const onClose = () => finish(false);
+    dialog.addEventListener("close", onClose);
+    $("partner-deny").onclick = () => finish(false);
+    $("partner-allow").onclick = () => finish(true);
+  });
+}
+
+function plannerTurn(text) {
+  const steps = el("ul", { className: "turn-steps" });
+  const answer = el("div", { className: "turn-a" });
+  const meta = el("span", { className: "turn-meta", textContent: "Running in this tab…" });
+  const item = el("li", { className: "turn is-new" }, el("p", { className: "turn-q", textContent: text }), steps, answer, meta);
+  item.dataset.state = "running";
+  $("planner-log").append(item);
+  const rows = new Map();
+  const started = performance.now();
+  const before = log.modelCalls.length;
+  const close = (state, said) => {
+    item.dataset.state = state;
+    const calls = log.modelCalls.slice(before);
+    const hosts = [...new Set(calls.map((c) => c.host))].join(", ");
+    meta.replaceChildren(`${said} · ${calls.length} model call${calls.length === 1 ? "" : "s"}${hosts ? ` to ${hosts}` : ""} · ${((performance.now() - started) / 1000).toFixed(1)} s · `, el("b", { textContent: seam.counts.bytes.toLocaleString("en-GB") }), " report bytes sent");
+  };
+  return {
+    on(event) {
+      if (event.type === "tool.started") {
+        const step = stepOf(event);
+        const out = el("span", { className: "step-out", textContent: "…" });
+        rows.set(step.id, out);
+        steps.append(el("li", {}, el("span", { className: "step-who", textContent: `${step.by} →` }), el("span", { className: "mono", textContent: step.name }), el("span", { className: "step-kind", textContent: step.kind }), out));
+      } else if (event.type === "tool.completed" || event.type === "tool.failed") {
+        const out = rows.get(stepOf(event).id);
+        const outcome = outcomeOf(event);
+        out.textContent = outcome.text;
+        out.dataset.tone = outcome.tone;
+      } else if (event.type === "agent.output.delta" && event.visibility === "user") {
+        answer.textContent += event.delta;
+      } else if (event.type === "turn.completed") {
+        answer.textContent = event.result.text || "The planner ran its tools and returned no text.";
+        close("done", "Answered");
+      }
+    },
+    fail(message) {
+      answer.textContent = message;
+      close("failed", "Not answered");
+    },
+  };
+}
+
+async function askPlanner(text) {
+  if (state.plannerBusy || !text) return;
+  const setup = activeSetup();
+  if (!setup) {
+    $("planner-note").textContent = "Add your model key above first. Nothing was sent.";
+    $("planner-key").focus();
+    return;
+  }
+  state.plannerBusy = true;
+  $("planner-send").disabled = true;
+  $("planner-note").textContent = "";
+  $("planner-input").value = "";
+  const entry = { at: new Date().toISOString(), text, contacts: [], outcome: "running" };
+  log.planner.push(entry);
+  const turn = plannerTurn(text);
+  try {
+    const engine = await engineFor(setup);
+    for await (const event of engine.streamTurn(text)) turn.on(event);
+    entry.outcome = "answered";
+  } catch (error) {
+    entry.outcome = "failed";
+    entry.error = error.message;
+    turn.fail(error.message);
+  } finally {
+    entry.bytesOut = seam.counts.bytes;
+    state.plannerBusy = false;
+    $("planner-send").disabled = false;
+  }
+}
+
+function startPlanner() {
+  $("planner-key-form").onsubmit = (event) => {
+    event.preventDefault();
+    const kept = keepKey($("planner-key").value, { baseUrl: $("planner-base").value, model: $("planner-model").value, siteOrigin: location.origin });
+    $("planner-key-note").textContent = kept.problem ?? "";
+    if (kept.problem) return;
+    $("planner-key").value = "";
+    state.engine = null;
+    renderKey();
+    $("planner-note").textContent = "";
+    engineFor(kept.setup).catch((error) => { $("planner-note").textContent = error.message; });
+  };
+  $("planner-connect").onclick = () => OtariConnect.connect((said) => { $("planner-key-note").textContent = said; });
+  $("planner-forget").onclick = forget;
+  $("planner-form").onsubmit = (event) => {
+    event.preventDefault();
+    askPlanner($("planner-input").value.trim());
+  };
+  $("planner-input").onkeydown = (event) => {
+    if (!EnterKey.sendsMessage(event) || event.shiftKey) return;
+    event.preventDefault();
+    $("planner-form").requestSubmit();
+  };
+  $("planner-sample").onclick = () => {
+    $("planner-input").value = $("planner-sample").textContent;
+    $("planner-form").requestSubmit();
+  };
+}
+
+function forget() {
+  forgetKey();
+  state.engine = null;
+  renderKey();
+}
 
 async function askLive() {
   if (state.liveBusy) return;
@@ -426,11 +587,11 @@ async function askLive() {
     }
     const allowAt = performance.now();
     run.allowAt = allowAt;
-    const setup = judge.token ? { key: judge.token, router: judgeRouter(location.origin) } : tabKey().key ? tabKey() : await keySheet();
+    const setup = activeSetup() ?? await keySheet();
     if (!setup?.key) {
       run.outcome = "no key";
       $("run-note").hidden = false;
-      $("run-note").textContent = "Connect Otari to ask the centers' agents. No center was asked.";
+      $("run-note").textContent = "Add a model key to ask the centers' agents. No center was asked.";
       return;
     }
     run.keyAt = performance.now();
@@ -570,7 +731,8 @@ async function start() {
   $("vault").src = "./vault/";
   $("live").onclick = askLive;
   $("sweep").onclick = sweep;
-  $("forget").onclick = () => { forgetKey(); state.engine = null; renderKey(); };
+  $("forget").onclick = forget;
+  startPlanner();
   $("add-center").onsubmit = (event) => {
     event.preventDefault();
     const value = $("center-url").value.trim();

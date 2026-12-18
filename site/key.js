@@ -1,5 +1,6 @@
 import { OtariConnect } from "../runtime/otari-connect.js";
 import { deleteByokProfile, loadByokStore, loadTabByokSetup, saveTabByokSetup } from "../runtime/byok.js";
+import { setupForKey } from "./providers.js";
 
 export function tabKey() {
   return loadTabByokSetup(null);
@@ -9,9 +10,11 @@ function dropSavedProfiles() {
   for (const profile of loadByokStore().profiles) deleteByokProfile(profile.id);
 }
 
-export function keepKey(key) {
-  saveTabByokSetup({ key, router: OtariConnect.routerFor(key), model: "" });
-  return tabKey();
+export function keepKey(key, options) {
+  const chosen = setupForKey(key, options);
+  if (chosen.problem) return chosen;
+  saveTabByokSetup(chosen.setup);
+  return { provider: chosen.provider, setup: tabKey() };
 }
 
 export function forgetKey() {
