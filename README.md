@@ -12,6 +12,26 @@ Live demo: https://trialmatch.markmorgan-dev.workers.dev
 - **The report stays sealed.** The report is read and screened inside a sandboxed workspace frame with `connect-src 'none'`. It has no network access and sends nothing out. Offers flow in; nothing flows back.
 - **Rules, not guesses.** Each trial's public eligibility text is compiled into typed rules by `criteria-kit`. Screening is deterministic and makes no model calls.
 
+## Ask the planner with your own key
+
+The screening page has an **Ask TrialMatch planner** card. It runs the published `trialmatch_planner` network in the browser tab: `trial_planner` hands a study to `criteria_clerk`, which calls the `compile_public_criteria` site action to read the study's public eligibility text from ClinicalTrials.gov. Before the planner contacts a center, the page shows that center's origin and the request it would receive, and contacts it only if you allow it. The private workspace takes no part in a planner run.
+
+Paste a model key and the page picks the provider by the key's prefix:
+
+| Key starts with | Provider | Default model |
+|---|---|---|
+| `otk_` / `otk_v1_eu_` | Otari US / EU | the planner's own (`google/gemini-3.1-flash-lite`) |
+| `sk-` | OpenAI | `gpt-5.5` |
+| `sk-ant-` | Anthropic | `claude-sonnet-4-6` |
+| `sk-or-` | OpenRouter | `google/gemma-4-31b-it:free` |
+| `AIza` / `AQ.` | Google Gemini | `models/gemini-3.8-flash` |
+| `gsk_` | Groq | `openai/gpt-oss-120b` |
+| `hf_` | Hugging Face | `openai/gpt-oss-120b` |
+
+**Custom endpoint or model** takes any other OpenAI-compatible base URL and a model name. The key is kept in the tab's `sessionStorage` and sent only as a bearer header to that provider's `/chat/completions`. It never goes to TrialMatch's server, and closing the tab forgets it.
+
+The page passes the Open Agentic Web Stage 1 conformance check (`conformance/check_site.mjs` in `cognizant-ai-labs/agentic-web`). Its controls carry the check's `data-agent-check` marks.
+
 ## Reusable tools
 
 Both tools are MIT and work without the rest of TrialMatch.

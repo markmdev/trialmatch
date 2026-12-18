@@ -157,6 +157,50 @@ a { color: var(--seal); text-underline-offset: 3px; text-decoration-color: rgba(
 .registry td a { text-decoration: none; }
 .sweep { margin-top: 12px; }
 .sweep-table { margin-top: 10px; }
+.planner { position: relative; margin-top: 22px; padding: 14px 14px 12px; background: var(--sheet); border: 1px solid var(--rule); border-top: 3px solid var(--seal); border-radius: 4px; box-shadow: 0 10px 20px -18px rgba(22,24,26,0.35); }
+.planner h2 { margin: 0; }
+.planner .link { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--seal); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(20,35,58,0.35); }
+.planner-lede { margin: 8px 0 10px; font: 400 15px/1.4 var(--serif); color: var(--ink); }
+.planner-lede a { font: 500 12px/1 var(--mono); letter-spacing: -0.01em; }
+.planner-seal { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 7px 10px; border-radius: 3px; background: var(--seal) var(--lining); color: var(--seal-ink); font: 600 10.5px/1.3 var(--sans); font-stretch: 78%; letter-spacing: 0.07em; text-transform: uppercase; }
+.planner-seal b { margin-right: 5px; font: 500 14px/1 var(--mono); letter-spacing: 0; }
+.planner-seal span:last-child { white-space: nowrap; }
+.planner input, .planner textarea { width: 100%; min-width: 0; padding: 0 9px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; color: var(--ink); transition: border-color 160ms ease; }
+.planner input { height: 32px; font: 400 12px var(--mono); }
+.planner textarea { display: block; margin-top: 6px; padding: 8px 9px; resize: vertical; min-height: 58px; font: 400 13.5px/1.45 var(--sans); }
+.planner input::placeholder, .planner textarea::placeholder { color: #8C8F91; }
+.planner-key .add-row .btn { height: 32px; }
+.planner-custom { margin-top: 8px; font-size: 12px; color: var(--ink-2); }
+.planner-custom summary { width: fit-content; cursor: pointer; color: var(--ink-3); }
+.planner-custom .lab { display: block; margin: 9px 0 5px; }
+.planner-problem { margin: 6px 0 0; font-size: 12.5px; font-weight: 500; color: var(--ochre); }
+.planner-problem:empty { display: none; }
+.planner-setup { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; padding: 7px 10px; border: 1px solid #BFD8C8; border-left: 3px solid var(--green); border-radius: 3px; background: var(--green-bg); font: 400 11.5px/1.45 var(--mono); letter-spacing: -0.01em; color: var(--ink); overflow-wrap: anywhere; }
+.planner-setup .link { font: 500 12px var(--sans); letter-spacing: 0; color: var(--ink-2); }
+.planner-ask { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule-2); }
+.planner-row { display: flex; align-items: stretch; gap: 8px; margin-top: 8px; }
+.chip { flex: 1; min-width: 0; padding: 6px 9px; border: 1px dashed #BDB7A6; border-radius: 3px; background: var(--sheet-2); color: var(--ink); font: italic 13px/1.3 var(--serif); text-align: left; transition: border-color 160ms ease, transform 140ms var(--ease); }
+.chip:active { transform: scale(0.99); }
+.planner-row .btn { flex: none; height: auto; min-height: 34px; }
+.planner-log { margin: 0; padding: 0; list-style: none; }
+.turn { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ink); }
+.turn.is-new { animation: slip-in 260ms var(--ease) both; }
+.turn-q { margin: 0 0 7px; font-size: 13px; font-weight: 600; letter-spacing: -0.005em; overflow-wrap: anywhere; }
+.turn-steps { margin: 0 0 8px; padding: 0; list-style: none; border-left: 2px solid var(--rule); }
+.turn-steps:empty { display: none; }
+.turn-steps li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; padding: 3px 0 3px 9px; font-size: 12px; color: var(--ink-2); }
+.turn-steps .mono { color: var(--seal); font-weight: 500; overflow-wrap: anywhere; }
+.step-who { color: var(--ink-3); font: 400 11.5px var(--mono); letter-spacing: -0.01em; }
+.step-kind { padding: 2px 5px 1px; border: 1px solid var(--rule); border-radius: 2px; font: 600 9.5px/1.2 var(--sans); font-stretch: 78%; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+.step-out { flex-basis: 100%; color: var(--ink-3); }
+.step-out[data-tone="ok"] { color: var(--green); font-weight: 600; }
+.step-out[data-tone="warn"] { color: var(--ochre); font-weight: 600; }
+.turn-a { font: 400 15px/1.45 var(--serif); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.turn-a:empty { display: none; }
+.turn[data-state="failed"] .turn-a { font: 500 12.5px/1.45 var(--sans); color: var(--ochre); }
+.turn-meta { display: block; margin-top: 7px; font: 400 11px/1.4 var(--mono); letter-spacing: -0.01em; color: var(--ink-3); overflow-wrap: anywhere; }
+.turn-meta b { font-weight: 500; color: var(--ink); }
+.turn[data-state="running"] .turn-meta { color: var(--seal); animation: blink 1s ease-in-out infinite; }
 .wire-foot { margin-top: 18px; font-size: 12px; color: var(--ink-3); padding: 2px 2px 0; }
 .wire-foot p { margin: 0 0 5px; }
 
@@ -192,6 +236,8 @@ dialog.sheet::backdrop { background: rgba(20,35,58,0.38); }
   .btn:hover:not(:disabled) { background: #1D3252; }
   .btn.quiet:hover:not(:disabled) { background: var(--sheet); border-color: var(--seal); }
   .tabs a:hover { color: var(--ink); background: var(--sheet-2); }
+  .chip:hover { border-color: var(--seal); border-style: solid; }
+  .planner input:hover, .planner textarea:hover { border-color: #BDB7A6; }
 }
 @media (max-width: 1240px) and (min-width: 1181px) {
   .desk { grid-template-columns: minmax(0, 1fr) 56px 372px; }
@@ -223,6 +269,11 @@ dialog.sheet::backdrop { background: rgba(20,35,58,0.38); }
   .notice { padding: 7px 12px 8px; }
   .vault-frame { height: 2420px; min-height: 0; max-height: none; }
   .offer-t { white-space: normal; } .offer { padding: 10px 12px; } .slip-head { padding: 11px 12px 8px; }
+  .planner { padding: 14px 12px 12px; }
+  .planner input, .planner textarea { font-size: 16px; }
+  .planner input, .planner-key .add-row .btn { height: 44px; }
+  .planner-row { flex-direction: column; }
+  .planner-row .btn { min-height: 44px; }
   dialog.sheet { margin-bottom: 0; width: 100vw; max-width: 100vw; border-radius: 10px 10px 0 0; }
   dialog.sheet[open] { animation: sheet-up 280ms cubic-bezier(0.32, 0.72, 0, 1); }
   .sheet-actions { border-radius: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); } .sheet-actions .btn { flex: 1; height: 44px; }

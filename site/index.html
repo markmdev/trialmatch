@@ -26,7 +26,7 @@
       </div>
       <div class="top-actions">
         <span id="mode" class="mode" data-mode="prepared"><i aria-hidden="true"></i><span id="mode-text">Prepared receipt</span></span>
-        <button id="forget" class="btn quiet" type="button" hidden>Forget Otari key</button>
+        <button id="forget" class="btn quiet" type="button" hidden>Forget key</button>
         <button id="live" class="btn" type="button"><span class="live-dot" aria-hidden="true"></span>Ask centers live</button>
       </div>
     </header>
@@ -77,6 +77,38 @@
           <div id="sweep-result" aria-live="polite"></div>
         </div>
       </section>
+      <section class="planner" id="planner" aria-labelledby="planner-title">
+        <div class="w-head"><h2 class="lab" id="planner-title">Ask TrialMatch planner</h2><span class="lab">Public agent · runs in this tab</span></div>
+        <p class="planner-lede">The published <a href="./trialmatch_planner.network.json">trialmatch_planner</a> network, run in this browser tab on your own model key. It reads a study's public eligibility text and asks a center's cohort desk only after you allow it.</p>
+        <p class="planner-seal"><span>The private workspace is not part of it</span><span><b data-bytes-sent>0</b> bytes out</span></p>
+        <form id="planner-key-form" class="planner-key">
+          <label class="lab" for="planner-key">Your model API key</label>
+          <div class="add-row">
+            <input id="planner-key" data-agent-check="key" type="password" autocomplete="off" spellcheck="false" placeholder="otk_… sk-… sk-ant-… AIza…">
+            <button class="btn quiet" type="submit" data-agent-check="key-save">Use key</button>
+          </div>
+          <p class="w-small">Otari, OpenAI, Anthropic, OpenRouter, Gemini, Groq and Hugging Face keys are recognised by their prefix. The key stays in this tab and goes straight to that provider, never to TrialMatch. <button id="planner-connect" class="link" type="button">Connect with Otari</button> instead.</p>
+          <details class="planner-custom">
+            <summary>Custom endpoint or model</summary>
+            <label class="lab" for="planner-base">OpenAI-compatible base URL</label>
+            <input id="planner-base" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://llm.example/v1">
+            <label class="lab" for="planner-model">Model</label>
+            <input id="planner-model" type="text" spellcheck="false" autocomplete="off" placeholder="Provider default">
+          </details>
+          <p id="planner-key-note" class="planner-problem" role="status"></p>
+        </form>
+        <p id="planner-setup" class="planner-setup" hidden><span id="planner-setup-text"></span><button id="planner-forget" class="link" type="button">Forget key</button></p>
+        <form id="planner-form" class="planner-ask">
+          <label class="lab" for="planner-input">Ask a public question · never about a patient</label>
+          <textarea id="planner-input" data-agent-check="input" rows="2" maxlength="600" placeholder="Ask about a study's eligibility criteria or a center's open cohorts"></textarea>
+          <div class="planner-row">
+            <button id="planner-sample" class="chip" type="button">Which eligibility clauses of NCT07087223 can TrialMatch check automatically?</button>
+            <button id="planner-send" class="btn" type="submit" data-agent-check="send">Ask planner</button>
+          </div>
+          <p id="planner-note" class="planner-problem" role="status"></p>
+        </form>
+        <ol id="planner-log" class="planner-log" aria-live="polite" aria-label="Planner answers"></ol>
+      </section>
       <footer class="wire-foot">
         <p>Your report and screening answers stay in this browser. A demo slot request sends only the fields shown.</p>
         <p>The three centers are test publishers operated by TrialMatch. They wrap real ClinicalTrials.gov records with simulated slots, visit dates and memos.</p>
@@ -89,7 +121,7 @@
     <form method="dialog" id="consent-form">
       <div class="sheet-in">
         <h2 id="consent-title">Ask the centers' agents?</h2>
-        <p id="consent-key">Each center's own cohort desk runs in this tab on your Otari key. It receives only this public request:</p>
+        <p id="consent-key">Each center's own cohort desk runs in this tab on your own model key. It receives only this public request:</p>
         <blockquote id="consent-brief" class="brief"></blockquote>
         <fieldset id="consent-centers" class="center-picks"><legend class="lab">Centers</legend></fieldset>
         <p class="never">Never sent: the report, values read from it, screening results, the case.</p>
@@ -101,13 +133,29 @@
     </form>
   </dialog>
 
+  <dialog id="partner" class="sheet" aria-labelledby="partner-title">
+    <div class="sheet-in">
+      <h2 id="partner-title"></h2>
+      <p>The planner wants to ask this center's own agent. Its published network is fetched from the origin below and runs in this tab on your key.</p>
+      <span class="lab">Contacted origin</span>
+      <p id="partner-origin" class="dest mono"></p>
+      <span class="lab">Purpose · the public request it receives</span>
+      <blockquote id="partner-request" class="brief"></blockquote>
+      <p class="never">Never sent: the report, values read from it, screening results, the case.</p>
+    </div>
+    <div class="sheet-actions">
+      <button id="partner-deny" type="button" class="btn quiet">Don't contact</button>
+      <button id="partner-allow" type="button" class="btn">Allow once</button>
+    </div>
+  </dialog>
+
   <dialog id="key" class="sheet" aria-labelledby="key-title">
     <div class="sheet-in">
-      <h2 id="key-title">Connect Otari</h2>
-      <p id="key-what">The centers' agents run on your own Otari account, under $0.002 an ask. The key stays in this tab only; closing the tab forgets it.</p>
+      <h2 id="key-title">Connect a model key</h2>
+      <p id="key-what">The centers' agents run on your own model account; on Otari an ask costs under $0.002. The key stays in this tab only and goes straight to its provider, never to TrialMatch. Closing the tab forgets it.</p>
       <button id="key-connect" type="button" class="btn wide">Connect with Otari</button>
       <form id="key-form" class="key-form">
-        <label for="key-input" class="lab">Or paste an Otari key</label>
+        <label for="key-input" class="lab">Or paste a key · Otari, OpenAI, Anthropic, OpenRouter, Gemini, Groq, Hugging Face</label>
         <input id="key-input" type="password" autocomplete="off" spellcheck="false">
         <div class="key-actions">
           <button id="key-cancel" type="button" class="btn quiet">Cancel</button>

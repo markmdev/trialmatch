@@ -43,6 +43,16 @@ export const COMPILE_OUTPUT = {
       },
     },
     not_checked: { type: "array", maxItems: 60, items: { type: "string", maxLength: 300 } },
+    studies: {
+      type: "array",
+      maxItems: 20,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["nct", "title"],
+        properties: { nct: { type: "string", maxLength: 11 }, title: { type: "string", maxLength: 200 } },
+      },
+    },
   },
 };
 
@@ -55,9 +65,30 @@ export const COMPILE_INPUT = {
 
 export const COMPILE_DESCRIPTION = "Reads one study's public eligibility criteria from ClinicalTrials.gov and compiles them into TrialMatch's typed rules. Takes only an NCT ID, never patient information. Returns the clauses TrialMatch can check automatically and the ones an oncologist must read.";
 
-export async function compilePublicCriteria({ nct }, { fetchImpl = fetch } = {}) {
+const OFFERED = new URL("../prepared.json", import.meta.url);
+
+export async function offeredStudies({ fetchImpl = fetch, url = OFFERED } = {}) {
+  const response = await fetchImpl(url, { credentials: "omit", cache: "no-store" });
+  if (!response.ok) throw new Error(`The list of offered studies answered ${response.status}`);
+  const prepared = await response.json();
+  const titles = new Map(prepared.centers.flatMap((c) => c.records.trials.map((t) => [t.nct, t.title])));
+  return [...titles].slice(0, 20).map(([nct, title]) => ({ nct, title: short(title, 200) }));
+}
+
+async function notAnId(given, options) {
+  const said = `"${short(given, 40)}" is not a ClinicalTrials.gov ID. Nothing was read or compiled.`;
+  let studies;
+  try {
+    studies = await offeredStudies(options);
+  } catch (error) {
+    return { nct: given.slice(0, 11), status: "unavailable", message: `${said} Send an ID such as NCT07087223. ${short(error.message, 200)}` };
+  }
+  return { nct: given.slice(0, 11), status: "unavailable", message: `${said} Send an ID such as ${studies[0]?.nct ?? "NCT07087223"}. The linked centers offer the ${studies.length} studies listed here; any other recruiting study's ID works too.`, studies };
+}
+
+export async function compilePublicCriteria({ nct }, { fetchImpl = fetch, offeredUrl = OFFERED } = {}) {
   const id = String(nct).trim().toUpperCase();
-  if (!NCT.test(id)) return { nct: id.slice(0, 11), status: "unavailable", message: "Send a ClinicalTrials.gov ID such as NCT07087223." };
+  if (!NCT.test(id)) return notAnId(String(nct).trim(), { fetchImpl, url: offeredUrl });
   let read;
   try {
     read = await readStudy(id, { fetchImpl });
