@@ -10,6 +10,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser/*.test.mjs",
     "build": "node scripts/build.mjs origins.local.json",
     "serve": "node scripts/serve.mjs origins.local.json",
     "deploy": "node scripts/deploy.mjs origins.live.json"

@@ -1,4 +1,4 @@
-import { launch, origins, save, vaultFrame } from "./lib.mjs";
+import { launch, origins, previewRequest, save, vaultFrame } from "./lib.mjs";
 
 const o = origins("origins.live.json");
 const browser = await launch("chromium");
@@ -9,7 +9,7 @@ try {
   const before = await count();
   await page.goto(`${o.trialmatch}/`);
   await (await vaultFrame(page)).waitForSelector('.finding[data-verdict="borderline"]');
-  await page.locator('[data-center="thoracic"] .offer').first().locator("button.request").click();
+  await previewRequest(page, "thoracic");
   await page.waitForSelector("#request[open]");
   const preview = await page.locator("#request").innerText();
   const popup = context.waitForEvent("page");

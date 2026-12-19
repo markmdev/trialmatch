@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { frozen, readJson } from "./support.js";
+import { apiStudy, frozen, readJson } from "./support.js";
 import { prepared } from "../scripts/bundles.js";
 import { validateData } from "../runtime/actions.js";
 import { Engine } from "../runtime/engine.js";
 import { LlmClient } from "../runtime/llm.js";
 import { dispatchToolCall } from "../runtime/runner.js";
 import { TraceBus } from "../runtime/trace.js";
-import { outcomeOf, partnerContact, stepOf, wirePartnerConsent } from "../site/planner.js";
+import { outcomeOf, partnerContact, plannerAnswer, plannerProblem, stepOf, wirePartnerConsent } from "../site/planner.js";
+import { ProviderError } from "../runtime/provider-error.js";
 import { PROVIDERS, describeSetup, setupForKey } from "../site/providers.js";
 import { COMPILE_INPUT, COMPILE_OUTPUT, compilePublicCriteria } from "../site/rules.js";
 
@@ -67,16 +68,6 @@ test("each provider's key leaves the browser once, as a bearer header to that pr
     assert.equal(init.headers.Authorization, `Bearer ${key}`, key);
     assert.ok(!url.includes(key) && !init.body.includes(key), key);
   }
-});
-
-const apiStudy = (record) => ({
-  protocolSection: {
-    identificationModule: { nctId: record.nct, briefTitle: record.title },
-    statusModule: { overallStatus: record.status, lastUpdatePostDateStruct: { date: record.version_date } },
-    designModule: { studyType: record.study_type, phases: record.phases },
-    conditionsModule: { conditions: record.conditions },
-    eligibilityModule: { eligibilityCriteria: record.eligibility, minimumAge: record.minimum_age, sex: record.sex },
-  },
 });
 
 function registry() {
@@ -172,4 +163,38 @@ test("the planner's trace lines name the caller, the tool and a truthful outcome
   assert.deepEqual(outcomeOf(done("linked network", "The user declined to contact thoracic.test. Proceed without it and note that to the user.")), { tone: "quiet", text: "You declined. Not contacted." });
   assert.equal(outcomeOf(done("agent", "7 of 32 clauses compile")).text, "Answered");
   assert.deepEqual(outcomeOf({ type: "tool.failed", error: "Invalid arguments.nct.", ...tool("x", "website") }), { tone: "warn", text: "Invalid arguments.nct." });
+});
+
+test("a center that fails during a planner turn is named in plain words, with no exception text", () => {
+  const tool = (kind) => ({ id: "s1", source: { agent: "trial_planner" }, tool: { name: "biomarker_offers", callId: "c1", kind } });
+  const shown = [
+    outcomeOf({ type: "tool.failed", error: "Failed to fetch", ...tool("linked network") }, "Biomarker Center B"),
+    outcomeOf({ type: "tool.failed", error: "manifest fetch 503 for https://biomarker.test/agent-manifest.json", ...tool("remote network") }, "Biomarker Center B"),
+    outcomeOf({ type: "tool.completed", resultPreview: 'Error from biomarker.test: LLM HTTP 500: {"error":{"stack":"at x (y.js:1)"}}', ...tool("linked network") }, "Biomarker Center B"),
+    outcomeOf({ type: "tool.completed", resultPreview: "Skipped Biomarker Center B's cohort desk: the composition deadline was reached. Continue with available results and do not retry it.", ...tool("linked network") }, "Biomarker Center B"),
+  ];
+  assert.deepEqual(shown.map((s) => s.text), [
+    "Biomarker Center B could not be reached. Nothing else was sent to it.",
+    "Biomarker Center B could not be reached. Nothing else was sent to it.",
+    "Biomarker Center B's cohort desk started but did not finish its answer.",
+    "Biomarker Center B was not asked: this question's limit on center calls was reached.",
+  ]);
+  for (const s of shown) assert.equal(s.tone, "warn");
+});
+
+test("a planner turn that fails shows a plain reason instead of the provider's raw answer", () => {
+  assert.equal(plannerProblem(new Error('LLM HTTP 401: {"error":{"message":"Incorrect API key provided: sk-…","type":"invalid_request_error"}}')), "Your model provider answered HTTP 401. Check the key and the model, then ask again.");
+  assert.equal(plannerProblem(new TypeError("Cannot read properties of undefined (reading 'tools')")), "The planner could not finish this answer. Ask again.");
+  const friendly = ProviderError.friendly(new TypeError("Failed to fetch"), "https://api.otari.ai/api/v1", "https://planner.test/");
+  assert.match(plannerProblem(friendly), /^Couldn’t connect to the AI router at api\.otari\.ai\./);
+});
+
+test("a planner answer that repeats a failed center call's raw error is replaced by the plain outcome", () => {
+  const plain = "Thoracic Center A could not be reached. Nothing else was sent to it.";
+  const failed = [{ raw: "manifest fetch 503 for https://thoracic.test/agent-manifest.json", plain }];
+  const shown = `${plain} The planner has no answer from that center.`;
+  assert.equal(plannerAnswer("Error from tool 'thoracic_offers': manifest fetch 503 for https://thoracic.test/agent-manifest.json", failed), shown);
+  assert.equal(plannerAnswer("I could not reach it: https://thoracic.test/agent-manifest.json answered 503.", failed), shown);
+  assert.equal(plannerAnswer("Thoracic Center A did not answer, so there are no cohorts to report.", failed), "Thoracic Center A did not answer, so there are no cohorts to report.");
+  assert.equal(plannerAnswer("NCT07087223 requires creatinine clearance of at least 60 mL/min.", []), "NCT07087223 requires creatinine clearance of at least 60 mL/min.");
 });

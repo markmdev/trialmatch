@@ -5,6 +5,16 @@ import { offerId } from "../publisher/offer.js";
 export const readJson = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 export const frozen = (nct) => readJson(`data/frozen/${nct}.json`);
 
+export const apiStudy = (record) => ({
+  protocolSection: {
+    identificationModule: { nctId: record.nct, briefTitle: record.title },
+    statusModule: { overallStatus: record.status, lastUpdatePostDateStruct: { date: record.version_date } },
+    designModule: { studyType: record.study_type, phases: record.phases },
+    conditionsModule: { conditions: record.conditions },
+    eligibilityModule: { eligibilityCriteria: record.eligibility, minimumAge: record.minimum_age, sex: record.sex },
+  },
+});
+
 export function merge(base, patch) {
   if (patch === null) return undefined;
   if (Array.isArray(patch) || typeof patch !== "object") return patch;

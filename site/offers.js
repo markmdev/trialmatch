@@ -1,5 +1,6 @@
 import { sameOriginAsset } from "../runtime/action-transport.js";
-import { offerId, recordsExpired, slotId } from "../publisher/offer.js";
+import { offerId, recordsExpired, requestBlock, slotId, takesRequests, visitPassed } from "../publisher/offer.js";
+import { fullDate } from "./dates.js";
 
 export function offersFrom(records, now = new Date()) {
   const historical = recordsExpired(records, now);
@@ -12,7 +13,7 @@ export function offersFrom(records, now = new Date()) {
     cohort,
     historical,
     valid_until: records.valid_until,
-    requestable: !historical && cohort.status === "open" && cohort.slots_open > 0 && trial.requests !== "disabled",
+    requestable: !historical && takesRequests(trial, cohort, now),
   })));
 }
 
@@ -32,19 +33,62 @@ export function liveChanges(before, after) {
 }
 
 export function requestProblem(offer, live, now = new Date()) {
-  if (recordsExpired(live, now)) return `${live.center.name}'s records expired on ${live.valid_until}. This offer is historical; nothing was sent.`;
-  if (live.records_version !== offer.offer_version) return `This offer is version ${offer.offer_version}; ${live.center.name} now publishes ${live.records_version}. Ask the centers live to refresh; nothing was sent.`;
-  return null;
+  return requestRefusal(offer, live, now)?.problem ?? null;
+}
+
+const REFRESH = "Ask the center live to refresh; nothing was sent.";
+const BEFORE_PREVIEW = {
+  unknown: ({ live }) => `${live.center.name} no longer publishes this cohort. ${REFRESH}`,
+  expired: ({ live }) => `${live.center.name}'s records expired on ${fullDate(live.valid_until)}. This offer is historical; nothing was sent.`,
+  superseded: ({ live, offer }) => `This offer is version ${offer.offer_version}; ${live.center.name} now publishes ${live.records_version}. ${REFRESH}`,
+  "no-requests": ({ live }) => `${live.center.name} takes no slot requests for this study now. Nothing was sent.`,
+  "not-open": ({ live, cohort }) => `${cohort.label} is ${cohort.status} at ${live.center.name} now. ${REFRESH}`,
+  "slot-changed": ({ live }) => `${live.center.name} now publishes a different first visit for this cohort. ${REFRESH}`,
+  "visit-passed": ({ cohort }) => `The first visit on ${fullDate(cohort.first_visit)} has passed, so this slot can no longer be requested. Nothing was sent.`,
+};
+
+function requestRefusal(offer, live, now) {
+  const block = requestBlock(live, offer, now);
+  return block ? { kind: block.kind, problem: BEFORE_PREVIEW[block.kind]({ live, offer, cohort: block.cohort }) } : null;
 }
 
 export function slotRequestPlan(offer, center, live, now = new Date()) {
   const bridge = live.manifest.actions?.bridge;
-  if (!bridge) return { problem: `${live.records.center.name} takes no slot requests here. Nothing was sent.` };
-  const problem = requestProblem(offer, live.records, now);
-  if (problem) return { problem };
+  if (!bridge) return { kind: "no-requests", problem: `${live.records.center.name} takes no slot requests here. Nothing was sent.` };
+  const refusal = requestRefusal(offer, live.records, now);
+  if (refusal) return refusal;
   try {
     return { bridgeUrl: sameOriginAsset(center.origin, bridge) };
   } catch (error) {
-    return { problem: `${live.records.center.name}'s manifest points its confirmation window away from ${new URL(center.origin).host} (${error.message}). Nothing was opened or sent.` };
+    return { kind: "bridge", problem: `${live.records.center.name}'s manifest points its confirmation window away from ${new URL(center.origin).host} (${error.message}). Nothing was opened or sent.` };
   }
 }
+
+const NOT_OPEN = { paused: "This cohort is paused at this site, so it takes no slot request.", closed: "This cohort is closed at this site, so it takes no slot request." };
+
+export function offerAction(offer, { records, superseded = null, registryStatus = null, now = new Date() }) {
+  if (superseded) return { can: false, kind: "superseded", why: `${records.center.name} now publishes ${superseded}; this offer is version ${offer.offer_version}. Ask the center live before requesting a slot.` };
+  if (recordsExpired(records, now)) return { can: false, kind: "expired", why: `${records.center.name}'s records expired on ${fullDate(records.valid_until)}. Shown for reference; slot requests are off.` };
+  if (offer.cohort.status !== "open") return { can: false, kind: offer.cohort.status, why: NOT_OPEN[offer.cohort.status] ?? "This cohort takes no slot request." };
+  if (!(offer.cohort.slots_open > 0)) return { can: false, kind: "full", why: "No slot is open in this cohort right now." };
+  if (offer.trial.requests === "disabled") return { can: false, kind: "no-requests", why: "This center takes no slot requests for this study." };
+  if (visitPassed(offer.cohort, now)) return { can: false, kind: "visit-passed", why: `The first visit on ${fullDate(offer.cohort.first_visit)} has passed, so this slot can no longer be requested.` };
+  if (registryStatus && registryStatus !== "RECRUITING") return { can: false, kind: "registry", why: `ClinicalTrials.gov lists this study as ${registryStatus.toLowerCase().replaceAll("_", " ")}, so slot requests are off.` };
+  return { can: true, kind: "requestable", why: null };
+}
+
+export function receiptLabel(centers, published) {
+  const live = centers.filter((c) => c.shown && c.source === "live");
+  const down = centers.filter((c) => c.status === "unavailable").length;
+  if (!live.length) return `Prepared receipt · published ${fullDate(published)} · ${down ? "no live answer" : "no agent called"}`;
+  const at = new Date(Math.max(...live.map((c) => c.at))).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `Live · ${live.length} of ${centers.length} centers answered${down ? ` · ${down} unavailable` : ""} · ${at}`;
+}
+
+export function unchangedText(answered) {
+  const compared = new Set(answered.map((c) => c.comparedWith));
+  if (compared.size > 1) return "No change since each center's last answer";
+  return compared.has("live") ? "No change since the last live answer" : "No change from the prepared receipt";
+}
+
+export const resultApplies = (result, offer) => result.about.offer_id === offer.offer_id && result.about.offer_version === offer.offer_version && result.about.slot_id === offer.slot_id;

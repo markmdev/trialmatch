@@ -73,8 +73,8 @@ export function serve(name, port, folder = new URL(`../dist/${name}/public/`, im
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve(Object.assign(server, { ledger }))));
 }
 
-export async function serveAll(origins, names = Object.keys(origins)) {
-  return Object.fromEntries(await Promise.all(names.map(async (name) => [name, await serve(name, Number(new URL(origins[name]).port))])));
+export async function serveAll(origins, names = Object.keys(origins), out = new URL("../dist/", import.meta.url)) {
+  return Object.fromEntries(await Promise.all(names.map(async (name) => [name, await serve(name, Number(new URL(origins[name]).port), new URL(`${name}/public/`, out))])));
 }
 
 export const stopAll = (servers) => Promise.all(Object.values(servers).map((s) => new Promise((resolve) => { s.closeAllConnections(); s.close(resolve); })));

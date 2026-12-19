@@ -55,28 +55,9 @@
 
     <aside class="wire" aria-label="Center dispatches">
       <div class="w-head"><span class="lab">Center dispatches</span><span class="lab" id="run-meta"></span></div>
+      <p class="operator"><b>One operator.</b> TrialMatch runs all three test centers below. Real ClinicalTrials.gov records; simulated slots, visit dates and memos.</p>
       <p id="run-note" class="w-note" aria-live="polite"></p>
       <div id="centers" class="slips"></div>
-      <form id="add-center" class="add-center">
-        <label class="lab" for="center-url">Add a center by its agent network URL</label>
-        <div class="add-row">
-          <input id="center-url" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://center.example/center_cohorts">
-          <button class="btn quiet" type="submit">Add</button>
-        </div>
-        <p id="add-note" class="w-small" aria-live="polite"></p>
-      </form>
-      <section class="registry-box" aria-labelledby="registry-title">
-        <div class="w-head"><span class="lab" id="registry-title">ClinicalTrials.gov</span><span id="registry-meta" class="lab">Live public registry</span></div>
-        <p class="w-small">What the registry alone says about the same studies. Site status comes only from the centers.</p>
-        <table class="registry" id="registry">
-          <thead><tr><th class="lab">Study</th><th class="lab">Registry</th><th class="lab">Updated</th></tr></thead>
-          <tbody></tbody>
-        </table>
-        <div class="sweep">
-          <button id="sweep" class="btn quiet" type="button">Browse recruiting studies in 5 cancers</button>
-          <div id="sweep-result" aria-live="polite"></div>
-        </div>
-      </section>
       <section class="planner" id="planner" aria-labelledby="planner-title">
         <div class="w-head"><h2 class="lab" id="planner-title">Ask TrialMatch planner</h2><span class="lab">Public agent · runs in this tab</span></div>
         <p class="planner-lede">The published <a href="./trialmatch_planner.network.json">trialmatch_planner</a> network, run in this browser tab on your own model key. It reads a study's public eligibility text and asks a center's cohort desk only after you allow it.</p>
@@ -109,9 +90,33 @@
         </form>
         <ol id="planner-log" class="planner-log" aria-live="polite" aria-label="Planner answers"></ol>
       </section>
+      <details class="fold">
+        <summary><span class="lab">Add a center by its agent network URL</span></summary>
+        <form id="add-center" class="add-center fold-in">
+          <label class="w-small" for="center-url">Any site that publishes a trialmatch-offer/v1 contract can join. Its manifest and records are checked before it is listed.</label>
+          <div class="add-row">
+            <input id="center-url" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://center.example/center_cohorts">
+            <button class="btn quiet" type="submit">Add</button>
+          </div>
+          <p id="add-note" class="w-small" aria-live="polite"></p>
+        </form>
+      </details>
+      <details class="fold">
+        <summary><span class="lab" id="registry-title">ClinicalTrials.gov registry</span><span id="registry-meta" class="lab">Live public registry</span></summary>
+        <div class="fold-in">
+          <p class="w-small">What the registry alone says about the same studies. Site status comes only from the centers.</p>
+          <table class="registry" id="registry">
+            <thead><tr><th class="lab">Study</th><th class="lab">Registry</th><th class="lab">Record updated</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="sweep">
+            <button id="sweep" class="btn quiet" type="button">Browse recruiting studies in 5 cancers</button>
+            <div id="sweep-result" aria-live="polite"></div>
+          </div>
+        </div>
+      </details>
       <footer class="wire-foot">
         <p>Your report and screening answers stay in this browser. A demo slot request sends only the fields shown.</p>
-        <p>The three centers are test publishers operated by TrialMatch. They wrap real ClinicalTrials.gov records with simulated slots, visit dates and memos.</p>
         <p><a href="./agent-manifest.json">Agent manifest</a> · <a href="./trialmatch_planner.network.json">Planner network</a></p>
       </footer>
     </aside>
