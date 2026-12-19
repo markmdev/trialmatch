@@ -25,7 +25,7 @@ for (const view of ["desktop", "phone"]) {
     const visits = await page.locator(".offer .visit").allTextContents();
     assert.equal(visits.filter(Boolean).length, 8);
     for (const text of visits.filter(Boolean)) assert.match(text, /^first visit \d{1,2} [A-Z][a-z]+ 2027$/);
-    assert.match(await s.vault.locator("#receipt").innerText(), /records published 2 Dec 2026/);
+    assert.match(await s.vault.locator("#receipt").innerText(), /Prepared receipt · published 2 Dec 2026 · no agent called/);
 
     await page.locator(".fold summary", { hasText: "ClinicalTrials.gov registry" }).click();
     const updated = await page.locator("#registry tbody td:nth-child(3)").allTextContents();
@@ -80,7 +80,7 @@ test("a late center is named, the healthy centers stay usable, and one click on 
   assert.doesNotMatch(await s.shown(), RAW_ERROR);
 
   assert.equal(await page.locator(`[data-offer="${BIOMARKER}"] .offer-pick`).getAttribute("aria-expanded"), "true");
-  assert.match(await page.locator(".offer-detail .live-update").innerText(), /Updated live from center agent[\s\S]*3 → 4 slots · first visit 20 Jan 2027 → 15 Jan 2027[\s\S]*checked against biomarker-2027-01\.2/i);
+  assert.match(await page.locator(".offer-detail .live-update").innerText(), /Updated live from center agent[\s\S]*3 → 4 slots · first visit 20 Jan 2027 → 22 Jan 2027[\s\S]*checked against biomarker-2027-01\.3/i);
   assert.equal(await previews(page), 1);
   await page.locator("button.request").click();
   await page.waitForSelector("#request[open]");
@@ -154,7 +154,7 @@ test("a center that now publishes a newer version: the earlier offer is refused 
   await s.pick(BIOMARKER);
   await page.locator("button.request").click();
   await page.waitForSelector(".offer-detail .request-result");
-  assert.match(await page.locator(".offer-detail .request-result").innerText(), /version biomarker-2027-01\.1; Biomarker Center B now publishes biomarker-2027-01\.2/);
+  assert.match(await page.locator(".offer-detail .request-result").innerText(), /version biomarker-2027-01\.1; Biomarker Center B now publishes biomarker-2027-01\.3/);
   assert.equal(await previews(page), 0);
 
   await s.pick(REGIONAL);

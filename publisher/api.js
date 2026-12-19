@@ -1,4 +1,4 @@
-import { recordsExpired } from "./offer.js";
+import { requestBlock } from "./offer.js";
 
 export const FIELDS = ["offer_id", "offer_version", "slot_id", "request_nonce"];
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -20,17 +20,19 @@ function validRequest(body) {
   return null;
 }
 
+const REFUSAL = {
+  unknown: () => "No such offer at this site",
+  expired: ({ records }) => `This site's offers expired on ${records.valid_until}`,
+  superseded: ({ records, body }) => `Offer version ${body.offer_version} is out of date; the site publishes ${records.records_version}`,
+  "no-requests": () => "This study does not take requests here",
+  "not-open": ({ cohort }) => `${cohort.label} is ${cohort.status} at this site`,
+  "slot-changed": () => "That slot is no longer published",
+  "visit-passed": ({ cohort }) => `The first visit on ${cohort.first_visit} has passed; this slot can no longer be requested`,
+};
+
 function checkOffer(records, body, now) {
-  const [center, nct, cohortId] = body.offer_id.split(":");
-  const trial = records.trials.find((t) => t.nct === nct);
-  const cohort = trial?.cohorts.find((c) => c.cohort_id === cohortId);
-  if (center !== records.center.id || !cohort) return "No such offer at this site";
-  if (body.offer_version !== records.records_version) return `Offer version ${body.offer_version} is out of date; the site publishes ${records.records_version}`;
-  if (recordsExpired(records, now)) return `This site's offers expired on ${records.valid_until}`;
-  if (trial.requests === "disabled") return "This study does not take requests here";
-  if (cohort.status !== "open" || cohort.slots_open < 1) return `${cohort.label} is ${cohort.status} at this site`;
-  if (body.slot_id !== `${cohort.cohort_id}@${cohort.first_visit}`) return "That slot is no longer published";
-  return null;
+  const block = requestBlock(records, body, now);
+  return block ? REFUSAL[block.kind]({ records, body, cohort: block.cohort }) : null;
 }
 
 export async function handleApi(request, { ledger, records, now = () => new Date() }) {

@@ -81,3 +81,4 @@ try {
 }
 save("b/b.json", results);
 for (const r of results) console.log(r.viewport, r.run, "hero", r.hero_ms, "ms", r.hero?.inFold, "model", r.model_requests, "centers", r.center_requests, "overflow", r.overflow_px, r.prepared_label, "live", r.live_button_in_view, "forbidden", r.forbidden, "seam", JSON.stringify(r.seam), r.pass ? "PASS" : "FAIL");
+if (results.some((r) => !r.pass)) process.exitCode = 1;

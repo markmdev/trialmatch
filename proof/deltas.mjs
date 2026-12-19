@@ -23,7 +23,7 @@ const DELTAS = {
   },
   biomarker: {
     offer: "biomarker:NCT07100080:cohort-b",
-    expect: { before: { status: "Open", slots: "4 slots", visit: "first visit 15 Jan 2027" }, after: { status: "Open", slots: "1 slot", visit: "first visit 27 Jan 2027" } },
+    expect: { before: { status: "Open", slots: "4 slots", visit: "first visit 22 Jan 2027" }, after: { status: "Open", slots: "1 slot", visit: "first visit 27 Jan 2027" } },
     patch: (s) => {
       Object.assign(cohortOf(s, "NCT07100080", "cohort-b"), { slots_open: 1, first_visit: "2027-01-27" });
       memo(s, "B1", "NCT07100080 Cohort B (after third-generation TKI) has 1 pre-screen slot left, first visits from 27 January 2027. Travel stipend up to $400 per screening visit.");

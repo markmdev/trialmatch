@@ -173,8 +173,9 @@ test("an open, current offer is the only kind that can be requested", () => {
 test("an offer stops being requestable the day its records expire, even if the page loaded it earlier", () => {
   const lastDay = new Date(`${snapshot.valid_until}T23:59:59Z`);
   const nextDay = new Date(lastDay.getTime() + 2000);
-  assert.equal(offerAction(open, { records: snapshot, now: lastDay }).can, true);
-  const after = offerAction(open, { records: snapshot, now: nextDay });
+  const lastVisit = { ...open, cohort: { ...open.cohort, first_visit: snapshot.valid_until } };
+  assert.equal(offerAction(lastVisit, { records: snapshot, now: lastDay }).can, true);
+  const after = offerAction(lastVisit, { records: snapshot, now: nextDay });
   assert.deepEqual([after.can, after.kind], [false, "expired"]);
   assert.match(after.why, new RegExp(`expired on ${fullDate(snapshot.valid_until)}`));
   assert.match(after.why, /\d{4}/);

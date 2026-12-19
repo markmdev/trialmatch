@@ -7,7 +7,7 @@ import { Engine } from "../runtime/engine.js";
 import { LlmClient } from "../runtime/llm.js";
 import { dispatchToolCall } from "../runtime/runner.js";
 import { TraceBus } from "../runtime/trace.js";
-import { outcomeOf, partnerContact, plannerProblem, stepOf, wirePartnerConsent } from "../site/planner.js";
+import { outcomeOf, partnerContact, plannerAnswer, plannerProblem, stepOf, wirePartnerConsent } from "../site/planner.js";
 import { ProviderError } from "../runtime/provider-error.js";
 import { PROVIDERS, describeSetup, setupForKey } from "../site/providers.js";
 import { COMPILE_INPUT, COMPILE_OUTPUT, compilePublicCriteria } from "../site/rules.js";
@@ -187,4 +187,14 @@ test("a planner turn that fails shows a plain reason instead of the provider's r
   assert.equal(plannerProblem(new TypeError("Cannot read properties of undefined (reading 'tools')")), "The planner could not finish this answer. Ask again.");
   const friendly = ProviderError.friendly(new TypeError("Failed to fetch"), "https://api.otari.ai/api/v1", "https://planner.test/");
   assert.match(plannerProblem(friendly), /^Couldn’t connect to the AI router at api\.otari\.ai\./);
+});
+
+test("a planner answer that repeats a failed center call's raw error is replaced by the plain outcome", () => {
+  const plain = "Thoracic Center A could not be reached. Nothing else was sent to it.";
+  const failed = [{ raw: "manifest fetch 503 for https://thoracic.test/agent-manifest.json", plain }];
+  const shown = `${plain} The planner has no answer from that center.`;
+  assert.equal(plannerAnswer("Error from tool 'thoracic_offers': manifest fetch 503 for https://thoracic.test/agent-manifest.json", failed), shown);
+  assert.equal(plannerAnswer("I could not reach it: https://thoracic.test/agent-manifest.json answered 503.", failed), shown);
+  assert.equal(plannerAnswer("Thoracic Center A did not answer, so there are no cohorts to report.", failed), "Thoracic Center A did not answer, so there are no cohorts to report.");
+  assert.equal(plannerAnswer("NCT07087223 requires creatinine clearance of at least 60 mL/min.", []), "NCT07087223 requires creatinine clearance of at least 60 mL/min.");
 });

@@ -173,6 +173,8 @@ a { color: var(--seal); text-underline-offset: 3px; text-decoration-color: rgba(
 .request-result p { margin: 2px 0 0; color: var(--ink-2); }
 .request-result.tone-ok strong { color: var(--green); }
 .request-result.tone-warn strong { color: var(--ochre); }
+.request-result .sent-for { font-size: 11px; color: var(--ink-3); overflow-wrap: anywhere; }
+.slip-receipts .request-result:first-child { border-top: 1px dashed var(--rule); }
 
 .fold { margin-top: 0; border-top: 1px solid var(--rule); }
 .planner + .fold { margin-top: 20px; }
@@ -230,6 +232,10 @@ a { color: var(--seal); text-underline-offset: 3px; text-decoration-color: rgba(
 .step-out { flex-basis: 100%; color: var(--ink-3); }
 .step-out[data-tone="ok"] { color: var(--green); font-weight: 600; }
 .step-out[data-tone="warn"] { color: var(--ochre); font-weight: 600; }
+.step-facts { flex-basis: 100%; margin: 4px 0 2px; padding: 0; list-style: none; border-top: 1px dashed var(--rule); }
+.step-facts li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; padding: 4px 0; border-bottom: 1px dashed var(--rule); font-size: 12px; color: var(--ink-2); }
+.step-facts .facts-from { font-size: 11px; color: var(--ink-3); overflow-wrap: anywhere; }
+.step-facts .nct { font: 500 11.5px var(--mono); color: var(--ink); }
 .turn-a { font: 400 15px/1.45 var(--serif); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .turn-a:empty { display: none; }
 .turn[data-state="failed"] .turn-a { font: 500 12.5px/1.45 var(--sans); color: var(--ochre); }

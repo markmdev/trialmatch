@@ -66,6 +66,9 @@ export const dayOf = (now) => now.toISOString().slice(0, 10);
 export const recordsExpired = (records, now = new Date()) => dayOf(now) > records.valid_until;
 export const offerId = (center, nct, cohort) => `${center}:${nct}:${cohort}`;
 export const slotId = (cohort) => `${cohort.cohort_id}@${cohort.first_visit}`;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const visitPassed = (cohort, now = new Date()) => ISO_DAY.test(cohort.first_visit) && cohort.first_visit < dayOf(now);
+export const takesRequests = (trial, cohort, now = new Date()) => cohort.status === "open" && cohort.slots_open > 0 && trial.requests !== "disabled" && !visitPassed(cohort, now);
 
 export function findCohort(records, offer_id) {
   const [center, nct, cohortId] = String(offer_id).split(":");
@@ -73,6 +76,19 @@ export function findCohort(records, offer_id) {
   const trial = records.trials.find((t) => t.nct === nct);
   const cohort = trial?.cohorts.find((c) => c.cohort_id === cohortId);
   return cohort ? { trial, cohort } : null;
+}
+
+export function requestBlock(records, request, now = new Date()) {
+  const found = findCohort(records, request.offer_id);
+  if (!found) return { kind: "unknown" };
+  const { trial, cohort } = found;
+  if (recordsExpired(records, now)) return { kind: "expired", trial, cohort };
+  if (request.offer_version !== records.records_version) return { kind: "superseded", trial, cohort };
+  if (trial.requests === "disabled") return { kind: "no-requests", trial, cohort };
+  if (cohort.status !== "open" || cohort.slots_open < 1) return { kind: "not-open", trial, cohort };
+  if (request.slot_id !== slotId(cohort)) return { kind: "slot-changed", trial, cohort };
+  if (visitPassed(cohort, now)) return { kind: "visit-passed", trial, cohort };
+  return null;
 }
 
 export function readProposal(proposal, records, { now = new Date() } = {}) {
@@ -91,15 +107,17 @@ export function readProposal(proposal, records, { now = new Date() } = {}) {
     const badQuote = (offer.evidence ?? []).find((e) => !records.memo.some((m) => m.id === e.memo_id && m.text.includes(e.quote)));
     if (badQuote) { refusals.push(`${label}: quote not found in memo ${badQuote.memo_id}`); continue; }
     if (!(offer.evidence ?? []).length) { refusals.push(`${label}: no memo quote`); continue; }
+    const id = offerId(records.center.id, trial.nct, cohort.cohort_id);
+    if (offers.some((o) => o.offer_id === id)) { refusals.push(`${label} is listed more than once; the repeat was ignored`); continue; }
     offers.push({
-      offer_id: offerId(records.center.id, trial.nct, cohort.cohort_id),
+      offer_id: id,
       offer_version: records.records_version,
       slot_id: slotId(cohort),
       center: records.center,
       trial,
       cohort,
       evidence: offer.evidence,
-      requestable: cohort.status === "open" && cohort.slots_open > 0 && trial.requests !== "disabled",
+      requestable: takesRequests(trial, cohort, now),
     });
   }
   const seen = new Set(offers.map((o) => o.offer_id));

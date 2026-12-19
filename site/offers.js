@@ -1,5 +1,5 @@
 import { sameOriginAsset } from "../runtime/action-transport.js";
-import { offerId, recordsExpired, slotId } from "../publisher/offer.js";
+import { offerId, recordsExpired, requestBlock, slotId, takesRequests, visitPassed } from "../publisher/offer.js";
 import { fullDate } from "./dates.js";
 
 export function offersFrom(records, now = new Date()) {
@@ -13,7 +13,7 @@ export function offersFrom(records, now = new Date()) {
     cohort,
     historical,
     valid_until: records.valid_until,
-    requestable: !historical && cohort.status === "open" && cohort.slots_open > 0 && trial.requests !== "disabled",
+    requestable: !historical && takesRequests(trial, cohort, now),
   })));
 }
 
@@ -36,10 +36,20 @@ export function requestProblem(offer, live, now = new Date()) {
   return requestRefusal(offer, live, now)?.problem ?? null;
 }
 
+const REFRESH = "Ask the center live to refresh; nothing was sent.";
+const BEFORE_PREVIEW = {
+  unknown: ({ live }) => `${live.center.name} no longer publishes this cohort. ${REFRESH}`,
+  expired: ({ live }) => `${live.center.name}'s records expired on ${fullDate(live.valid_until)}. This offer is historical; nothing was sent.`,
+  superseded: ({ live, offer }) => `This offer is version ${offer.offer_version}; ${live.center.name} now publishes ${live.records_version}. ${REFRESH}`,
+  "no-requests": ({ live }) => `${live.center.name} takes no slot requests for this study now. Nothing was sent.`,
+  "not-open": ({ live, cohort }) => `${cohort.label} is ${cohort.status} at ${live.center.name} now. ${REFRESH}`,
+  "slot-changed": ({ live }) => `${live.center.name} now publishes a different first visit for this cohort. ${REFRESH}`,
+  "visit-passed": ({ cohort }) => `The first visit on ${fullDate(cohort.first_visit)} has passed, so this slot can no longer be requested. Nothing was sent.`,
+};
+
 function requestRefusal(offer, live, now) {
-  if (recordsExpired(live, now)) return { kind: "expired", problem: `${live.center.name}'s records expired on ${fullDate(live.valid_until)}. This offer is historical; nothing was sent.` };
-  if (live.records_version !== offer.offer_version) return { kind: "superseded", problem: `This offer is version ${offer.offer_version}; ${live.center.name} now publishes ${live.records_version}. Ask the center live to refresh; nothing was sent.` };
-  return null;
+  const block = requestBlock(live, offer, now);
+  return block ? { kind: block.kind, problem: BEFORE_PREVIEW[block.kind]({ live, offer, cohort: block.cohort }) } : null;
 }
 
 export function slotRequestPlan(offer, center, live, now = new Date()) {
@@ -62,6 +72,23 @@ export function offerAction(offer, { records, superseded = null, registryStatus 
   if (offer.cohort.status !== "open") return { can: false, kind: offer.cohort.status, why: NOT_OPEN[offer.cohort.status] ?? "This cohort takes no slot request." };
   if (!(offer.cohort.slots_open > 0)) return { can: false, kind: "full", why: "No slot is open in this cohort right now." };
   if (offer.trial.requests === "disabled") return { can: false, kind: "no-requests", why: "This center takes no slot requests for this study." };
+  if (visitPassed(offer.cohort, now)) return { can: false, kind: "visit-passed", why: `The first visit on ${fullDate(offer.cohort.first_visit)} has passed, so this slot can no longer be requested.` };
   if (registryStatus && registryStatus !== "RECRUITING") return { can: false, kind: "registry", why: `ClinicalTrials.gov lists this study as ${registryStatus.toLowerCase().replaceAll("_", " ")}, so slot requests are off.` };
   return { can: true, kind: "requestable", why: null };
 }
+
+export function receiptLabel(centers, published) {
+  const live = centers.filter((c) => c.shown && c.source === "live");
+  const down = centers.filter((c) => c.status === "unavailable").length;
+  if (!live.length) return `Prepared receipt · published ${fullDate(published)} · ${down ? "no live answer" : "no agent called"}`;
+  const at = new Date(Math.max(...live.map((c) => c.at))).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `Live · ${live.length} of ${centers.length} centers answered${down ? ` · ${down} unavailable` : ""} · ${at}`;
+}
+
+export function unchangedText(answered) {
+  const compared = new Set(answered.map((c) => c.comparedWith));
+  if (compared.size > 1) return "No change since each center's last answer";
+  return compared.has("live") ? "No change since the last live answer" : "No change from the prepared receipt";
+}
+
+export const resultApplies = (result, offer) => result.about.offer_id === offer.offer_id && result.about.offer_version === offer.offer_version && result.about.slot_id === offer.slot_id;

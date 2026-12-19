@@ -41,3 +41,9 @@ export function plannerProblem(error) {
   if (http) return `Your model provider answered HTTP ${http[1]}. Check the key and the model, then ask again.`;
   return "The planner could not finish this answer. Ask again.";
 }
+
+export function plannerAnswer(text, failed) {
+  const raw = failed.flatMap((f) => [f.raw, ...(f.raw.match(/https?:\/\/\S+/g) ?? [])]).filter((part) => part.length > 7);
+  if (!raw.some((part) => text.includes(part))) return text;
+  return `${[...new Set(failed.map((f) => f.plain))].join(" ")} The planner has no answer from that center.`;
+}

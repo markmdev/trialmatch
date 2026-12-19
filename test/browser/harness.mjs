@@ -58,10 +58,11 @@ export async function startSite() {
 const sse = (chunks) => `${chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("")}data: [DONE]\n\n`;
 const usage = { prompt_tokens: 900, completion_tokens: 120, total_tokens: 1020 };
 const say = (model, content) => [{ id: "stand-in", model, choices: [{ index: 0, delta: { content }, finish_reason: "stop" }], usage }];
-const call = (model, name, args) => [
-  { id: "stand-in", model, choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: `call_${name}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] }, finish_reason: null }] },
+const toolCalls = (model, wanted) => [
+  { id: "stand-in", model, choices: [{ index: 0, delta: { tool_calls: wanted.map(([name, args], index) => ({ index, id: `call_${name}`, type: "function", function: { name, arguments: JSON.stringify(args) } })) }, finish_reason: null }] },
   { id: "stand-in", model, choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }], usage },
 ];
+const call = (model, name, args) => toolCalls(model, [[name, args]]);
 const textOf = (message) => (typeof message.content === "string" ? message.content : JSON.stringify(message.content ?? ""));
 
 export function proposalFromPacket(packet) {
@@ -81,7 +82,7 @@ export function proposalFromPacket(packet) {
 }
 
 // WHY: the stand-in model only repeats what the page hands it, so anything it says was given to it by the page.
-export function echoModel() {
+export function echoModel({ proposal = (p) => p } = {}) {
   const calls = [];
   const handler = async (route) => {
     const request = route.request();
@@ -94,13 +95,13 @@ export function echoModel() {
     calls.push({ agent, tools, text: all, raw: request.postData(), headers: request.headers(), toolResult: result ? textOf(result) : null });
     let chunks;
     if (result) chunks = say(body.model, textOf(result));
-    else if (agent === "cohort_desk") chunks = call(body.model, "offer_clerk", proposalFromPacket(all));
+    else if (agent === "cohort_desk") chunks = call(body.model, "offer_clerk", proposal(proposalFromPacket(all)));
     else if (agent === "offer_clerk") chunks = say(body.model, '{"verdict": "ok", "problems": []}');
     else if (agent === "criteria_clerk") chunks = call(body.model, tools.find((t) => t.endsWith("compile_public_criteria")), { nct: /NCT\d{8}/.exec(asked)?.[0] ?? asked.slice(0, 11) });
     else {
       const nct = /NCT\d{8}/.exec(asked);
-      const center = CENTERS.find((id) => new RegExp(id, "i").test(asked) && tools.includes(`${id}_offers`));
-      chunks = nct ? call(body.model, "criteria_clerk", { request: asked }) : center ? call(body.model, `${center}_offers`, { request: asked }) : say(body.model, "No tool was needed.");
+      const named = CENTERS.filter((id) => new RegExp(id, "i").test(asked) && tools.includes(`${id}_offers`));
+      chunks = nct ? call(body.model, "criteria_clerk", { request: asked }) : named.length ? toolCalls(body.model, named.map((id) => [`${id}_offers`, { request: asked }])) : say(body.model, "No tool was needed.");
     }
     await route.fulfill({ status: 200, headers: { "content-type": "text/event-stream", "access-control-allow-origin": "*" }, body: sse(chunks) });
   };
@@ -123,6 +124,23 @@ export const faults = {
     return route.fulfill({ response, json });
   },
 };
+
+export function hold(session, center, path = "/offers/records.json") {
+  let release;
+  let reach;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const arrived = new Promise((resolve) => { reach = resolve; });
+  let used = false;
+  session.fault[center] = async (route, url) => {
+    if (used || url.pathname !== path) return route.continue();
+    used = true;
+    const response = await route.fetch();
+    reach();
+    await gate;
+    return route.fulfill({ response });
+  };
+  return { arrived, release };
+}
 
 export async function visit(site, { view = "desktop", at = TODAY, model = echoModel(), wait = 10 } = {}) {
   const context = await site.browser.newContext({ viewport: VIEWS[view], isMobile: view === "phone", hasTouch: view === "phone" });
@@ -240,6 +258,17 @@ export async function importReport(session, patient) {
   await vault.click(".intake-actions .quiet");
   await vault.click(".intake-actions .primary");
   await vault.waitForFunction(() => window.vault.rendered.caseId === "imported");
+}
+
+export async function dossierText(session) {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const download = session.page.waitForEvent("download");
+  await session.vault.click("#export");
+  const bytes = readFileSync(await (await download).path());
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, useWasm: false, verbosity: 0 }).promise;
+  const pages = [];
+  for (let i = 1; i <= doc.numPages; i += 1) pages.push((await (await doc.getPage(i)).getTextContent()).items.map((item) => item.str).join(" "));
+  return pages.join("\n").replace(/\s+/g, " ");
 }
 
 export const leaks = (requests, canaries) => requests.filter((r) => canaries.some((c) => `${r.url}\n${r.headers}\n${r.body}`.includes(c)));

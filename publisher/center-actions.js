@@ -1,4 +1,4 @@
-import { RECEIPT_SCHEMA, REQUEST_ACTION, REQUEST_SCHEMA, findCohort, recordsExpired } from "../tm/offer.js";
+import { RECEIPT_SCHEMA, REQUEST_ACTION, REQUEST_SCHEMA, findCohort, requestBlock } from "../tm/offer.js";
 
 const CALLERS = JSON.parse(document.querySelector("meta[name=trialmatch-callers]")?.content ?? "[]");
 const FIELDS = ["offer_id", "offer_version", "slot_id", "request_nonce"];
@@ -34,15 +34,22 @@ function fieldTable(args) {
   return el("table", { className: "fields" }, ...FIELDS.map((k) => el("tr", {}, el("th", { textContent: k }), el("td", { textContent: args[k] }))));
 }
 
+const NOT_SENT = {
+  unknown: () => "This site publishes no such cohort.",
+  expired: ({ recs }) => `This site's offers expired on ${recs.valid_until}.`,
+  superseded: ({ recs, args }) => `This offer is version ${args.offer_version}; the site now publishes ${recs.records_version}. Refresh the offer first.`,
+  "no-requests": () => "This study does not take requests here.",
+  "not-open": ({ cohort }) => `${cohort.label} is ${cohort.status} at this site.`,
+  "slot-changed": () => "That slot is no longer published.",
+  "visit-passed": ({ cohort }) => `The first visit on ${cohort.first_visit} has passed. This slot can no longer be requested.`,
+};
+
 function confirmAndSend(args, callerOrigin) {
   return new Promise((resolve, reject) => {
     records().then((recs) => {
+      const block = requestBlock(recs, args);
+      const problem = block ? NOT_SENT[block.kind]({ recs, args, cohort: block.cohort }) : null;
       const found = findCohort(recs, args.offer_id);
-      const problem = !found ? "This site publishes no such cohort."
-        : args.offer_version !== recs.records_version ? `This offer is version ${args.offer_version}; the site now publishes ${recs.records_version}. Refresh the offer first.`
-        : recordsExpired(recs) ? `This site's offers expired on ${recs.valid_until}.`
-        : found.cohort.status !== "open" || found.cohort.slots_open < 1 ? `${found.cohort.label} is ${found.cohort.status} at this site.`
-        : args.slot_id !== `${found.cohort.cohort_id}@${found.cohort.first_visit}` ? "That slot is no longer published." : null;
       const who = new URL(callerOrigin).host;
       if (problem) {
         screen("Request not sent", el("p", { textContent: problem }), el("p", { className: "quiet", textContent: "Nothing was recorded." }),

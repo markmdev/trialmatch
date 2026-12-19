@@ -35,9 +35,9 @@ test("asking Biomarker Center B live returns its newer cohort B offer, backed by
   assert.equal(changes.length, 1);
   const [update] = changes;
   assert.equal(update.offer_id, "biomarker:NCT07100080:cohort-b");
-  assert.deepEqual(update.changes, [{ field: "slots_open", from: 3, to: 4 }, { field: "first_visit", from: "2027-01-20", to: "2027-01-15" }]);
+  assert.deepEqual(update.changes, [{ field: "slots_open", from: 3, to: 4 }, { field: "first_visit", from: "2027-01-20", to: "2027-01-22" }]);
   assert.ok(published("biomarker").memo.some((m) => m.id === update.quote.memo_id && m.text.includes(update.quote.quote)));
-  assert.match(update.quote.quote, /15 January/);
+  assert.match(update.quote.quote, /22 January 2027/);
 });
 
 test("a center agent that repeats the prepared snapshot instead of the newer record is refused", () => {

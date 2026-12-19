@@ -6,12 +6,12 @@ import { finishConnect, forgetKey, keepKey, tabKey } from "./key.js";
 import { STRATA, readJson, searchUrl, summaryRow } from "./registry.js";
 import { FIELDS, NOT_SENT, requestArgs, requestSlot } from "./request.js";
 import { readStudy, rulesetFromStudy } from "./rules.js";
-import { liveChanges, offerAction, offersFrom, slotRequestPlan } from "./offers.js";
+import { liveChanges, offerAction, offersFrom, receiptLabel, resultApplies, slotRequestPlan, unchangedText } from "./offers.js";
 import { createSeam } from "./seam.js";
 import { clearJudge, judgeRouter, judgeSession, judgeStatus } from "./judge.js";
 import { EnterKey } from "../runtime/enter-key.js";
 import { describeSetup } from "./providers.js";
-import { outcomeOf, partnerContact, plannerProblem, stepOf, wirePartnerConsent } from "./planner.js";
+import { outcomeOf, partnerContact, plannerAnswer, plannerProblem, stepOf, wirePartnerConsent } from "./planner.js";
 
 const $ = (id) => document.getElementById(id);
 const ADDED = "trialmatch-added-centers";
@@ -30,7 +30,8 @@ const state = {
   selected: null,
   opened: null,
   results: new Map(),
-  checking: null,
+  receipts: [],
+  check: null,
   asked: new Set(),
   lastAskMs: 0,
   liveBusy: false,
@@ -78,11 +79,9 @@ function vaultOffer(offer) {
   };
 }
 
-function receiptLabel() {
-  const centers = [...state.centers.values()];
-  const live = centers.filter((c) => c.source === "live");
-  if (!live.length) return `Prepared receipt · records published ${fullDate(state.prepared?.published ?? "")} · no agent called`;
-  return `Live · ${live.length} of ${centers.length} centers answered · ${new Date(Math.max(...live.map((c) => c.at))).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+function setCenter(id, center) {
+  state.centers.set(id, center);
+  if (state.check?.centerId === id) state.check = null;
 }
 
 const vault = () => $("vault").contentWindow;
@@ -92,7 +91,7 @@ function postVault() {
   const offers = [...state.centers.values()].filter((c) => c.shown).flatMap((c) => c.offers.map(vaultOffer));
   const needed = new Set(offers.map((o) => o.nct));
   const rulesets = [...state.rulesets.values()].filter((r) => needed.has(r.nct));
-  const payload = { type: "trialmatch-public/v1", rulesets, offers, receipt: { label: receiptLabel() } };
+  const payload = { type: "trialmatch-public/v1", rulesets, offers, receipt: { label: receiptLabel([...state.centers.values()], state.prepared?.published ?? "") } };
   // WHY: a sandboxed frame has an opaque origin, so "*" is the only target that reaches it; the payload is public.
   vault().postMessage(payload, "*");
   seam.post(payload);
@@ -164,25 +163,32 @@ function actionFor(center, offer) {
 }
 
 function select(offerId) {
+  state.check = null;
   state.selected = state.selected === offerId ? null : offerId;
   state.opened = state.selected;
   renderCenters();
 }
 
-function resultBlock(offer, result) {
+const SENT = new Set(["received", "unknown"]);
+const receiptsFor = (offerId) => state.receipts.filter((r) => r.about.offer_id === offerId);
+
+function resultBlock(result) {
+  const { about } = result;
   const { tone, headline } = RESULT[result.status];
   const body = result.status === "received"
     ? `${result.message} Receipt ${result.receipt_id}.`
     : result.status === "unknown" ? `${result.message} It was not sent again. Look up the receipt in the center's window or on its site before trying again.` : result.message;
   const next = result.status === "received" ? el("p", { className: "next-steps", textContent: "What happens next: in a real deployment, the center's research coordinator reviews the request and contacts the referring navigator to arrange pre-screening, with the physician dossier in hand. In this demo the test center only records the request in its ledger. Nobody is contacted and no slot is held." }) : null;
-  return el("div", { className: `request-result tone-${tone}`, role: "status" }, el("strong", { textContent: `${headline} · ${offer.trial.nct} ${offer.cohort.label}` }), el("p", { textContent: body }), next);
+  const sent = SENT.has(result.status) ? el("p", { className: "mono sent-for", textContent: `${about.offer_version} · ${about.slot_id}` }) : null;
+  return el("div", { className: `request-result tone-${tone}`, role: "status" }, el("strong", { textContent: `${headline} · ${about.nct} ${about.label}` }), el("p", { textContent: body }), sent, next);
 }
 
 function offerDetail(center, offer, action, update, id) {
   const reg = state.registry.get(offer.trial.nct);
   const records = center.records;
-  const result = state.results.get(offer.offer_id);
-  const checking = state.checking === offer.offer_id;
+  const noted = state.results.get(offer.offer_id);
+  const result = noted && resultApplies(noted, offer) ? noted : null;
+  const checking = state.check?.offerId === offer.offer_id && state.check.phase === "checking";
   const study = el("a", { href: `https://clinicaltrials.gov/study/${offer.trial.nct}`, target: "_blank", rel: "noopener noreferrer", textContent: "open record" });
   const registry = !reg ? "Reading the registry…" : reg.error ? "Registry unavailable just now" : `${title(reg.status)} · updated ${fullDate(reg.version)}`;
   const facts = el("dl", { className: "facts" },
@@ -196,7 +202,7 @@ function offerDetail(center, offer, action, update, id) {
     button.onclick = () => startRequest(center.id, offer.offer_id);
     act = el("div", { className: "offer-act" }, button, el("span", { className: "act-note", textContent: "Simulated slot · sends 4 public fields, nothing from the report" }));
   } else {
-    const ask = action.kind === "superseded" ? el("button", { className: "btn quiet", type: "button", textContent: `Ask ${nameOf(center)} live` }) : null;
+    const ask = action.kind === "superseded" ? el("button", { className: "btn quiet", type: "button", disabled: state.liveBusy, textContent: `Ask ${nameOf(center)} live` }) : null;
     if (ask) {
       ask.dataset.focusKey = `ask:${center.id}`;
       ask.onclick = () => askLive([center.id]);
@@ -208,7 +214,7 @@ function offerDetail(center, offer, action, update, id) {
     el("span", { className: "change", textContent: changeText(update) }),
     update.quote ? el("q", { textContent: update.quote.quote }) : null,
     update.quote ? el("span", { className: "quote-check", textContent: `Memo ${update.quote.memo_id}, quoted word for word and checked against ${records.records_version}` }) : null) : null;
-  return el("div", { className: `offer-detail${state.opened === offer.offer_id ? " is-new" : ""}`, id, role: "region", ariaLabel: `Offer ${pad(numberOf(offer))} details` }, live, facts, act, result ? resultBlock(offer, result) : null);
+  return el("div", { className: `offer-detail${state.opened === offer.offer_id ? " is-new" : ""}`, id, role: "region", ariaLabel: `Offer ${pad(numberOf(offer))} details` }, live, facts, act, result ? resultBlock(result) : null, ...receiptsFor(offer.offer_id).map(resultBlock));
 }
 
 function offerRow(center, offer) {
@@ -216,10 +222,10 @@ function offerRow(center, offer) {
   const open = offer.cohort.status === "open";
   const action = actionFor(center, offer);
   const update = center.updates?.find((u) => u.offer_id === offer.offer_id);
-  const result = state.results.get(offer.offer_id);
+  const received = receiptsFor(offer.offer_id).some((r) => r.status === "received");
   const selected = state.selected === offer.offer_id;
   const id = `offer-detail-${pad(numberOf(offer))}`;
-  const flag = action.kind === "expired" ? "Records expired" : action.kind === "superseded" ? "Superseded · ask live" : reg?.status === "RECRUITING" && !open ? "registry says recruiting" : "";
+  const flag = action.kind === "expired" ? "Records expired" : action.kind === "superseded" ? "Superseded · ask live" : action.kind === "visit-passed" ? "Visit passed" : reg?.status === "RECRUITING" && !open ? "registry says recruiting" : "";
   const pick = el("button", { className: "offer-pick", type: "button", ariaExpanded: String(selected) },
     el("span", { className: "num", textContent: pad(numberOf(offer)) }),
     el("span", { className: "offer-main" },
@@ -231,7 +237,7 @@ function offerRow(center, offer) {
         el("span", { className: "visit", textContent: open ? `first visit ${fullDate(offer.cohort.first_visit)}` : "" }),
         flag ? el("span", { className: "flag", textContent: flag }) : null),
       update && !selected ? el("span", { className: "row-note live", textContent: `Updated live · ${changeText(update)}` }) : null,
-      result?.status === "received" ? el("span", { className: "row-note ok", textContent: "Demo request received" }) : null));
+      received ? el("span", { className: "row-note ok", textContent: "Demo request received" }) : null));
   pick.append(chevron());
   pick.setAttribute("aria-controls", id);
   pick.dataset.focusKey = `pick:${offer.offer_id}`;
@@ -254,13 +260,15 @@ function centerCard(center) {
   card.dataset.state = SLIP_STATE[center.status] ?? "prepared";
   if (center.reason) card.append(el("p", { className: "slip-reason", textContent: center.reason }));
   if (center.status === "unavailable") {
-    const retry = el("button", { className: "btn quiet retry", type: "button", textContent: `Retry ${nameOf(center)}` });
+    const retry = el("button", { className: "btn quiet retry", type: "button", disabled: state.liveBusy, textContent: `Retry ${nameOf(center)}` });
     retry.dataset.focusKey = `retry:${center.id}`;
     retry.onclick = () => retryCenter(center.id);
-    card.append(el("div", { className: "slip-retry" }, retry, el("span", { className: "act-note", textContent: `Sends the same public request to ${host(center.origin)} · nothing from the report` })));
+    card.append(el("div", { className: "slip-retry" }, retry, el("span", { className: "act-note", textContent: state.liveBusy ? "Retry is ready as soon as the current ask finishes" : `Sends the same public request to ${host(center.origin)} · nothing from the report` })));
   }
-  if (!center.shown) return card;
-  card.append(el("ul", { className: "offers" }, ...center.offers.map((offer) => offerRow(center, offer))));
+  const listed = center.shown ? center.offers : [];
+  const unlisted = state.receipts.filter((r) => r.about.center === center.id && !listed.some((o) => o.offer_id === r.about.offer_id));
+  if (unlisted.length) card.append(el("div", { className: "slip-receipts" }, ...unlisted.map(resultBlock)));
+  if (listed.length) card.append(el("ul", { className: "offers" }, ...listed.map((offer) => offerRow(center, offer))));
   return card;
 }
 
@@ -372,13 +380,13 @@ function reveal(prepared) {
   for (const { c } of order) {
     const center = centerFromRecords({ ...c, source: "prepared" });
     center.offers.forEach(numberOf);
-    state.centers.set(c.id, { ...center, shown: false, status: "waiting", statusText: "Prepared" });
+    setCenter(c.id, { ...center, shown: false, status: "waiting", statusText: "Prepared" });
   }
   renderCenters();
   for (const { c, delay } of order) {
     setTimeout(() => {
       if (state.centers.get(c.id)?.status !== "waiting") return;
-      state.centers.set(c.id, centerFromRecords({ ...c, source: "prepared" }));
+      setCenter(c.id, centerFromRecords({ ...c, source: "prepared" }));
       renderCenters();
       renderRegistry();
       postVault();
@@ -406,10 +414,23 @@ async function addCenter(link) {
     note.textContent = `${host(center.origin)} is already in the list.`;
     return;
   }
-  state.centers.set(id, { ...centerFromRecords({ id, link: center.link, records: center.records, manifest: center.manifest, source: "added" }), shown: false, status: "added", statusText: "Added · not asked", reason: `${center.records.center.label}. Ask centers live to get its cohorts from its own agent.` });
+  setCenter(id, { ...centerFromRecords({ id, link: center.link, records: center.records, manifest: center.manifest, source: "added" }), shown: false, status: "added", statusText: "Added · not asked", reason: `${center.records.center.label}. Ask centers live to get its cohorts from its own agent.` });
   sessionStorage.setItem(ADDED, JSON.stringify([...new Set([...addedCenters(), center.link])]));
   note.textContent = `Added ${center.records.center.name}. Its manifest and offer contract checked out.`;
   renderCenters();
+}
+
+// WHY: a dialog's close event arrives after close() returns; answering only on that event keeps it from reaching the next prompt.
+function answerOf(dialog, unanswered, wire) {
+  return new Promise((resolve) => {
+    let chosen = unanswered;
+    wire((value) => {
+      if (!dialog.open) return;
+      chosen = value;
+      dialog.close();
+    });
+    dialog.addEventListener("close", () => resolve(chosen), { once: true });
+  });
 }
 
 function consentCard(centers) {
@@ -421,20 +442,11 @@ function consentCard(centers) {
     el("span", {}, el("strong", { textContent: c.records?.center.name ?? host(c.origin) }), " ", el("span", { className: "host", textContent: host(c.origin) })))));
   dialog.showModal();
   $("consent-allow").focus();
-  return new Promise((resolve) => {
-    const finish = (ids) => {
-      dialog.removeEventListener("close", onClose);
-      $("consent-deny").onclick = null;
-      $("consent-form").onsubmit = null;
-      if (dialog.open) dialog.close();
-      resolve(ids);
-    };
-    const onClose = () => finish([]);
-    dialog.addEventListener("close", onClose);
-    $("consent-deny").onclick = () => finish([]);
+  return answerOf(dialog, [], (answer) => {
+    $("consent-deny").onclick = () => answer([]);
     $("consent-form").onsubmit = (event) => {
       event.preventDefault();
-      finish([...box.querySelectorAll("input:checked")].map((i) => i.value));
+      answer([...box.querySelectorAll("input:checked")].map((i) => i.value));
     };
   });
 }
@@ -443,14 +455,7 @@ function keySheet() {
   const dialog = $("key");
   dialog.showModal();
   $("key-note").textContent = "";
-  return new Promise((resolve) => {
-    const done = (setup) => {
-      dialog.removeEventListener("close", onClose);
-      if (dialog.open) dialog.close();
-      resolve(setup);
-    };
-    const onClose = () => done(null);
-    dialog.addEventListener("close", onClose);
+  return answerOf(dialog, null, (done) => {
     $("key-connect").onclick = () => OtariConnect.connect((text) => { $("key-note").textContent = text; });
     $("key-form").onsubmit = (event) => {
       event.preventDefault();
@@ -531,7 +536,7 @@ async function engineFor(setup) {
 }
 log.modelCalls = [];
 
-function partnerSheet(info) {
+async function partnerSheet(info) {
   const dialog = $("partner");
   const contact = partnerContact(info, [...state.centers.values()]);
   $("partner-title").textContent = `Contact ${contact.name}?`;
@@ -539,28 +544,39 @@ function partnerSheet(info) {
   $("partner-request").textContent = contact.request;
   dialog.showModal();
   $("partner-deny").focus();
-  return new Promise((resolve) => {
-    const finish = (allowed) => {
-      dialog.removeEventListener("close", onClose);
-      $("partner-deny").onclick = null;
-      $("partner-allow").onclick = null;
-      if (dialog.open) dialog.close();
-      log.planner.at(-1)?.contacts.push({ origin: contact.origin, allowed });
-      resolve(allowed);
-    };
-    const onClose = () => finish(false);
-    dialog.addEventListener("close", onClose);
-    $("partner-deny").onclick = () => finish(false);
-    $("partner-allow").onclick = () => finish(true);
+  const allowed = await answerOf(dialog, false, (answer) => {
+    $("partner-deny").onclick = () => answer(false);
+    $("partner-allow").onclick = () => answer(true);
   });
+  log.planner.at(-1)?.contacts.push({ origin: contact.origin, allowed });
+  return allowed;
 }
 
-function centerNamed(tool) {
-  const center = [...state.centers.values()].find((c) => tool.startsWith(`${c.id}_`));
-  return center ? nameOf(center) : "This center";
+const centerOfTool = (tool) => [...state.centers.values()].find((c) => tool.startsWith(`${c.id}_`)) ?? null;
+
+async function showPublished(step, center, entry) {
+  let live;
+  try {
+    live = await openCenter(center.link);
+  } catch (error) {
+    entry.published.push({ center: center.id, failure: asFailure(error).kind });
+    return;
+  }
+  const { records } = live;
+  entry.published.push({ center: center.id, version: records.records_version });
+  step.append(el("ul", { className: "step-facts", ariaLabel: `Published by ${records.center.name}` },
+    el("li", { className: "facts-from", textContent: `From ${records.center.name}'s published records, read by this page · ${records.records_version} · valid until ${fullDate(records.valid_until)}` }),
+    ...offersFrom(records, new Date()).map((offer) => {
+      const open = offer.cohort.status === "open" && !offer.historical;
+      return el("li", {},
+        el("span", { className: "nct", textContent: offer.trial.nct }),
+        el("span", { textContent: offer.cohort.label }),
+        el("span", { className: `st st-${offer.cohort.status}` }, el("i", { ariaHidden: "true" }), offer.historical ? "Records expired" : SITE[offer.cohort.status] ?? offer.cohort.status),
+        open ? el("span", { textContent: `${offer.cohort.slots_open} slot${offer.cohort.slots_open === 1 ? "" : "s"} · first visit ${fullDate(offer.cohort.first_visit)}` }) : null);
+    })));
 }
 
-function plannerTurn(text) {
+function plannerTurn(text, entry) {
   const steps = el("ul", { className: "turn-steps" });
   const answer = el("div", { className: "turn-a" });
   const meta = el("span", { className: "turn-meta", textContent: "Running in this tab…" });
@@ -568,6 +584,7 @@ function plannerTurn(text) {
   item.dataset.state = "running";
   $("planner-log").append(item);
   const rows = new Map();
+  const failed = [];
   const started = performance.now();
   const before = log.modelCalls.length;
   const close = (state, said) => {
@@ -581,17 +598,21 @@ function plannerTurn(text) {
       if (event.type === "tool.started") {
         const step = stepOf(event);
         const out = el("span", { className: "step-out", textContent: "…" });
-        rows.set(step.id, out);
-        steps.append(el("li", {}, el("span", { className: "step-who", textContent: `${step.by} →` }), el("span", { className: "mono", textContent: step.name }), el("span", { className: "step-kind", textContent: step.kind }), out));
+        const row = el("li", {}, el("span", { className: "step-who", textContent: `${step.by} →` }), el("span", { className: "mono", textContent: step.name }), el("span", { className: "step-kind", textContent: step.kind }), out);
+        rows.set(step.id, { out, row });
+        steps.append(row);
       } else if (event.type === "tool.completed" || event.type === "tool.failed") {
-        const out = rows.get(stepOf(event).id);
-        const outcome = outcomeOf(event, centerNamed(event.tool.name));
+        const { out, row } = rows.get(stepOf(event).id);
+        const center = centerOfTool(event.tool.name);
+        const outcome = outcomeOf(event, center ? nameOf(center) : "This center");
         out.textContent = outcome.text;
         out.dataset.tone = outcome.tone;
+        if (center && outcome.tone === "warn") failed.push({ raw: event.error ?? event.resultPreview, plain: outcome.text });
+        if (center && outcome.tone === "ok") showPublished(row, center, entry);
       } else if (event.type === "agent.output.delta" && event.visibility === "user") {
-        answer.textContent += event.delta;
+        if (!failed.length) answer.textContent += event.delta;
       } else if (event.type === "turn.completed") {
-        answer.textContent = event.result.text || "The planner ran its tools and returned no text.";
+        answer.textContent = plannerAnswer(event.result.text, failed) || "The planner ran its tools and returned no text.";
         close("done", "Answered");
       }
     },
@@ -614,9 +635,9 @@ async function askPlanner(text) {
   $("planner-send").disabled = true;
   $("planner-note").textContent = "";
   $("planner-input").value = "";
-  const entry = { at: new Date().toISOString(), text, contacts: [], outcome: "running" };
+  const entry = { at: new Date().toISOString(), text, contacts: [], published: [], outcome: "running" };
   log.planner.push(entry);
-  const turn = plannerTurn(text);
+  const turn = plannerTurn(text, entry);
   try {
     const engine = await engineFor(setup);
     for await (const event of engine.streamTurn(text)) turn.on(event);
@@ -673,7 +694,7 @@ function settleCenter(c, result, live) {
   if (result.status === "answered") {
     const offers = result.read.offers;
     const complete = result.read.ok && !result.read.missing.length;
-    return { ...c, ...live, source: "live", offers, updates: liveChanges(c.shown ? c.offers : c.withheld ?? [], offers), withheld: null, earlier: c.records?.records_version, shown: true, superseded: null, ms: result.ms, at: Date.now(), evidence: offers.reduce((n, o) => n + o.evidence.length, 0), status: complete ? "live" : "partial", statusText: complete ? "Answered" : "Answered in part", reason: [...result.read.refusals, ...(result.read.missing.length ? [`Not offered by the agent: ${result.read.missing.join(", ")}`] : [])].join(" · ") || null };
+    return { ...c, ...live, source: "live", offers, updates: liveChanges(c.shown ? c.offers : c.withheld ?? [], offers), comparedWith: c.source === "live" ? "live" : "prepared", withheld: null, earlier: c.records?.records_version, shown: true, superseded: null, ms: result.ms, at: Date.now(), evidence: offers.reduce((n, o) => n + o.evidence.length, 0), status: complete ? "live" : "partial", statusText: complete ? "Answered" : "Answered in part", reason: [...result.read.refusals, ...(result.read.missing.length ? [`Not offered by the agent: ${result.read.missing.join(", ")}`] : [])].join(" · ") || null };
   }
   const reason = result.status === "refused"
     ? `${nameOf(c)}'s answer was refused: ${result.read.refusals.join(" · ")}. ${WITHHELD}`
@@ -687,7 +708,7 @@ async function askOne(engine, c, allowAt, run) {
   const result = await askCenter({ engine, id: c.id, link: c.link, opened });
   const live = result.status === "unavailable" ? null : await opened;
   const settled = settleCenter(c, result, live);
-  state.centers.set(c.id, settled);
+  setCenter(c.id, settled);
   if (c.offers.some((o) => o.offer_id === state.selected) && !settled.offers.some((o) => o.offer_id === state.selected)) state.selected = null;
   renderCenters();
   postVault();
@@ -724,7 +745,7 @@ async function runAsk(ids, { consent }) {
     run.keyAt = performance.now();
     renderKey();
     const picked = candidates.filter((c) => chosen.includes(c.id));
-    for (const c of picked) state.centers.set(c.id, { ...c, status: "asking", statusText: "Asking…", reason: null });
+    for (const c of picked) setCenter(c.id, { ...c, status: "asking", statusText: "Asking…", reason: null });
     setMode("running", "Asking centers…");
     renderCenters();
     let engine;
@@ -733,7 +754,7 @@ async function runAsk(ids, { consent }) {
     } catch (error) {
       run.outcome = "not started";
       run.detail = String(error?.message ?? error);
-      for (const c of picked) state.centers.set(c.id, before.get(c.id));
+      for (const c of picked) setCenter(c.id, before.get(c.id));
       state.notice = "The live ask could not start, so no center was contacted. Try again.";
       if (state.asked.size) renderLive();
       else {
@@ -758,6 +779,7 @@ async function runAsk(ids, { consent }) {
     log.runs.push(run);
     state.liveBusy = false;
     $("live").disabled = false;
+    renderCenters();
   }
 }
 
@@ -783,12 +805,12 @@ function renderLive() {
       const offer = offerOf(center, update.offer_id);
       return el("span", { className: "banner-update" }, el("b", { textContent: "Updated live" }), ` ${center.records.center.name} · ${update.removed ? update.offer_id : `${offer.trial.nct} ${offer.cohort.label.split(" · ")[0]}`} · ${changeText(update)}`);
     }),
-    updates.length || down.length ? null : el("span", { textContent: "No change from the prepared receipt" }),
+    updates.length || down.length ? null : el("span", { textContent: unchangedText(answered) }),
     el("span", { className: "banner-seal" }, el("b", { textContent: seam.counts.bytes.toLocaleString("en-GB") }), " report bytes sent"),
   ].filter(Boolean));
 }
 
-function previewRequest(center, offer, args, check) {
+function previewRequest(center, offer, args, check, current) {
   const dialog = $("request");
   const name = center.records.center.name;
   $("request-dest").replaceChildren(el("strong", { textContent: name }), ` · ${host(center.origin)}`, el("br"), `${offer.trial.nct} · ${offer.cohort.label} · first visit ${fullDate(offer.cohort.first_visit)}`);
@@ -798,78 +820,91 @@ function previewRequest(center, offer, args, check) {
   $("request-not-sent").replaceChildren(...NOT_SENT.map((t) => el("li", { textContent: t })));
   $("request-go").textContent = `Continue to ${name}`;
   dialog.showModal();
-  return new Promise((resolve) => {
-    const finish = (value) => {
-      dialog.removeEventListener("close", onClose);
-      $("request-go").onclick = null;
-      $("request-cancel").onclick = null;
-      if (dialog.open) dialog.close();
-      resolve(value);
-    };
-    const onClose = () => finish({ go: false });
-    dialog.addEventListener("close", onClose);
-    $("request-cancel").onclick = () => finish({ go: false });
+  return answerOf(dialog, { go: false }, (answer) => {
+    $("request-cancel").onclick = () => answer({ go: false });
     $("request-go").onclick = () => {
+      if (!current()) {
+        answer({ go: false, changed: true });
+        return;
+      }
       const popup = window.open(center.bridgeUrl, "_blank", "popup,width=560,height=760");
-      finish(popup ? { go: true, popup } : { go: false, blocked: true });
+      answer(popup ? { go: true, popup } : { go: false, blocked: true });
     };
   });
 }
 
-function showRequestResult(offer, result) {
-  state.results.set(offer.offer_id, result);
+function noteRequest(about, result) {
+  if (SENT.has(result.status)) state.receipts.push({ ...result, about });
+  else state.results.set(about.offer_id, { ...result, about });
   renderCenters();
 }
 
 function markStale(center, plan, live) {
-  if (plan.kind === "superseded") state.centers.set(center.id, { ...center, superseded: live.records.records_version });
+  if (plan.kind === "superseded") setCenter(center.id, { ...center, superseded: live.records.records_version });
   if (plan.kind === "expired") {
-    state.centers.set(center.id, { ...center, records: live.records, historical: true, statusText: "Historical", offers: center.offers.map((o) => ({ ...o, historical: true, requestable: false })), reason: `Records valid until ${fullDate(live.records.valid_until)} have expired. Shown for reference; slot requests are off.` });
+    setCenter(center.id, { ...center, records: live.records, historical: true, statusText: "Historical", offers: center.offers.map((o) => ({ ...o, historical: true, requestable: false })), reason: `Records valid until ${fullDate(live.records.valid_until)} have expired. Shown for reference; slot requests are off.` });
     postVault();
   }
 }
 
 async function startRequest(centerId, offerId) {
   const center = state.centers.get(centerId);
-  const offer = center?.offers.find((o) => o.offer_id === offerId);
-  if (!offer || state.checking || !actionFor(center, offer).can) {
+  const offer = center?.shown ? center.offers.find((o) => o.offer_id === offerId) : null;
+  if (!offer || state.check?.offerId === offerId || !actionFor(center, offer).can) {
     renderCenters();
     return;
   }
+  const about = { center: centerId, offer_id: offer.offer_id, offer_version: offer.offer_version, slot_id: offer.slot_id, nct: offer.trial.nct, label: offer.cohort.label };
   const entry = { offer_id: offer.offer_id, at: new Date().toISOString() };
   log.requests.push(entry);
-  state.checking = offer.offer_id;
+  const check = { offerId, centerId, phase: "checking" };
+  state.check = check;
   state.results.delete(offer.offer_id);
   renderCenters();
-  let live;
+  const current = () => state.check === check && state.selected === offerId && state.centers.get(centerId) === center && actionFor(center, offer).can;
+  const finish = () => {
+    if (state.check === check) state.check = null;
+  };
+  let live = null;
+  let failure = null;
   try {
     live = await openCenter(center.link);
   } catch (error) {
-    const failure = asFailure(error);
-    entry.outcome = "unavailable";
-    entry.failure = failure.kind;
-    state.checking = null;
-    showRequestResult(offer, { status: "unconfirmed", message: `${failureText(failure, nameOf(center))} The offer could not be confirmed current, so no preview was opened and nothing was sent.` });
+    failure = asFailure(error);
+  }
+  if (!current()) {
+    entry.outcome = "abandoned";
+    finish();
+    renderCenters();
     return;
   }
-  state.checking = null;
+  if (failure) {
+    entry.outcome = "unavailable";
+    entry.failure = failure.kind;
+    finish();
+    noteRequest(about, { status: "unconfirmed", message: `${failureText(failure, nameOf(center))} The offer could not be confirmed current, so no preview was opened and nothing was sent.` });
+    return;
+  }
   const plan = slotRequestPlan(offer, center, live, new Date());
   if (plan.problem) {
     entry.outcome = "refused-before-preview";
     entry.refusal = plan.kind;
+    finish();
     markStale(center, plan, live);
-    showRequestResult(offer, { status: "refused", message: plan.problem });
+    noteRequest(about, { status: "refused", message: plan.problem });
     return;
   }
+  check.phase = "preview";
   renderCenters();
   const target = { ...center, ...live, bridgeUrl: plan.bridgeUrl };
   const args = requestArgs(offer);
-  const check = `Offer version ${offer.offer_version} matches what ${live.records.center.name} publishes now, valid until ${fullDate(live.records.valid_until)}.`;
-  const choice = await previewRequest(target, offer, args, check);
+  const confirmed = `Offer version ${offer.offer_version} matches what ${live.records.center.name} publishes now, valid until ${fullDate(live.records.valid_until)}.`;
+  const choice = await previewRequest(target, offer, args, confirmed, current);
+  finish();
   entry.args = args;
   if (!choice.go) {
-    entry.outcome = choice.blocked ? "popup-blocked" : "cancelled";
-    showRequestResult(offer, { status: "declined", message: choice.blocked ? "Allow pop-ups for this page: the center confirms in its own window. Nothing was sent." : "Cancelled before anything was sent." });
+    entry.outcome = choice.changed ? "changed-during-preview" : choice.blocked ? "popup-blocked" : "cancelled";
+    noteRequest(about, { status: "declined", message: choice.changed ? `${nameOf(center)} was asked again while this preview was open, so the preview closed. Nothing was sent.` : choice.blocked ? "Allow pop-ups for this page: the center confirms in its own window. Nothing was sent." : "Cancelled before anything was sent." });
     return;
   }
   let result;
@@ -881,7 +916,7 @@ async function startRequest(centerId, offerId) {
   }
   entry.outcome = result.status;
   entry.result = result;
-  showRequestResult(offer, result);
+  noteRequest(about, result);
 }
 
 async function boot() {
