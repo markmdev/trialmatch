@@ -31,7 +31,13 @@ try {
         call.done = request.response().then(async (response) => {
           call.status = response.status();
           call.request_id = response.headers()["otari-request-id"] ?? null;
-          for (const line of (await response.text()).split("\n")) if (line.startsWith("data: {")) { const chunk = JSON.parse(line.slice(6)); if (chunk.usage) call.usage = chunk.usage; }
+          let text = "";
+          try {
+            text = await response.text();
+          } catch (error) {
+            if (!/No data found|not available/i.test(error.message)) throw error;
+          }
+          for (const line of text.split("\n")) if (line.startsWith("data: {")) { const chunk = JSON.parse(line.slice(6)); if (chunk.usage) call.usage = chunk.usage; }
         });
       }
     });
