@@ -1,7 +1,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { readFileSync, readdirSync } from "node:fs";
-import { origins, save } from "./lib.mjs";
+import { origins, previewRequest, save, unfold } from "./lib.mjs";
 import { ask, costOf, launch, livePage, settled } from "./live.mjs";
 import { otariKey } from "./otari.mjs";
 import { buildAll } from "../scripts/build.mjs";
@@ -53,6 +53,7 @@ try {
   }
   const target = bundles[0];
   const s = await livePage(browser, o.trialmatch, key);
+  await unfold(s.page, "#center-url");
   await s.page.fill("#center-url", target.url);
   await s.page.click("#add-center button");
   await s.page.waitForSelector(`[data-center="added-node-${target.nct.toLowerCase()}"]`);
@@ -64,7 +65,7 @@ try {
     const c = document.querySelector(`#ledger tr[data-offer="${id}"]`);
     return { verdict: c.querySelector(".verdict").textContent, ops: c.querySelector(".study").textContent, finding: `${c.querySelector(".w-r").textContent} · ${c.querySelector(".w-p").textContent}` };
   }, offer);
-  await s.page.locator(`[data-center="added-node-${target.nct.toLowerCase()}"] button.request`).click();
+  await previewRequest(s.page, `added-node-${target.nct.toLowerCase()}`);
   await s.page.waitForSelector("#request[open]");
   const popup = s.context.waitForEvent("page");
   await s.page.click("#request-go");

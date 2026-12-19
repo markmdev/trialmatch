@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { allowAll, enterKey, launch, origins, recordEgress, save, stubRouter, vaultFrame, pickSample } from "./lib.mjs";
+import { allowAll, enterKey, launch, origins, previewRequest, recordEgress, save, stubRouter, vaultFrame, pickSample } from "./lib.mjs";
 import { buildAll } from "../scripts/build.mjs";
 import { serveAll, stopAll } from "../scripts/serve.mjs";
 
@@ -48,7 +48,7 @@ async function askLive(page) {
 }
 
 async function openRequest(page, center = "thoracic", index = 0) {
-  await page.locator(`[data-center="${center}"] .offer`).nth(index).locator("button.request").click();
+  await previewRequest(page, center, index);
   await page.waitForSelector("#request[open]");
 }
 
@@ -212,7 +212,7 @@ async function receipts() {
       writeFileSync(file, original.replace(/"records_version": "(thoracic-[^"]+)"/, '"records_version": "$1-republished"'));
       const popups = [];
       s.context.on("page", (p) => popups.push(p.url()));
-      await s.page.locator('[data-center="thoracic"] .offer').first().locator("button.request").click();
+      await previewRequest(s.page, "thoracic");
       await s.page.waitForSelector('[data-center="thoracic"] .request-result');
       const shown = await s.page.locator('[data-center="thoracic"] .request-result').innerText();
       const previewed = await s.page.evaluate(() => document.getElementById("request").open);

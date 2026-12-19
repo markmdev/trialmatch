@@ -96,6 +96,8 @@ npm run serve
 
 `npm run build` writes the planner and the three test centers to `dist/`. `npm run serve` serves them on the origins in `origins.local.json`. Open http://127.0.0.1:8090 for screening and http://127.0.0.1:8090/results for the benchmark. Stop the server with Ctrl-C.
 
+`npm run test:browser` builds a throwaway copy, serves it on spare loopback ports and drives it in Chromium with a stand-in model and a generated patient: one center late, down, republished or expired, and what reaches each center before and after consent. It needs Playwright, installed or named in `PLAYWRIGHT_MODULE`.
+
 ## Benchmark
 
 A blind, pre-registered comparison on 50 recruiting oncology trials and 150 synthetic trial–profile pairs: a raw language model against the TrialMatch rule compiler, scored against an answer key from two independent reviewers.

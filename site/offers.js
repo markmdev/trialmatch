@@ -1,5 +1,6 @@
 import { sameOriginAsset } from "../runtime/action-transport.js";
 import { offerId, recordsExpired, slotId } from "../publisher/offer.js";
+import { fullDate } from "./dates.js";
 
 export function offersFrom(records, now = new Date()) {
   const historical = recordsExpired(records, now);
@@ -32,19 +33,35 @@ export function liveChanges(before, after) {
 }
 
 export function requestProblem(offer, live, now = new Date()) {
-  if (recordsExpired(live, now)) return `${live.center.name}'s records expired on ${live.valid_until}. This offer is historical; nothing was sent.`;
-  if (live.records_version !== offer.offer_version) return `This offer is version ${offer.offer_version}; ${live.center.name} now publishes ${live.records_version}. Ask the centers live to refresh; nothing was sent.`;
+  return requestRefusal(offer, live, now)?.problem ?? null;
+}
+
+function requestRefusal(offer, live, now) {
+  if (recordsExpired(live, now)) return { kind: "expired", problem: `${live.center.name}'s records expired on ${fullDate(live.valid_until)}. This offer is historical; nothing was sent.` };
+  if (live.records_version !== offer.offer_version) return { kind: "superseded", problem: `This offer is version ${offer.offer_version}; ${live.center.name} now publishes ${live.records_version}. Ask the center live to refresh; nothing was sent.` };
   return null;
 }
 
 export function slotRequestPlan(offer, center, live, now = new Date()) {
   const bridge = live.manifest.actions?.bridge;
-  if (!bridge) return { problem: `${live.records.center.name} takes no slot requests here. Nothing was sent.` };
-  const problem = requestProblem(offer, live.records, now);
-  if (problem) return { problem };
+  if (!bridge) return { kind: "no-requests", problem: `${live.records.center.name} takes no slot requests here. Nothing was sent.` };
+  const refusal = requestRefusal(offer, live.records, now);
+  if (refusal) return refusal;
   try {
     return { bridgeUrl: sameOriginAsset(center.origin, bridge) };
   } catch (error) {
-    return { problem: `${live.records.center.name}'s manifest points its confirmation window away from ${new URL(center.origin).host} (${error.message}). Nothing was opened or sent.` };
+    return { kind: "bridge", problem: `${live.records.center.name}'s manifest points its confirmation window away from ${new URL(center.origin).host} (${error.message}). Nothing was opened or sent.` };
   }
+}
+
+const NOT_OPEN = { paused: "This cohort is paused at this site, so it takes no slot request.", closed: "This cohort is closed at this site, so it takes no slot request." };
+
+export function offerAction(offer, { records, superseded = null, registryStatus = null, now = new Date() }) {
+  if (superseded) return { can: false, kind: "superseded", why: `${records.center.name} now publishes ${superseded}; this offer is version ${offer.offer_version}. Ask the center live before requesting a slot.` };
+  if (recordsExpired(records, now)) return { can: false, kind: "expired", why: `${records.center.name}'s records expired on ${fullDate(records.valid_until)}. Shown for reference; slot requests are off.` };
+  if (offer.cohort.status !== "open") return { can: false, kind: offer.cohort.status, why: NOT_OPEN[offer.cohort.status] ?? "This cohort takes no slot request." };
+  if (!(offer.cohort.slots_open > 0)) return { can: false, kind: "full", why: "No slot is open in this cohort right now." };
+  if (offer.trial.requests === "disabled") return { can: false, kind: "no-requests", why: "This center takes no slot requests for this study." };
+  if (registryStatus && registryStatus !== "RECRUITING") return { can: false, kind: "registry", why: `ClinicalTrials.gov lists this study as ${registryStatus.toLowerCase().replaceAll("_", " ")}, so slot requests are off.` };
+  return { can: true, kind: "requestable", why: null };
 }

@@ -1,4 +1,4 @@
-import { launch, origins, save, vaultFrame, pickSample } from "./lib.mjs";
+import { launch, origins, save, unfold, vaultFrame, pickSample } from "./lib.mjs";
 
 const o = origins(process.argv[2] ?? "origins.live.json");
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -51,6 +51,7 @@ async function run(kind) {
     const vault = await vaultFrame(page);
     await vault.waitForSelector('.finding[data-verdict="borderline"]');
     await page.waitForFunction(() => window.trialmatch.log.registryReads.filter((r) => r.kind === "detail").length >= 9, null, { timeout: 30_000 });
+    await unfold(page, "#sweep");
     await page.click("#sweep");
     await page.waitForFunction(() => window.trialmatch.log.sweep, null, { timeout: 60_000 });
     const log = await page.evaluate(() => window.trialmatch.log);

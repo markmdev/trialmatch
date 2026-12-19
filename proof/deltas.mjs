@@ -13,7 +13,7 @@ const bump = (spec) => { spec.records_version = `${spec.records_version}-delta`;
 const DELTAS = {
   thoracic: {
     offer: "thoracic:NCT06908304:randomized",
-    expect: { before: { status: "Open", slots: "1 slot", visit: "first visit 26 Jan" }, after: { status: "Paused at this site", slots: "", visit: "" } },
+    expect: { before: { status: "Open", slots: "1 slot", visit: "first visit 26 Jan 2027" }, after: { status: "Paused at this site", slots: "", visit: "" } },
     patch: (s) => {
       Object.assign(cohortOf(s, "NCT06908304", "randomized"), { status: "paused", slots_open: 0, first_visit: "none" });
       memo(s, "A2", "NCT06908304 randomized cohort is paused at this site this week; no new pre-screens.");
@@ -23,20 +23,20 @@ const DELTAS = {
   },
   biomarker: {
     offer: "biomarker:NCT07100080:cohort-b",
-    expect: { before: { status: "Open", slots: "4 slots", visit: "first visit 15 Jan" }, after: { status: "Open", slots: "1 slot", visit: "first visit 27 Jan" } },
+    expect: { before: { status: "Open", slots: "4 slots", visit: "first visit 15 Jan 2027" }, after: { status: "Open", slots: "1 slot", visit: "first visit 27 Jan 2027" } },
     patch: (s) => {
       Object.assign(cohortOf(s, "NCT07100080", "cohort-b"), { slots_open: 1, first_visit: "2027-01-27" });
-      memo(s, "B1", "NCT07100080 Cohort B (after third-generation TKI) has 1 pre-screen slot left, first visits from 27 January. Travel stipend up to $400 per screening visit.");
+      memo(s, "B1", "NCT07100080 Cohort B (after third-generation TKI) has 1 pre-screen slot left, first visits from 27 January 2027. Travel stipend up to $400 per screening visit.");
       bump(s);
       return s;
     },
   },
   regional: {
     offer: "regional:NCT06109558:cohort-a",
-    expect: { before: { status: "Paused at this site", slots: "", visit: "" }, after: { status: "Open", slots: "1 slot", visit: "first visit 26 Jan" } },
+    expect: { before: { status: "Paused at this site", slots: "", visit: "" }, after: { status: "Open", slots: "1 slot", visit: "first visit 26 Jan 2027" } },
     patch: (s) => {
       Object.assign(cohortOf(s, "NCT06109558", "cohort-a"), { status: "open", slots_open: 1, first_visit: "2027-01-26" });
-      memo(s, "C1", "NCT06109558 Cohort A reopened at this site after drug resupply: 1 pre-screen slot, first visit 26 January. Cohort B is closed here.");
+      memo(s, "C1", "NCT06109558 Cohort A reopened at this site after drug resupply: 1 pre-screen slot, first visit 26 January 2027. Cohort B is closed here.");
       bump(s);
       return s;
     },

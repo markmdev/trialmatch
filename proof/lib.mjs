@@ -68,6 +68,17 @@ export async function vaultFrame(page) {
   return handle.contentFrame();
 }
 
+export async function previewRequest(page, center, index = 0) {
+  const offer = page.locator(`[data-center="${center}"] li.offer`).nth(index);
+  const pick = offer.locator(".offer-pick");
+  if ((await pick.getAttribute("aria-expanded")) !== "true") await pick.click();
+  await offer.locator("button.request").click();
+}
+
+export async function unfold(page, inside) {
+  await page.locator(`details.fold:not([open]):has(${inside}) > summary`).click();
+}
+
 export async function pickSample(vault, file) {
   const button = vault.locator(`[data-sample="${file}"]`);
   if (!(await button.isVisible())) await vault.click("#more-samples");
