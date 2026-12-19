@@ -22,8 +22,9 @@ const known = new Set([
   ...JSON.parse(readFileSync(new URL("data/dev-set.json", root), "utf8")).records.map((r) => r.nct),
 ]);
 
+const today = new Date().toISOString().slice(0, 10);
 const bundles = NODES.map(({ nct, port }) => {
-  const printed = execFileSync(process.execPath, [new URL("trial-node/cli.mjs", root).pathname, nct, "--out", outDir(nct).pathname, "--caller", o.trialmatch, "--today", "2026-12-02", "--force"], { encoding: "utf8" });
+  const printed = execFileSync(process.execPath, [new URL("trial-node/cli.mjs", root).pathname, nct, "--out", outDir(nct).pathname, "--caller", o.trialmatch, "--today", today, "--force"], { encoding: "utf8" });
   const summary = JSON.parse(printed);
   const manifest = JSON.parse(readFileSync(new URL("public/agent-manifest.json", outDir(nct)), "utf8"));
   const records = JSON.parse(readFileSync(new URL("public/offers/records.json", outDir(nct)), "utf8"));

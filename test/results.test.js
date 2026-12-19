@@ -62,3 +62,9 @@ test("results page copy makes no absolute claim and no banned clinical wording",
     assert.doesNotMatch(copy, BANNED, file);
   }
 });
+
+test("shared style.css scopes planner sample chips so status chips on /results and /conformance stay intact", () => {
+  const css = readFileSync(new URL("../site/style.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /(^|[\n{,]\s*)\.chip(?=[\s:.,{])/);
+  assert.match(css, /\.planner-row \.chip\s*\{/);
+});

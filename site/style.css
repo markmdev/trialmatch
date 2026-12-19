@@ -216,8 +216,8 @@ a { color: var(--seal); text-underline-offset: 3px; text-decoration-color: rgba(
 .planner-setup .link { font: 500 12px var(--sans); letter-spacing: 0; color: var(--ink-2); }
 .planner-ask { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule-2); }
 .planner-row { display: flex; align-items: stretch; gap: 8px; margin-top: 8px; }
-.chip { flex: 1; min-width: 0; padding: 6px 9px; border: 1px dashed #BDB7A6; border-radius: 3px; background: var(--sheet-2); color: var(--ink); font: italic 13px/1.3 var(--serif); text-align: left; transition: border-color 160ms ease, transform 140ms var(--ease); }
-.chip:active { transform: scale(0.99); }
+.planner-row .chip { flex: 1; min-width: 0; padding: 6px 9px; border: 1px dashed #BDB7A6; border-radius: 3px; background: var(--sheet-2); color: var(--ink); font: italic 13px/1.3 var(--serif); text-align: left; transition: border-color 160ms ease, transform 140ms var(--ease); }
+.planner-row .chip:active { transform: scale(0.99); }
 .planner-row .btn { flex: none; height: auto; min-height: 34px; }
 .planner-log { margin: 0; padding: 0; list-style: none; }
 .turn { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ink); }
@@ -281,7 +281,7 @@ dialog.sheet::backdrop { background: rgba(20,35,58,0.38); }
   .offer-pick:hover .chev { color: var(--ink); }
   .fold > summary:hover .lab:first-child { color: var(--ink); }
   .tabs a:hover { color: var(--ink); background: var(--sheet-2); }
-  .chip:hover { border-color: var(--seal); border-style: solid; }
+  .planner-row .chip:hover { border-color: var(--seal); border-style: solid; }
   .planner input:hover, .planner textarea:hover { border-color: #BDB7A6; }
 }
 @media (max-width: 1240px) and (min-width: 1181px) {
