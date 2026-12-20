@@ -90,7 +90,8 @@ function variant(rule, profile) {
   const wanted = rule.any_of.map((a) => describe(rule.gene, a)).join(" or ");
   const ofGene = genomics.detected.filter((d) => d.gene === rule.gene);
   const exons = (ids) => (rule.gene === "EGFR" ? [...new Set(ids.map((id) => EXONS[id]).filter(Boolean))] : []);
-  const finding = (found, extra = {}) => ({ kind: "variant", gene: rule.gene, found: found.map((d) => d.alteration), found_detail: found.map((d) => d.detail ?? null), tested: genomics.tested_genes.includes(rule.gene), required: [...rule.any_of], exon: exons(found.map((d) => d.alteration))[0] ?? null, required_exons: exons(rule.any_of), ...extra });
+  const unconfirmed = genomics.unconfirmed_genes?.includes(rule.gene) ?? false;
+  const finding = (found, extra = {}) => ({ kind: "variant", gene: rule.gene, found: found.map((d) => d.alteration), found_detail: found.map((d) => d.detail ?? null), tested: genomics.tested_genes.includes(rule.gene), required: [...rule.any_of], exon: exons(found.map((d) => d.alteration))[0] ?? null, required_exons: exons(rule.any_of), ...(unconfirmed ? { unconfirmed } : {}), ...extra });
   if (rule.specimen && profile.facts?.specimen?.value !== rule.specimen) {
     if (!profile.facts?.specimen) return result(U, `${wanted} must be found in ${rule.specimen}; the report's specimen type is not on file`, ["genomics"], finding(ofGene));
   }
@@ -105,7 +106,7 @@ function variant(rule, profile) {
     if (rule.specimen && profile.facts?.specimen?.value !== rule.specimen) return result(U, `${wanted} found, but in ${profile.facts.specimen.value}, not ${rule.specimen}`, ["genomics"], finding(hits));
     return result(T, `${hits.map((h) => describe(h.gene, h.alteration)).join(", ")} documented`, ["genomics"], finding(hits));
   }
-  if (genomics.unconfirmed_genes?.includes(rule.gene)) return result(U, `A reported ${rule.gene} result is not confirmed, so ${wanted} not found is not a negative result`, ["genomics"], finding(ofGene, { unconfirmed: true }));
+  if (unconfirmed) return result(U, `The report's ${rule.gene} result is not confirmed, so ${wanted} not found is not a negative result`, ["genomics"], finding(ofGene));
   if (genomics.tested_genes.includes(rule.gene)) {
     const found = ofGene.map((d) => describe(d.gene, d.alteration));
     return result(F, `${rule.gene} was tested: ${found.length ? found.join(", ") : "no alteration reported"}; not ${wanted}`, ["genomics"], finding(ofGene));

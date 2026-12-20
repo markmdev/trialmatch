@@ -1,6 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { dossierText, echoModel, faults, hold, startSite, visit } from "./harness.mjs";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { dossierText, echoModel, faults, hold, importReport, startSite, visit } from "./harness.mjs";
 
 let site;
 before(async () => { site = await startSite(); });
@@ -375,17 +376,21 @@ test("Pathology + labs with only the EGFR exon 19 deletion left unconfirmed: no 
 
   const withheld = await summaryOf(vault);
   assert.ok(withheld.facts.includes("Panel") && !withheld.facts.includes("EGFR"), withheld.facts.join(" | "));
+  const panelNote = vault.locator("#facts .k-panel em");
+  assert.equal(await panelNote.innerText(), "EGFR result not confirmed");
+  assert.equal(await panelNote.isVisible(), true);
   assert.deepEqual([withheld.verdicts[A], withheld.verdicts[B]], ["borderline", "unknown"]);
   assert.notEqual(withheld.lead, "No cohort to discuss yet");
   await vault.locator(`#ledger tr[data-offer="${B}"]`).click();
   const finding = await vault.locator("#finding").innerText();
   assert.match(finding, /Needs oncologist check/);
-  assert.match(finding, /A reported EGFR result is not confirmed/);
+  assert.match(finding, /The report's EGFR result is not confirmed/);
   assert.doesNotMatch(await vault.locator("body").innerText(), EGFR_NEGATIVE);
 
   const dossier = await dossierText(s);
   assert.doesNotMatch(dossier, EGFR_NEGATIVE);
-  assert.match(dossier, /A reported EGFR result is not confirmed, so EGFR exon 19 deletion or EGFR L858R not found is not a negative result/);
+  assert.match(dossier, /The report's EGFR result is not confirmed, so EGFR exon 19 deletion or EGFR L858R not found is not a negative result/);
+  assert.match(dossier, /Panel EGFR, KRAS, ALK, ROS1, MET, RET, BRAF, ERBB2 · EGFR result not confirmed/);
   const cover = dossier.slice(0, dossier.indexOf("Appendix:"));
   const ruledOut = cover.includes("Ruled out by a documented conflict") ? cover.slice(cover.indexOf("Ruled out by a documented conflict")) : "";
   assert.doesNotMatch(ruledOut, /NCT07087223|NCT07100080/);
@@ -396,6 +401,10 @@ test("Pathology + labs with only the EGFR exon 19 deletion left unconfirmed: no 
   await vault.waitForFunction(() => document.querySelector("#case-summary").textContent.includes("17 confirmed values"));
   const every = await summaryOf(vault);
   assert.ok(every.facts.includes("EGFR"));
+  assert.equal(await panelNote.isVisible(), false);
+  const confirmed = await dossierText(s);
+  assert.match(confirmed, /Panel EGFR, KRAS, ALK, ROS1, MET, RET, BRAF, ERBB2(?! ·)/);
+  assert.doesNotMatch(confirmed, /result not confirmed/);
   assert.deepEqual([every.verdicts[A], every.verdicts[B]], ["borderline", "unknown"]);
   assert.equal(every.lead, "2 cohorts to discuss with the oncologist");
   assert.deepEqual(s.errors, []);
@@ -463,3 +472,133 @@ test("phone ledger: every screening result label ends before its row's not-check
   assert.equal(await s.overflow(), 0);
   await s.context.close();
 });
+
+const REPORT = ["SYNTHETIC TEST DOCUMENT - NOT A REAL PATIENT", "Report date: 2027-01-08", "Age: 62", "Diagnosis: Stage IV non-small cell lung cancer, adenocarcinoma", "ECOG performance status: 1", "Creatinine clearance (Cockcroft-Gault): 72 mL/min (actual body weight)", "Specimen: tissue", "Genes tested: EGFR, KRAS, ALK, ROS1, MET, RET, BRAF, ERBB2", "MET: amplification, copy number 2.8", "Treatment: osimertinib 2025-02-11 to 2026-12-19, ended for progression", "Treatment history complete: yes"];
+const FINDING = "exon 19 deletion (E746_A750del)";
+const EGFR_ROWS = {
+  "colon in its own column": { cells: [["EGFR:", 56], [FINDING, 216]], lead: "2 cohorts to discuss with the oncologist" },
+  "no delimiter": { cells: [[`EGFR ${FINDING}`, 56]], lead: "2 cohorts to discuss with the oncologist" },
+  "on a page past the page limit": { cells: [[`EGFR: ${FINDING}`, 56]], page: 13, lead: "5 cohorts to discuss with the oncologist" },
+};
+
+async function reportWith({ cells, page = 1 }) {
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const pages = Array.from({ length: page }, () => pdf.addPage([612, 792]));
+  REPORT.forEach((text, i) => pages[0].drawText(text, { x: 56, y: 740 - i * 26, size: 11, font }));
+  for (const [text, x] of cells) pages.at(-1).drawText(text, { x, y: 430, size: 11, font });
+  return Buffer.from(await pdf.save());
+}
+
+for (const [shape, row] of Object.entries(EGFR_ROWS)) {
+  test(`a generated report whose EGFR exon 19 deletion is written with ${shape}: confirming every listed value never documents an EGFR negative`, async () => {
+    const s = await visit(site);
+    const { vault } = s;
+    await importReport(s, { file: "synthetic-generated-egfr.pdf", bytes: await reportWith(row) });
+    const read = await summaryOf(vault);
+    assert.equal(read.lead, row.lead);
+    assert.notEqual(read.verdicts[A], "conflict");
+    assert.notEqual(read.verdicts[B], "conflict");
+    assert.equal(read.facts.includes("EGFR"), !row.page);
+    assert.doesNotMatch(await vault.locator("body").innerText(), EGFR_NEGATIVE);
+    const dossier = await dossierText(s);
+    assert.doesNotMatch(dossier, EGFR_NEGATIVE);
+    if (row.page) {
+      assert.match(await vault.locator("#intake-result").innerText(), /Read the first 12 of 13 pages/);
+      assert.doesNotMatch(dossier, /no alteration reported/);
+      assert.match(dossier, /The report's EGFR result is not confirmed/);
+    }
+    assert.deepEqual(s.errors, []);
+    await s.context.close();
+  });
+}
+
+test("Pathology + labs with EGFR, specimen and serum creatinine unconfirmed: the tissue-only EGFR study shows the result as not confirmed, never no alteration reported", async () => {
+  const s = await visit(site);
+  const { vault } = s;
+  await vault.evaluate(() => window.vault.libs);
+  await vault.locator('[data-sample="synthetic-pathology-tm0412.pdf"]').click();
+  await vault.waitForSelector(".intake-list");
+  await vault.click(".intake-actions .quiet");
+  for (const value of ["EGFR exon 19 deletion", "Specimen tissue", "Serum creatinine 1.9"]) await vault.locator(".intake-list li", { hasText: value }).locator("button").click();
+  await vault.locator(".intake-actions .primary", { hasText: "Screen with 14 confirmed values" }).click();
+  await vault.waitForFunction(() => window.vault.rendered.caseId === "imported");
+  const row = vault.locator("#ledger tbody tr", { hasText: "NCT03191149" });
+  await row.click();
+  assert.equal(await vault.locator("#facts .k-panel em").innerText(), "EGFR result not confirmed");
+  assert.match(await row.innerText(), /Needs oncologist check[\s\S]*EGFR: not confirmed/);
+  const finding = await vault.locator("#finding").innerText();
+  assert.match(finding, /REPORT\s+not confirmed/);
+  assert.match(finding, /specimen type is not on file/);
+  assert.doesNotMatch(await vault.locator("body").innerText(), EGFR_NEGATIVE);
+  assert.doesNotMatch(await vault.locator("#finding").innerText(), /no alteration reported/);
+  assert.doesNotMatch(await dossierText(s), EGFR_NEGATIVE);
+  assert.deepEqual(s.errors, []);
+  await s.context.close();
+});
+
+const TOLD_B = "Superseded: this offer is version biomarker-2027-01.1 (3 slots, first visit 2027-01-20). Biomarker Center B now publishes biomarker-2027-01.3, which lists this cohort with 4 slots, first visit 2027-01-22. Ask the center live before acting on this offer.";
+
+async function warned(s, told) {
+  const { vault } = s;
+  await vault.waitForSelector("#sum-superseded");
+  assert.equal(await vault.locator("#next").textContent(), "Next: NCT07087223 Phase II expansion at Thoracic Center A");
+  assert.equal(await vault.locator("#sum-superseded").innerText(), "3 superseded offers: ask the center live before acting on them");
+  assert.equal(await vault.locator("#ledger .superseded").count(), 3);
+  assert.deepEqual((await s.card("biomarker")).actions, ["superseded", "superseded", "superseded"]);
+  await vault.locator(`#ledger tr[data-offer="${B}"]`).click();
+  assert.equal(await vault.locator("#finding .v-superseded").innerText(), told);
+  const dossier = await dossierText(s);
+  const cover = dossier.slice(0, dossier.indexOf("Appendix:"));
+  assert.ok(cover.includes(told), cover);
+  assert.ok(dossier.slice(dossier.indexOf("Appendix:")).includes(told));
+  assert.ok(cover.includes("3 superseded offers: ask the center live before acting on them"), cover);
+  assert.equal(ledger("biomarker"), 0);
+  assert.deepEqual(s.errors, []);
+}
+
+test("a center that refuses in its own confirmation window because it published a newer version meanwhile: the workspace and a fresh dossier warn, as for a refusal before the preview", async () => {
+  const s = await visit(site);
+  const { page } = s;
+  const earlier = (await (await fetch(`${site.origins.trialmatch}/prepared.json`)).json()).centers.find((c) => c.id === "biomarker").records;
+  s.fault.biomarker = (route, url) => (url.pathname === "/offers/records.json" ? route.fulfill({ json: earlier, headers: { "access-control-allow-origin": "*" } }) : route.continue());
+  await s.pick(B);
+  await preview(page, B);
+  await page.waitForSelector("#request[open]");
+  assert.equal(await s.vault.locator("#next").textContent(), "Next: NCT07100080 Cohort B at Biomarker Center B");
+  delete s.fault.biomarker;
+  const popup = s.context.waitForEvent("page");
+  await page.click("#request-go");
+  const owner = await popup;
+  await owner.getByRole("button", { name: "Close", exact: true }).click();
+  await page.waitForSelector(".offer-detail .request-result");
+  assert.match(await page.locator(".offer-detail .request-result").innerText(), /Request refused[\s\S]*the site now publishes biomarker-2027-01\.3/);
+  await warned(s, TOLD_B);
+  await s.context.close();
+});
+
+const DROPPED = {
+  "no longer lists the cohort": { fault: () => faults.records((r) => { r.trials = r.trials.filter((t) => t.nct !== "NCT07100080"); }), refusal: /no longer publishes this cohort/, told: "Superseded: this offer is version biomarker-2027-01.1 (3 slots, first visit 2027-01-20). Biomarker Center B now publishes biomarker-2027-01.3, which no longer lists this cohort. Ask the center live before acting on this offer." },
+  "has withdrawn its request action": { fault: () => async (route, url) => {
+    if (url.pathname !== "/agent-manifest.json") return route.continue();
+    const response = await route.fetch();
+    const json = await response.json();
+    delete json.actions;
+    json.request_contract = { action: null, reason: "No slot requests." };
+    return route.fulfill({ response, json });
+  }, refusal: /takes no slot requests here/, told: TOLD_B },
+};
+
+for (const [what, { fault, refusal, told }] of Object.entries(DROPPED)) {
+  test(`a newer published version that ${what}: the refusal names its own reason, and the workspace and a fresh dossier still warn that the offer is superseded`, async () => {
+    const s = await visit(site);
+    s.fault.biomarker = fault();
+    await s.pick(B);
+    await preview(s.page, B);
+    await s.page.waitForSelector(".offer-detail .request-result");
+    assert.match(await s.page.locator(".offer-detail .request-result").innerText(), refusal);
+    assert.equal(await previewOpen(s.page), false);
+    await warned(s, told);
+    await s.context.close();
+  });
+}

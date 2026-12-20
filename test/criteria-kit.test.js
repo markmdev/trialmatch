@@ -115,7 +115,7 @@ test("a gene whose reported result is not confirmed is never a negative: an incl
   assert.equal(evaluateNode(rule, tested).value, "false");
   const open = evaluateNode(rule, withheld);
   assert.equal(open.value, "unknown");
-  assert.match(open.why, /A reported EGFR result is not confirmed/);
+  assert.match(open.why, /The report's EGFR result is not confirmed/);
   assert.doesNotMatch(open.why, /no alteration reported/);
   assert.equal(evaluateNode({ type: "not", child: rule }, withheld).value, "unknown");
   assert.equal(evaluateNode({ type: "variant", gene: "KRAS", any_of: ["G12C"] }, withheld).value, "false");

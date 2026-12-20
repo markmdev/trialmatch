@@ -64,3 +64,15 @@ test("what a newer published version says about an earlier offer's cohort is rea
   const dropped = { ...live, trials: live.trials.filter((t) => t.nct !== b.trial.nct) };
   assert.deepEqual(supersededBy(b, dropped), { offered: "biomarker-2027-01.1", published: "biomarker-2027-01.3", cohort: null });
 });
+
+test("an earlier version is known to be superseded from the version the center returns, whatever reason it gave for refusing", async () => {
+  const { staleness } = await import("../site/offers.js");
+  const shown = { records: snapshot("biomarker") };
+  const live = published("biomarker");
+  assert.equal(staleness(shown, snapshot("biomarker"), NOW), null);
+  assert.equal(staleness(shown, live, NOW), "superseded");
+  assert.equal(staleness(shown, { ...live, trials: live.trials.filter((t) => t.nct !== "NCT07100080") }, NOW), "superseded");
+  assert.equal(staleness(shown, { ...live, trials: live.trials.map((t) => ({ ...t, requests: "disabled" })) }, NOW), "superseded");
+  assert.equal(staleness(shown, { ...live, valid_until: "2026-11-30" }, NOW), "expired");
+  assert.equal(staleness(shown, { ...snapshot("biomarker"), valid_until: "2026-11-30" }, NOW), "expired");
+});

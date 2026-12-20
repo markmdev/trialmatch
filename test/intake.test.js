@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { dossierIntro, dossierView, intakeStop, pagesNote } from "../vault/dossier-text.js";
 import { PAGE_LIMIT, extractFacts, profileFrom, readPdf } from "../vault/intake.js";
-import { screenOffers, summarize } from "../vault/screening.js";
+import { present, screenOffers, summarize } from "../vault/screening.js";
 import { allConfirmed, demoOffers } from "./support.js";
 
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -126,8 +126,8 @@ const PATHOLOGY = [
 const EGFR_TRIALS = ["NCT07087223", "NCT07100080"];
 const EGFR_NEGATIVE = /EGFR(?: was tested)?: no alteration reported/;
 
-function screenedFrom(lines, keep) {
-  const found = extractFacts(report(...lines), "x.pdf");
+function screenedFrom(lines, keep, { pages = report(...lines), total } = {}) {
+  const found = extractFacts(pages, "x.pdf", total);
   const profile = profileFrom(found, allConfirmed(found.candidates.filter(keep)), { asOf: "2027-01-12" });
   const { offers, rulesets } = demoOffers();
   const runs = screenOffers(offers, rulesets, profile);
@@ -147,7 +147,7 @@ test("a positive EGFR finding left unconfirmed beside a confirmed panel is never
   assert.ok(egfrChecks.length >= 4);
   assert.deepEqual([...new Set(egfrChecks.map((j) => j.outcome))], ["unknown"]);
   assert.doesNotMatch(withheld.said, EGFR_NEGATIVE);
-  assert.match(withheld.said, /A reported EGFR result is not confirmed/);
+  assert.match(withheld.said, /The report's EGFR result is not confirmed/);
   assert.deepEqual(withheld.view.cover.ruledOut.filter((e) => EGFR_TRIALS.some((nct) => e.where.startsWith(nct))), []);
   assert.equal(summarize(withheld.runs).groups.discuss.filter((r) => EGFR_TRIALS.includes(r.offer.nct)).length, 2);
 });
@@ -191,5 +191,62 @@ test("one confirmed EGFR finding beside a second, unconfirmed one documents the 
   assert.deepEqual(EGFR_TRIALS.flatMap(one.verdictOf), ["unknown", "unknown"]);
   const exon20 = one.runs.find((r) => r.offer.nct === "NCT03191149").run.judged.find((j) => j.finding?.kind === "variant");
   assert.equal(exon20.outcome, "unknown");
-  assert.match(exon20.why, /A reported EGFR result is not confirmed/);
+  assert.match(exon20.why, /The report's EGFR result is not confirmed/);
+});
+
+const WITHOUT_EGFR = PATHOLOGY.filter((line) => !line.startsWith("EGFR:"));
+const withRow = (...cells) => [{ page: 1, items: [...report(...WITHOUT_EGFR)[0].items, ...cells.map(([str, x]) => ({ str, x, y: 300, w: str.length * 5 }))] }];
+
+test("an EGFR result whose colon sits in its own cell, or that has no delimiter at all, is read as the EGFR finding and never as a negative", () => {
+  for (const [name, pages] of [["colon cell", withRow(["EGFR:", 56], ["exon 19 deletion (E746_A750del)", 216])], ["no delimiter", withRow(["EGFR exon 19 deletion (E746_A750del)", 56])]]) {
+    const read = screenedFrom([], () => true, { pages });
+    assert.deepEqual(read.found.candidates.filter((c) => c.detected).map((c) => `${c.detected.gene} ${c.detected.alteration}`).sort(), ["EGFR exon19del", "MET amplification"], name);
+    assert.deepEqual(read.profile.genomics.unconfirmed_genes, [], name);
+    assert.deepEqual(EGFR_TRIALS.flatMap(read.verdictOf), ["unknown", "unknown"], name);
+    const withheld = screenedFrom([], (c) => c.detected?.gene !== "EGFR", { pages });
+    assert.deepEqual(EGFR_TRIALS.flatMap(withheld.verdictOf), ["unknown", "unknown"], name);
+    assert.doesNotMatch(withheld.said, EGFR_NEGATIVE, name);
+  }
+});
+
+test("a line that names a gene and is not read as that gene's result leaves the gene unresolved, whatever shape the line has", () => {
+  const lines = (extra) => [...WITHOUT_EGFR, extra];
+  for (const extra of ["Comment: an EGFR exon 19 deletion was identified by PCR", "EGFR exon 19 deletion reported by the referring laboratory", "Addendum EGFR see page 2", "Hemoglobin: 11.8 g/dL (EGFR pending)"]) {
+    const read = screenedFrom(lines(extra), () => true);
+    assert.deepEqual(read.profile.genomics.unconfirmed_genes, ["EGFR"], extra);
+    assert.deepEqual(EGFR_TRIALS.flatMap(read.verdictOf), ["unknown", "unknown"], extra);
+    assert.doesNotMatch(read.said, EGFR_NEGATIVE, extra);
+  }
+  for (const extra of ["Comment: met with the patient and discussed the result", "EGFR (CKD-EPI): 54 mL/min/1.73 m2"]) assert.deepEqual(screenedFrom(lines(extra), () => true).profile.genomics.unconfirmed_genes, [], extra);
+  assert.deepEqual(screenedFrom(PATHOLOGY, () => true).profile.genomics.unconfirmed_genes, []);
+});
+
+test("when pages of the PDF were not read, no gene is negative without its own confirmed not-detected line; confirmed findings stand", () => {
+  const whole = screenedFrom(WITHOUT_EGFR, () => true);
+  assert.deepEqual(EGFR_TRIALS.flatMap(whole.verdictOf), ["conflict", "conflict"]);
+
+  const cut = screenedFrom(WITHOUT_EGFR, () => true, { total: 13 });
+  assert.deepEqual(cut.found.pages, { read: 1, total: 13 });
+  assert.deepEqual(cut.profile.genomics.unconfirmed_genes, ["EGFR", "KRAS", "ALK", "ROS1", "MET", "RET", "BRAF", "ERBB2"]);
+  assert.deepEqual(cut.profile.genomics.detected.map((d) => d.gene), ["MET"]);
+  assert.deepEqual(EGFR_TRIALS.flatMap(cut.verdictOf), ["unknown", "unknown"]);
+  assert.doesNotMatch(cut.said, /no alteration reported/);
+  assert.notEqual(cut.verdictOf("NCT06248606")[0], "conflict");
+
+  const stated = screenedFrom([...WITHOUT_EGFR, "KRAS: not detected", "EGFR: exon 19 deletion (E746_A750del)"], () => true, { total: 13 });
+  assert.deepEqual(stated.profile.genomics.unconfirmed_genes, ["EGFR", "ALK", "ROS1", "MET", "RET", "BRAF", "ERBB2"]);
+  assert.deepEqual(stated.verdictOf("NCT06248606"), ["conflict"]);
+  assert.match(stated.said, /KRAS was tested: no alteration reported; not KRAS G12C/);
+  assert.match(stated.said, /EGFR exon 19 deletion documented/);
+});
+
+test("with the specimen also unconfirmed, the tissue-only EGFR check still shows the unconfirmed result, never no alteration reported", () => {
+  const read = screenedFrom(PATHOLOGY, (c) => c.detected?.gene !== "EGFR" && !c.facts?.specimen);
+  const check = read.runs.find((r) => r.offer.nct === "NCT03191149").run.judged.find((j) => j.finding?.kind === "variant");
+  assert.equal(check.outcome, "unknown");
+  assert.match(check.why, /specimen type is not on file/);
+  assert.equal(check.finding.unconfirmed, true);
+  const view = present(check);
+  assert.deepEqual([view.report.text, view.ledger.report], ["not confirmed", "EGFR: not confirmed"]);
+  assert.doesNotMatch(JSON.stringify(view), /no alteration reported/);
 });

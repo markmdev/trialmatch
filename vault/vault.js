@@ -283,8 +283,8 @@ async function intake(name, bytes, { fixture = false } = {}) {
     window.vault.intakeResults.push({ name, status: stop, candidates: 0, pages });
     return;
   }
-  const found = extractFacts(read.pages, name);
-  state.intake = { name, fixture, status: "text", pages, ...found };
+  const found = extractFacts(read.pages, name, read.pagesTotal);
+  state.intake = { name, fixture, status: "text", ...found };
   window.vault.intakeResults.push({ name, status: "text", candidates: found.candidates.length, ambiguities: found.ambiguities.length, pages });
   renderIntake(true);
 }

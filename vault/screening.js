@@ -148,7 +148,7 @@ export function present(entry) {
     const found = f.found.length ? f.found.map(alt).join(", ") : f.unconfirmed ? "not confirmed" : f.tested ? "no alteration reported" : "not tested";
     const wanted = f.required.map(alt).join(" or ");
     return {
-      report: { text: found, sub: `${f.gene} · ${f.unconfirmed ? "a reported result is not confirmed" : f.found.length ? "documented" : f.tested ? "tested" : "not on the panel"}` },
+      report: { text: found, sub: `${f.gene} · ${f.found.length ? "documented" : f.unconfirmed ? "result not confirmed" : f.tested ? "tested" : "not on the panel"}` },
       protocol: { text: wanted, sub },
       ledger: { report: f.found.length ? `${f.gene} ${found}` : `${f.gene}: ${found}`, protocol: `${f.gene} ${wanted}` },
       ruler: rulerOf(f),

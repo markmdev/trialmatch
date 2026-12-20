@@ -22,7 +22,7 @@ export function factView(profile, { imported = false } = {}) {
   if (f.bilirubin && imported) push("bilirubin", "Bilirubin", f.bilirubin.value, "mg/dL", f.bilirubin.uln ? `ULN ${f.bilirubin.uln}` : null);
   if (profile.therapies) push("history", "History complete", profile.therapies.history_complete ? "yes" : "not confirmed", "", null);
   const unconfirmed = profile.genomics?.unconfirmed_genes ?? [];
-  if (profile.genomics?.tested_genes?.length) push("panel", "Panel", profile.genomics.tested_genes.join(", "), "", unconfirmed.length ? `${unconfirmed.join(", ")} result not confirmed` : null);
+  if (profile.genomics?.tested_genes?.length) push("panel", "Panel", profile.genomics.tested_genes.join(", "), "", unconfirmed.length ? `${unconfirmed.join(", ")} result${unconfirmed.length === 1 ? "" : "s"} not confirmed` : null);
   return out;
 }
 
