@@ -105,6 +105,7 @@ function variant(rule, profile) {
     if (rule.specimen && profile.facts?.specimen?.value !== rule.specimen) return result(U, `${wanted} found, but in ${profile.facts.specimen.value}, not ${rule.specimen}`, ["genomics"], finding(hits));
     return result(T, `${hits.map((h) => describe(h.gene, h.alteration)).join(", ")} documented`, ["genomics"], finding(hits));
   }
+  if (genomics.unconfirmed_genes?.includes(rule.gene)) return result(U, `A reported ${rule.gene} result is not confirmed, so ${wanted} not found is not a negative result`, ["genomics"], finding(ofGene, { unconfirmed: true }));
   if (genomics.tested_genes.includes(rule.gene)) {
     const found = ofGene.map((d) => describe(d.gene, d.alteration));
     return result(F, `${rule.gene} was tested: ${found.length ? found.join(", ") : "no alteration reported"}; not ${wanted}`, ["genomics"], finding(ofGene));

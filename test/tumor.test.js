@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { compileRecord, screen, tumorCheck } from "../criteria-kit/index.js";
 import { CASES } from "../vault/cases.js";
 import { extractFacts, profileFrom } from "../vault/intake.js";
-import { frozen, readJson } from "./support.js";
+import { allConfirmed, frozen, readJson } from "./support.js";
 
 const slice = readJson("test/fixtures/tumor-slice.json");
 const NSCLC = { tumor: slice.against };
@@ -26,7 +26,8 @@ test("tumor type: NeoCARD's breast-only record still conflicts with TM-0412, and
 });
 
 const report = (...rows) => [{ page: 1, items: rows.map((str, i) => ({ str, x: 56, y: 700 - i * 26, w: 300 })) }];
-const tumorFrom = (...rows) => profileFrom(extractFacts(report(...rows), "x.pdf").candidates, { asOf: "2026-12-02" }).tumor;
+const profileOf = (found) => profileFrom(found, allConfirmed(found.candidates), { asOf: "2026-12-02" });
+const tumorFrom = (...rows) => profileOf(extractFacts(report(...rows), "x.pdf")).tumor;
 
 test("PDF intake: a single clear diagnosis sets the tumor type", () => {
   assert.deepEqual(tumorFrom("Diagnosis: Stage IV non-small cell lung cancer, adenocarcinoma"), { site: "lung", histology: "nsclc", label: "NSCLC" });
@@ -47,7 +48,7 @@ test("PDF intake: ambiguous or multiple diagnoses set no tumor type, so no tumor
     assert.ok(!extracted.candidates.some((c) => c.tumor), rows.join(" / "));
     assert.ok(!extracted.ambiguities.some((a) => a.options.some((o) => o.tumor)), rows.join(" / "));
     assert.equal(extracted.unread.length, rows.length, rows.join(" / "));
-    const profile = profileFrom(extracted.candidates, { asOf: "2026-12-02" });
+    const profile = profileOf(extracted);
     assert.equal(tumorCheck({ nct: "NCT00000001", conditions: ["Breast Cancer"] }, profile), null, rows.join(" / "));
   }
 });

@@ -4,7 +4,7 @@ import { CASES } from "./cases.js";
 import { extractFacts, profileFrom, readPdf } from "./intake.js";
 import { SAMPLES } from "./samples.js";
 import { caseTag, dossierView, factView, intakeStop, pagesNote } from "./dossier-text.js";
-import { LABELS, SECTION, SUPPORT, checksRun, leadOf, present, quoted, retestNote, screenOffers, summarize } from "./screening.js";
+import { LABELS, SECTION, SUPPORT, checksRun, leadOf, present, quoted, retestNote, screenOffers, summarize, supersededNote } from "./screening.js";
 
 const PLANNER = "TRIALMATCH_ORIGIN";
 const SVG = "http://www.w3.org/2000/svg";
@@ -51,7 +51,7 @@ function renderCase(profile, selected) {
   const used = usedFact(lead);
   const conflict = ["conflict", "borderline"].includes(selected?.run?.verdict);
   $("facts").replaceChildren(...(profile ? factView(profile, { imported: state.caseId === "imported" }) : []).map((f) => {
-    const li = el("li", { className: `fact k-${f.key}${f.key === used ? ` used${conflict ? " is-conflict" : ""}` : ""}`, title: `Source: ${f.source}` },
+    const li = el("li", { className: `fact k-${f.key}${f.key === used ? ` used${conflict ? " is-conflict" : ""}` : ""}${f.key === "panel" && f.detail ? " has-note" : ""}`, title: `Source: ${f.source}` },
       el("span", { className: "lab", textContent: f.label }),
       el("b", {}, f.value, f.unit ? el("small", { textContent: f.unit }) : null),
       el("em", { textContent: f.detail ?? " " }));
@@ -66,6 +66,7 @@ function summaryView(s) {
   const next = s.next ? el("button", { className: "next", id: "next", type: "button", textContent: `Next: ${s.next.offer.nct} ${s.next.offer.cohort.label.split(" · ")[0]} at ${s.next.offer.center.name}` }) : null;
   if (next) next.onclick = () => select(s.next.offer.offer_id, true);
   box.append(el("div", { className: "sum-row" }, el("ul", { className: "counts", id: "counts" }, ...s.counts.map((c) => el("li", { textContent: c }))), next));
+  if (s.superseded) box.append(el("p", { className: "sum-superseded", id: "sum-superseded", textContent: s.superseded }));
   return box;
 }
 
@@ -117,6 +118,7 @@ function findingView({ offer, run }, open) {
   box.append(
     el("div", { className: "f-head" }, verdictMark(verdict), el("span", { className: "f-ref", textContent: `Dispatch ${pad(offer.n)} · ${offer.center.name} · ${offer.cohort.label}${offer.cohort.status === "open" ? "" : ` · ${SITE_STATUS[offer.cohort.status]}`}` })),
     el("h3", { className: "f-title" }, el("span", { className: "nct", textContent: offer.nct }), offer.short));
+  if (offer.superseded) box.append(el("p", { className: "f-note v-superseded", role: "note", textContent: supersededNote(offer) }));
   if (!run) return box;
   const lead = leadOf(run);
   if (!lead) {
@@ -173,13 +175,13 @@ function ledgerRows(s) {
     const row = el("tr", { tabIndex: 0, className: [firstConflict ? "first-conflict" : "", firstClosed ? "first-closed" : "", `verdict-${verdict}`].filter(Boolean).join(" ") },
       el("td", { className: "num", textContent: pad(offer.n) }),
       el("td", { className: "w-verdict" }, verdictMark(verdict)),
-      el("td", { className: "study" }, el("span", { className: "nct", textContent: offer.nct }), offer.short.split(" · ")[0], offer.cohort.status === "open" ? null : el("span", { className: "site", textContent: SITE_STATUS[offer.cohort.status] })),
+      el("td", { className: "study" }, el("span", { className: "nct", textContent: offer.nct }), offer.short.split(" · ")[0], offer.cohort.status === "open" ? null : el("span", { className: "site", textContent: SITE_STATUS[offer.cohort.status] }), offer.superseded ? el("span", { className: "superseded", textContent: "Superseded offer" }) : null),
       el("td", { className: `w-r${run?.conflicts.length ? " r-conflict" : ""}`, textContent: view?.ledger.report ?? "" }),
       el("td", { className: "w-p", textContent: view?.ledger.protocol ?? "" }),
       el("td", { className: `w-n${run && checksRun(run) === 1 ? " thin" : ""}`, textContent: run ? checksRun(run) : "" }),
       el("td", { className: "w-u", textContent: run ? run.unchecked.length : "" }));
     row.dataset.offer = offer.offer_id;
-    row.setAttribute("aria-label", `Show finding ${pad(offer.n)}: ${offer.nct} ${offer.short.split(" · ")[0]}, ${offer.center.name}, ${offer.cohort.status === "open" ? LABELS[verdict] : SITE_STATUS[offer.cohort.status]}`);
+    row.setAttribute("aria-label", `Show finding ${pad(offer.n)}: ${offer.nct} ${offer.short.split(" · ")[0]}, ${offer.center.name}, ${offer.cohort.status === "open" ? LABELS[verdict] : SITE_STATUS[offer.cohort.status]}${offer.superseded ? ", superseded offer" : ""}`);
     row.setAttribute("aria-controls", "finding");
     row.setAttribute("aria-selected", String(offer.offer_id === state.selected));
     row.onclick = () => select(offer.offer_id, matchMedia("(max-width: 699px)").matches);
@@ -227,14 +229,18 @@ function select(offerId, scroll = false) {
   if (scroll) view.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
-const OFFER_KEYS = ["n", "offer_id", "center", "nct", "short", "title", "cohort", "registry_version", "requestable"];
+const OFFER_KEYS = ["n", "offer_id", "center", "nct", "short", "title", "cohort", "registry_version", "requestable", "superseded"];
+const STATUSES = ["open", "paused", "closed", "expired"];
+const validCohortNow = (c) => c === null || (STATUSES.includes(c?.status) && Number.isInteger(c.slots_open) && typeof c.first_visit === "string");
+const validSuperseded = (s) => s === undefined || (typeof s?.offered === "string" && typeof s.published === "string" && validCohortNow(s.cohort));
 function validOffer(o) {
   if (!o || typeof o !== "object") return false;
   if (Object.keys(o).some((k) => !OFFER_KEYS.includes(k))) return false;
   if (!Number.isInteger(o.n) || o.n < 1 || o.n > 999) return false;
   if (!/^NCT\d{8}$/.test(o.nct) || typeof o.offer_id !== "string" || typeof o.short !== "string") return false;
+  if (!validSuperseded(o.superseded)) return false;
   const c = o.cohort;
-  return c && ["open", "paused", "closed", "expired"].includes(c.status) && Number.isInteger(c.slots_open) && typeof c.label === "string" && typeof o.center?.name === "string";
+  return c && STATUSES.includes(c.status) && Number.isInteger(c.slots_open) && typeof c.label === "string" && typeof o.center?.name === "string";
 }
 
 window.addEventListener("message", (event) => {
@@ -332,7 +338,7 @@ function renderIntake(fresh = false) {
   const use = el("button", { className: "btn primary", type: "button", textContent: `${stale ? "Update screening with" : "Screen with"} ${n} confirmed value${n === 1 ? "" : "s"}`, disabled: !n && !stale });
   use.onclick = () => {
     const pages = pagesNote(x.pages) ? ` · first ${x.pages.read} of ${x.pages.total} pages read` : "";
-    state.imported = { ...profileFrom([...state.confirmed.values()], { asOf: new Date().toISOString().slice(0, 10) }), id: "imported", label: "Imported report", summary: `Imported from ${x.name} · ${n} confirmed value${n === 1 ? "" : "s"}${pages}`, source: x.name, fixture: x.fixture, pages: x.pages };
+    state.imported = { ...profileFrom(x, state.confirmed, { asOf: new Date().toISOString().slice(0, 10) }), id: "imported", label: "Imported report", summary: `Imported from ${x.name} · ${n} confirmed value${n === 1 ? "" : "s"}${pages}`, source: x.name, fixture: x.fixture, pages: x.pages };
     state.caseId = "imported";
     state.applied = new Map(state.confirmed);
     $("case-select").querySelector("option[value=imported]").disabled = false;

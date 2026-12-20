@@ -1,5 +1,5 @@
 import { ALTERATION_LABELS } from "../criteria-kit/variants.js";
-import { SECTION, leadOf, present, retestNote, summarize, unitText } from "./screening.js";
+import { SECTION, leadOf, present, retestNote, summarize, supersededNote, unitText } from "./screening.js";
 
 const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", "ckd-epi-2021": "CKD-EPI 2021" };
 
@@ -21,7 +21,8 @@ export function factView(profile, { imported = false } = {}) {
   if (f.hemoglobin) push("hemoglobin", "Hb", f.hemoglobin.value, "g/dL", null);
   if (f.bilirubin && imported) push("bilirubin", "Bilirubin", f.bilirubin.value, "mg/dL", f.bilirubin.uln ? `ULN ${f.bilirubin.uln}` : null);
   if (profile.therapies) push("history", "History complete", profile.therapies.history_complete ? "yes" : "not confirmed", "", null);
-  if (profile.genomics?.tested_genes?.length) push("panel", "Panel", profile.genomics.tested_genes.join(", "), "", null);
+  const unconfirmed = profile.genomics?.unconfirmed_genes ?? [];
+  if (profile.genomics?.tested_genes?.length) push("panel", "Panel", profile.genomics.tested_genes.join(", "), "", unconfirmed.length ? `${unconfirmed.join(", ")} result not confirmed` : null);
   return out;
 }
 
@@ -90,14 +91,15 @@ export function dossierView({ profile, runs, generatedAt, receipt }) {
     records: receipt ? `Center records: ${receipt}` : null,
     headline: s.breakdown ? `${s.lead} (${s.breakdown})` : s.lead,
     counts: s.counts,
+    superseded: s.superseded,
     screened: s.screenedText,
-    discuss: s.groups.discuss.map((r) => ({ where: where(r), verdict: r.run.verdict, label: r.run.label, reason: discussReason(r.run) })),
-    ruledOut: s.groups.conflict.map((r) => ({ where: where(r), reason: hardest(r.run) })),
-    notOpen: s.groups.notOpen.map((r) => ({ where: where(r), verdict: r.run.verdict, label: `${STATUS[r.offer.cohort.status]} · ${r.run.label}`, reason: r.run.conflicts.length ? hardest(r.run) : discussReason(r.run) })),
+    discuss: s.groups.discuss.map((r) => ({ where: where(r), verdict: r.run.verdict, label: r.run.label, reason: discussReason(r.run), superseded: supersededNote(r.offer) })),
+    ruledOut: s.groups.conflict.map((r) => ({ where: where(r), reason: hardest(r.run), superseded: supersededNote(r.offer) })),
+    notOpen: s.groups.notOpen.map((r) => ({ where: where(r), verdict: r.run.verdict, label: `${STATUS[r.offer.cohort.status]} · ${r.run.label}`, reason: r.run.conflicts.length ? hardest(r.run) : discussReason(r.run), superseded: supersededNote(r.offer) })),
     notScreened: s.groups.pending.map((r) => ({ where: where(r), reason: `${STATUS[r.offer.cohort.status]} · no compiled rules for this study were on file at export` })),
   };
   const screenings = s.ordered.filter((r) => r.run).map(({ offer, run }) => ({
-    nct: offer.nct, title: offer.short, center: offer.center.name, cohort: offer.cohort.label, status: offer.cohort.status, slots: offer.cohort.slots_open, version: run.version_date,
+    nct: offer.nct, title: offer.short, center: offer.center.name, cohort: offer.cohort.label, status: offer.cohort.status, slots: offer.cohort.slots_open, version: run.version_date, superseded: supersededNote(offer),
     verdict: run.verdict, label: run.label, conflicts: run.conflicts, clears: run.clears, unknowns: run.unknowns,
     unchecked: run.unchecked.map((u) => ({ ...u, section: SECTION[u.section] ?? SECTION.unknown })),
   }));

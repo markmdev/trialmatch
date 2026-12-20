@@ -356,3 +356,110 @@ test("phone first screen: the prepared receipt keeps its year on one line and th
   assert.equal(await s.overflow(), 0);
   await s.context.close();
 });
+
+const EGFR_NEGATIVE = /EGFR(?: was tested)?: no alteration reported/;
+const summaryOf = (vault) => vault.evaluate(() => ({ ...window.vault.rendered, lead: document.querySelector("#sum-lead").firstChild.textContent, counts: [...document.querySelectorAll("#counts li")].map((n) => n.textContent), facts: [...document.querySelectorAll("#facts .fact .lab")].map((n) => n.textContent) }));
+
+test("Pathology + labs with only the EGFR exon 19 deletion left unconfirmed: no documented EGFR negative on the page or in the physician dossier", async () => {
+  const s = await visit(site);
+  const { vault } = s;
+  await vault.evaluate(() => window.vault.libs);
+  await vault.locator('[data-sample="synthetic-pathology-tm0412.pdf"]').click();
+  await vault.waitForSelector(".intake-list");
+  await vault.click(".intake-actions .quiet");
+  const egfr = vault.locator(".intake-list li", { hasText: "EGFR exon 19 deletion" });
+  await egfr.locator("button").click();
+  assert.equal(await egfr.locator("button").getAttribute("aria-pressed"), "false");
+  await vault.locator(".intake-actions .primary", { hasText: "Screen with 16 confirmed values" }).click();
+  await vault.waitForFunction(() => window.vault.rendered.caseId === "imported");
+
+  const withheld = await summaryOf(vault);
+  assert.ok(withheld.facts.includes("Panel") && !withheld.facts.includes("EGFR"), withheld.facts.join(" | "));
+  assert.deepEqual([withheld.verdicts[A], withheld.verdicts[B]], ["borderline", "unknown"]);
+  assert.notEqual(withheld.lead, "No cohort to discuss yet");
+  await vault.locator(`#ledger tr[data-offer="${B}"]`).click();
+  const finding = await vault.locator("#finding").innerText();
+  assert.match(finding, /Needs oncologist check/);
+  assert.match(finding, /A reported EGFR result is not confirmed/);
+  assert.doesNotMatch(await vault.locator("body").innerText(), EGFR_NEGATIVE);
+
+  const dossier = await dossierText(s);
+  assert.doesNotMatch(dossier, EGFR_NEGATIVE);
+  assert.match(dossier, /A reported EGFR result is not confirmed, so EGFR exon 19 deletion or EGFR L858R not found is not a negative result/);
+  const cover = dossier.slice(0, dossier.indexOf("Appendix:"));
+  const ruledOut = cover.includes("Ruled out by a documented conflict") ? cover.slice(cover.indexOf("Ruled out by a documented conflict")) : "";
+  assert.doesNotMatch(ruledOut, /NCT07087223|NCT07100080/);
+  assert.match(cover.slice(0, cover.length - ruledOut.length), /NCT07087223[\s\S]*NCT07100080|NCT07100080[\s\S]*NCT07087223/);
+
+  await egfr.locator("button").click();
+  await vault.locator(".intake-actions .primary", { hasText: "Update screening with 17 confirmed values" }).click();
+  await vault.waitForFunction(() => document.querySelector("#case-summary").textContent.includes("17 confirmed values"));
+  const every = await summaryOf(vault);
+  assert.ok(every.facts.includes("EGFR"));
+  assert.deepEqual([every.verdicts[A], every.verdicts[B]], ["borderline", "unknown"]);
+  assert.equal(every.lead, "2 cohorts to discuss with the oncologist");
+  assert.deepEqual(s.errors, []);
+  await s.context.close();
+});
+
+for (const view of ["desktop", "phone"]) {
+  test(`${view}: an offer the center refused as superseded stops being the workspace's next step and is marked in a fresh dossier`, async () => {
+    const s = await visit(site, { view });
+    const { page, vault } = s;
+    const next = () => vault.locator("#next").textContent();
+    assert.equal(await next(), "Next: NCT07100080 Cohort B at Biomarker Center B");
+    assert.doesNotMatch(await dossierText(s), /[Ss]uperseded/);
+
+    await s.pick(B);
+    await preview(page, B);
+    await page.waitForSelector(".offer-detail .request-result");
+    assert.match(await page.locator(".offer-detail .request-result").innerText(), /This offer is version biomarker-2027-01\.1; Biomarker Center B now publishes biomarker-2027-01\.3/);
+    await vault.waitForFunction((b) => window.vault.rendered.next !== b, B);
+
+    const told = "Superseded: this offer is version biomarker-2027-01.1 (3 slots, first visit 2027-01-20). Biomarker Center B now publishes biomarker-2027-01.3, which lists this cohort with 4 slots, first visit 2027-01-22. Ask the center live before acting on this offer.";
+    assert.equal(await next(), "Next: NCT07087223 Phase II expansion at Thoracic Center A");
+    assert.equal(await vault.locator("#sum-superseded").innerText(), "3 superseded offers: ask the center live before acting on them");
+    assert.equal(await vault.locator("#next").evaluate((b) => b.getBoundingClientRect().right <= document.querySelector("#summary").getBoundingClientRect().right + 1), true);
+    const rows = await vault.locator("#ledger tbody tr").evaluateAll((trs) => trs.map((tr) => ({ offer: tr.dataset.offer, superseded: tr.querySelector(".superseded")?.textContent ?? null, cut: Boolean(tr.querySelector(".superseded")) && tr.querySelector(".superseded").scrollWidth > tr.querySelector("td.study").clientWidth, label: tr.getAttribute("aria-label") })));
+    assert.deepEqual(rows.filter((r) => r.superseded).map((r) => [r.offer.split(":")[0], r.superseded, r.cut]), Array(3).fill(["biomarker", "Superseded offer", false]));
+    assert.match(rows.find((r) => r.offer === B).label, /superseded/);
+    assert.ok(rows.findIndex((r) => r.offer === A) < rows.findIndex((r) => r.offer === B), "the superseded cohort is listed after the current one");
+    await vault.locator(`#ledger tr[data-offer="${B}"]`).click();
+    assert.equal(await vault.locator("#finding .v-superseded").innerText(), told);
+    assert.equal(await s.overflow(), 0);
+
+    const dossier = await dossierText(s);
+    const cover = dossier.slice(0, dossier.indexOf("Appendix:"));
+    assert.ok(cover.includes(told), cover);
+    assert.ok(dossier.slice(dossier.indexOf("Appendix:")).includes(told));
+    assert.ok(cover.includes("3 superseded offers: ask the center live before acting on them"), cover);
+
+    if (view === "desktop") {
+      await s.useKey();
+      await s.askLive(["biomarker"]);
+      await vault.waitForFunction(() => !document.querySelector("#ledger .superseded"));
+      assert.equal(await next(), "Next: NCT07100080 Cohort B at Biomarker Center B");
+      assert.doesNotMatch(await dossierText(s), /[Ss]uperseded/);
+    }
+    assert.equal(ledger("biomarker"), 0);
+    assert.deepEqual(s.errors, []);
+    await s.context.close();
+  });
+}
+
+test("phone ledger: every screening result label ends before its row's not-checked count and is never cut", async () => {
+  const s = await visit(site, { view: "phone" });
+  const rows = await s.vault.locator("#ledger tbody tr").evaluateAll((trs) => trs.map((tr) => {
+    const cell = tr.querySelector("td.w-verdict");
+    const words = document.createRange();
+    words.selectNodeContents(tr.querySelector(".verdict"));
+    const right = Math.max(...[...words.getClientRects()].map((r) => r.right));
+    const count = tr.querySelector("td.w-u");
+    const left = count.getBoundingClientRect().left + parseFloat(getComputedStyle(count).paddingLeft);
+    return { label: tr.querySelector(".verdict").textContent, gap: Math.round(left - right), cut: cell.scrollWidth > cell.clientWidth };
+  }));
+  assert.ok(rows.some((r) => r.label === "Borderline lab — re-test could clear"));
+  for (const r of rows) assert.ok(r.gap >= 6 && !r.cut, `${r.label}: ${r.gap} px before the count${r.cut ? ", cut" : ""}`);
+  assert.equal(await s.overflow(), 0);
+  await s.context.close();
+});

@@ -56,17 +56,28 @@ export function leadOf(run) {
 
 export const checksRun = (run) => run.conflicts.length + run.unknowns.length + run.clears.length;
 
+export function supersededNote(offer) {
+  const s = offer.superseded;
+  if (!s) return null;
+  const was = offer.cohort.status === "open" ? `${plural(offer.cohort.slots_open, "slot")}, first visit ${offer.cohort.first_visit}` : offer.cohort.status;
+  const now = !s.cohort ? "no longer lists this cohort" : s.cohort.status === "open" ? `lists this cohort with ${plural(s.cohort.slots_open, "slot")}, first visit ${s.cohort.first_visit}` : `lists this cohort as ${s.cohort.status}`;
+  return `Superseded: this offer is version ${s.offered} (${was}). ${offer.center.name} now publishes ${s.published}, which ${now}. Ask the center live before acting on this offer.`;
+}
+
 const DISCUSS_ORDER = { unknown: 0, clear: 0, borderline: 1 };
+const currentFirst = (a, b) => Boolean(a.offer.superseded) - Boolean(b.offer.superseded);
 const groupOf = ({ offer, run }) => (!run ? "pending" : offer.cohort.status !== "open" ? "notOpen" : run.verdict === "conflict" ? "conflict" : "discuss");
 
 export function summarize(runs) {
   const byN = [...runs].sort((a, b) => a.offer.n - b.offer.n);
   const groups = { discuss: [], conflict: [], notOpen: [], pending: [] };
   for (const r of byN) groups[groupOf(r)].push(r);
-  groups.discuss.sort((a, b) => DISCUSS_ORDER[a.run.verdict] - DISCUSS_ORDER[b.run.verdict]);
+  groups.discuss.sort((a, b) => currentFirst(a, b) || DISCUSS_ORDER[a.run.verdict] - DISCUSS_ORDER[b.run.verdict]);
   const { discuss, conflict, notOpen, pending } = groups;
   const ordered = [...discuss, ...conflict, ...notOpen, ...pending];
   const screened = runs.length - pending.length;
+  const stale = runs.filter((r) => r.offer.superseded).length;
+  const superseded = stale ? `${plural(stale, "superseded offer")}: ask the center live before acting on ${stale === 1 ? "it" : "them"}` : null;
   const retests = discuss.filter((r) => r.run.verdict === "borderline").length;
   const lead = discuss.length ? `${plural(discuss.length, "cohort")} to discuss with the oncologist` : runs.length ? "No cohort to discuss yet" : "Waiting for center offers…";
   const breakdown = [discuss.length - retests && plural(discuss.length - retests, "open check"), retests && plural(retests, "borderline lab re-test")].filter(Boolean).join(" · ");
@@ -78,8 +89,11 @@ export function summarize(runs) {
     screenedText,
   ].filter(Boolean) : [];
   const drawn = (verdict) => (r) => r.offer.cohort.status === "open" && r.run?.verdict === verdict && rulerOf(leadOf(r.run)?.finding);
-  const hero = byN.find(drawn("borderline")) ?? byN.find(drawn("conflict")) ?? byN.find((r) => r.run?.verdict === "conflict") ?? ordered[0] ?? null;
-  return { ordered, groups, retests, conflicts: conflict.length, notOpen: notOpen.length, screened, total: runs.length, next: discuss[0] ?? null, hero, lead, breakdown, counts, screenedText };
+  const heroes = [...byN].sort(currentFirst);
+  const hero = heroes.find(drawn("borderline")) ?? heroes.find(drawn("conflict")) ?? heroes.find((r) => r.run?.verdict === "conflict") ?? ordered[0] ?? null;
+  // WHY: the next step is a cohort the navigator can act on; a superseded offer needs its center asked first.
+  const next = discuss.find((r) => !r.offer.superseded) ?? null;
+  return { ordered, groups, retests, conflicts: conflict.length, notOpen: notOpen.length, screened, total: runs.length, next, hero, lead, breakdown, counts, screenedText, superseded };
 }
 
 function niceCeil(x) {
@@ -131,10 +145,10 @@ export function present(entry) {
     };
   }
   if (f.kind === "variant") {
-    const found = f.found.length ? f.found.map(alt).join(", ") : f.tested ? "no alteration reported" : "not tested";
+    const found = f.found.length ? f.found.map(alt).join(", ") : f.unconfirmed ? "not confirmed" : f.tested ? "no alteration reported" : "not tested";
     const wanted = f.required.map(alt).join(" or ");
     return {
-      report: { text: found, sub: `${f.gene} · ${f.found.length ? "documented" : f.tested ? "tested" : "not on the panel"}` },
+      report: { text: found, sub: `${f.gene} · ${f.unconfirmed ? "a reported result is not confirmed" : f.found.length ? "documented" : f.tested ? "tested" : "not on the panel"}` },
       protocol: { text: wanted, sub },
       ledger: { report: f.found.length ? `${f.gene} ${found}` : `${f.gene}: ${found}`, protocol: `${f.gene} ${wanted}` },
       ruler: rulerOf(f),

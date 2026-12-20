@@ -103,3 +103,61 @@ test("the dossier carries the summary's own screened-of-total line, whatever rul
     assert.ok(view.cover.counts.includes(view.cover.screened));
   }
 });
+
+const B = "biomarker:NCT07100080:cohort-b";
+const NEWER = { offered: "biomarker-2027-01.1", published: "biomarker-2027-01.3", cohort: { status: "open", slots_open: 4, first_visit: "2027-01-22" } };
+
+async function wholeText(view) {
+  const task = pdfjs.getDocument({ data: await buildDossier(view, pdfLib), isEvalSupported: false, verbosity: 0 });
+  const doc = await task.promise;
+  const pages = [];
+  for (let i = 1; i <= doc.numPages; i += 1) pages.push((await (await doc.getPage(i)).getTextContent()).items.map((item) => item.str).join(" "));
+  await task.destroy();
+  return pages.join("\n").replace(/\s+/g, " ");
+}
+
+function withSuperseded(profile, superseded) {
+  const { offers, rulesets } = demoOffers();
+  return screenOffers(offers.map((o) => (o.center.id === "biomarker" ? { ...o, superseded: superseded(o) } : o)), rulesets, profile);
+}
+
+test("a superseded offer is never the summary's next step while a current cohort is left to discuss, and the summary counts it", () => {
+  const profile = CASES["TM-0412"];
+  const before = summarize(screened(profile));
+  assert.equal(before.next.offer.offer_id, B);
+
+  const s = summarize(withSuperseded(profile, () => NEWER));
+  assert.equal(s.next.offer.offer_id, "thoracic:NCT07087223:phase-ii");
+  assert.ok(!s.next.offer.superseded);
+  assert.equal(s.groups.discuss.at(-1).offer.offer_id, B);
+  assert.deepEqual(ids([...s.groups.discuss, ...s.groups.conflict, ...s.groups.notOpen, ...s.groups.pending]), ids(screened(profile)));
+  assert.equal(before.superseded, null);
+  assert.equal(s.superseded, "3 superseded offers: ask the center live before acting on them");
+  assert.deepEqual(s.counts, before.counts);
+  assert.ok(!s.hero.offer.superseded);
+
+  const onlyStale = summarize(withSuperseded(profile, () => NEWER).filter((r) => r.offer.center.id === "biomarker"));
+  assert.equal(onlyStale.groups.discuss.length, 1);
+  assert.equal(onlyStale.next, null);
+});
+
+test("the dossier marks a superseded offer on the cover and in the appendix with what the center now publishes", async () => {
+  const profile = CASES["TM-0412"];
+  const fresh = await wholeText(dossierView({ profile, runs: screened(profile), generatedAt: "2027-01-12T10:00:00Z", receipt: "Prepared receipt" }));
+  assert.doesNotMatch(fresh, /[Ss]uperseded/);
+
+  const gone = { offered: "biomarker-2027-01.1", published: "biomarker-2027-01.3", cohort: null };
+  const paused = { ...gone, cohort: { status: "paused", slots_open: 0, first_visit: "none" } };
+  const runs = withSuperseded(profile, (o) => (o.offer_id === B ? NEWER : o.nct === "NCT03191149" ? gone : paused));
+  const view = dossierView({ profile, runs, generatedAt: "2027-01-12T10:00:00Z", receipt: "Prepared receipt" });
+  const text = await wholeText(view);
+  const cover = text.slice(0, text.indexOf("Appendix:"));
+  const appendix = text.slice(text.indexOf("Appendix:"));
+  const told = "Superseded: this offer is version biomarker-2027-01.1 (3 slots, first visit 2027-01-20). Biomarker Center B now publishes biomarker-2027-01.3, which lists this cohort with 4 slots, first visit 2027-01-22. Ask the center live before acting on this offer.";
+  assert.ok(cover.includes(told), cover);
+  assert.ok(appendix.includes(told), appendix);
+  assert.ok(cover.includes("3 superseded offers: ask the center live before acting on them"), cover);
+  assert.ok(text.includes("Biomarker Center B now publishes biomarker-2027-01.3, which no longer lists this cohort."), text);
+  assert.ok(text.includes("Biomarker Center B now publishes biomarker-2027-01.3, which lists this cohort as paused."), text);
+  assert.equal(text.split("Superseded: this offer is version").length - 1, 6);
+});

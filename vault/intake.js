@@ -101,6 +101,7 @@ export function extractFacts(pages, file) {
   const lines = linesOf(pages);
   const readings = [];
   const unread = [];
+  const unreadGenes = new Set();
   let reportDate = null;
   for (const line of lines) {
     let label;
@@ -129,13 +130,16 @@ export function extractFacts(pages, file) {
       continue;
     }
     if (options.length === 1) readings.push({ id: `${file}:${line.page}:${Math.round(line.y)}`, label, options: [{ ...options[0], source }], source });
-    else if (!/^(patient|synthetic)/i.test(label)) unread.push(line);
+    else if (!/^(patient|synthetic)/i.test(label)) {
+      unread.push(line);
+      if (gene) unreadGenes.add(gene);
+    }
   }
   const { candidates, ambiguities } = foldReadings(file, readings);
   const diagnoses = candidates.filter((c) => c.tumor);
   const mixed = new Set(diagnoses.map((c) => `${c.tumor.site}:${c.tumor.histology}`)).size > 1;
   if (mixed) unread.push(...diagnoses.map((c) => c.source));
-  return { candidates: mixed ? candidates.filter((c) => !c.tumor) : candidates, ambiguities, unread: unread.map((l) => l.text), reportDate };
+  return { candidates: mixed ? candidates.filter((c) => !c.tumor) : candidates, ambiguities, unread: unread.map((l) => l.text), unreadGenes: [...unreadGenes], reportDate };
 }
 
 const fieldOf = (option) => (option.facts ? Object.keys(option.facts)[0] : option.history_complete !== undefined ? "history_complete" : null);
@@ -174,9 +178,17 @@ function foldReadings(file, readings) {
   return { candidates, ambiguities };
 }
 
-export function profileFrom(confirmed, { asOf }) {
-  const profile = { label: "Imported report (confirmed facts only)", as_of: asOf, facts: {}, genomics: { tested_genes: [], detected: [] }, therapies: { history_complete: false, items: [] } };
-  for (const c of confirmed) {
+const geneOf = (option) => option.detected?.gene ?? option.negative ?? null;
+
+// WHY: a gene result the report states but the navigator has not confirmed is unknown, never "tested, nothing found".
+function unconfirmedGenes(found, confirmed) {
+  const open = [...found.candidates.filter((c) => !confirmed.has(c.id)), ...found.ambiguities.filter((a) => !confirmed.has(a.id)).flatMap((a) => a.options)];
+  return [...new Set([...open.map(geneOf), ...found.unreadGenes].filter(Boolean))];
+}
+
+export function profileFrom(found, confirmed, { asOf }) {
+  const profile = { label: "Imported report (confirmed facts only)", as_of: asOf, facts: {}, genomics: { tested_genes: [], detected: [], unconfirmed_genes: unconfirmedGenes(found, confirmed) }, therapies: { history_complete: false, items: [] } };
+  for (const c of confirmed.values()) {
     if (c.facts) Object.assign(profile.facts, c.facts);
     if (c.tested) profile.genomics.tested_genes = [...new Set([...profile.genomics.tested_genes, ...c.tested])];
     if (c.negative) profile.genomics.tested_genes = [...new Set([...profile.genomics.tested_genes, c.negative])];

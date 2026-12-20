@@ -64,6 +64,11 @@ export function slotRequestPlan(offer, center, live, now = new Date()) {
   }
 }
 
+export function supersededBy(offer, records) {
+  const cohort = records.trials.find((t) => t.nct === offer.trial.nct)?.cohorts.find((c) => c.cohort_id === offer.cohort.cohort_id);
+  return { offered: offer.offer_version, published: records.records_version, cohort: cohort ? { status: cohort.status, slots_open: cohort.slots_open, first_visit: cohort.first_visit } : null };
+}
+
 const NOT_OPEN = { paused: "This cohort is paused at this site, so it takes no slot request.", closed: "This cohort is closed at this site, so it takes no slot request." };
 
 export function offerAction(offer, { records, superseded = null, registryStatus = null, now = new Date() }) {

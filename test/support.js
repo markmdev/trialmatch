@@ -27,6 +27,8 @@ export function merge(base, patch) {
   return out;
 }
 
+export const allConfirmed = (candidates) => new Map(candidates.map((c) => [c.id, c]));
+
 export function demoOffers() {
   const data = prepared(readJson("origins.example.json"));
   const rulesets = new Map(data.rulesets.map((r) => [r.nct, r]));

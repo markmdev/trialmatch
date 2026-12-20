@@ -54,3 +54,13 @@ test("a live answer that matches the prepared receipt reports no change, and a c
   const removed = liveChanges(before, before.slice(1));
   assert.deepEqual(removed.map((c) => [c.offer_id, c.removed]), [[before[0].offer_id, true]]);
 });
+
+test("what a newer published version says about an earlier offer's cohort is read from that version, cohort by cohort", async () => {
+  const { supersededBy } = await import("../site/offers.js");
+  const live = published("biomarker");
+  const [b, ...rest] = offersFrom(snapshot("biomarker"), NOW);
+  assert.deepEqual(supersededBy(b, live), { offered: "biomarker-2027-01.1", published: "biomarker-2027-01.3", cohort: { status: "open", slots_open: 4, first_visit: "2027-01-22" } });
+  for (const offer of rest) assert.deepEqual(supersededBy(offer, live).cohort, { status: offer.cohort.status, slots_open: offer.cohort.slots_open, first_visit: offer.cohort.first_visit });
+  const dropped = { ...live, trials: live.trials.filter((t) => t.nct !== b.trial.nct) };
+  assert.deepEqual(supersededBy(b, dropped), { offered: "biomarker-2027-01.1", published: "biomarker-2027-01.3", cohort: null });
+});
