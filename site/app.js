@@ -2,10 +2,10 @@ import { Engine } from "../runtime/engine.js";
 import { OtariConnect } from "../runtime/otari-connect.js";
 import { PUBLIC_BRIEF, asFailure, askCenter, failureText, forgetCenter, host, openCenter, splitLink } from "./centers.js";
 import { fullDate } from "./dates.js";
-import { finishConnect, forgetKey, keepKey, tabKey } from "./key.js";
+import { finishConnect, forgetKey, keepKey, startConnect, tabKey } from "./key.js";
 import { FIELDS, NOT_SENT, requestArgs, requestSlot } from "./request.js";
 import { readStudy, rulesetFromStudy } from "./rules.js";
-import { liveChanges, offerAction, offersFrom, receiptLabel, resultApplies, slotRequestPlan, unchangedText } from "./offers.js";
+import { liveChanges, liveTally, offerAction, offersFrom, receiptLabel, resultApplies, slotRequestPlan, unchangedText } from "./offers.js";
 import { createSeam } from "./seam.js";
 import { clearJudge, judgeRouter, judgeSession, judgeStatus } from "./judge.js";
 import { EnterKey } from "../runtime/enter-key.js";
@@ -91,7 +91,7 @@ function postVault() {
   const offers = [...state.centers.values()].filter((c) => c.shown).flatMap((c) => c.offers.map(vaultOffer));
   const needed = new Set(offers.map((o) => o.nct));
   const rulesets = [...state.rulesets.values()].filter((r) => needed.has(r.nct));
-  const payload = { type: "trialmatch-public/v1", rulesets, offers, receipt: { label: receiptLabel([...state.centers.values()], state.prepared?.published ?? "") } };
+  const payload = { type: "trialmatch-public/v1", rulesets, offers, receipt: { label: receiptLabel([...state.centers.values()], state.asked, state.prepared?.published ?? "") } };
   // WHY: a sandboxed frame has an opaque origin, so "*" is the only target that reaches it; the payload is public.
   vault().postMessage(payload, "*");
   seam.post(payload);
@@ -176,14 +176,13 @@ const receiptsFor = (offerId) => state.receipts.filter((r) => r.about.offer_id =
 function resultBlock(result) {
   const { about } = result;
   const { tone, headline } = RESULT[result.status];
-  const center = state.centers.get(about.center);
-  const own = Boolean(center) && ours(center);
+  const { own } = about;
   const body = result.status === "received"
     ? `${result.message} Receipt ${result.receipt_id}.`
     : result.status === "unknown" ? `${result.message} It was not sent again. Look up the receipt in the center's window or on its site before trying again.` : result.message;
   const next = result.status === "received" ? el("p", { className: "next-steps", textContent: own
     ? "TrialMatch operates this test center. It only recorded the request in its ledger: nobody is contacted, no slot is held and no clinical visit is booked."
-    : `TrialMatch does not operate ${center ? host(center.origin) : "this center"} and cannot say what it does with the request. The statement above is its own.` }) : null;
+    : `TrialMatch does not operate ${host(about.origin)} and cannot say what it does with the request. The statement above is its own.` }) : null;
   const sent = SENT.has(result.status) ? el("p", { className: "mono sent-for", textContent: `${about.offer_version} · ${about.slot_id}` }) : null;
   return el("div", { className: `request-result tone-${tone}`, role: "status" }, el("strong", { textContent: `${result.status === "received" && own ? "Simulated receipt recorded" : headline} · ${about.nct} ${about.label}` }), el("p", { textContent: body }), sent, next);
 }
@@ -271,7 +270,7 @@ function centerCard(center) {
     card.append(el("div", { className: "slip-retry" }, retry, el("span", { className: "act-note", textContent: state.liveBusy ? "Retry is ready as soon as the current ask finishes" : `Sends the same public request to ${host(center.origin)} · nothing from the report` })));
   }
   if (center.status === "remembered") {
-    const load = el("button", { className: "btn quiet", type: "button", textContent: `Load ${host(center.origin)}` });
+    const load = el("button", { className: "btn quiet", type: "button", disabled: Boolean(center.loading), textContent: `Load ${host(center.origin)}` });
     load.dataset.focusKey = `load:${center.id}`;
     load.onclick = () => reloadCenter(center);
     const drop = el("button", { className: "link", type: "button", textContent: "Remove" });
@@ -299,8 +298,8 @@ function renderCenters() {
   const note = state.mode === "prepared"
     ? "Prepared receipt from the centers' published records. Select an offer for its details, or ask live to have each center's own agent answer."
     : state.mode === "running" ? "Each center's own agent is answering the public request. Offers are checked against the center's published records here."
-    : all.some((c) => c.status === "unavailable") ? "Every offer shown was checked against its center's published records. A center that did not answer says why on its card."
-    : "Each center's own agent answered. Every proposal was checked against the center's published records before it was shown.";
+    : liveTally(all, state.asked).down.length ? "Every offer shown was checked against its center's published records. A center that did not answer says why on its card."
+    : "Each center you asked answered through its own agent. Every proposal was checked against the center's published records before it was shown.";
   $("run-note").textContent = state.notice ?? note;
   $("run-note").hidden = false;
 }
@@ -360,15 +359,17 @@ function reveal(prepared) {
     setCenter(c.id, { ...center, shown: false, status: "waiting", statusText: "Prepared" });
   }
   renderCenters();
-  for (const { c, delay } of order) {
+  return Promise.all(order.map(({ c, delay }) => new Promise((resolve) => {
     setTimeout(() => {
-      if (state.centers.get(c.id)?.status !== "waiting") return;
-      setCenter(c.id, centerFromRecords({ ...c, source: "prepared" }));
-      renderCenters();
-      renderRegistry();
-      postVault();
+      if (state.centers.get(c.id)?.status === "waiting") {
+        setCenter(c.id, centerFromRecords({ ...c, source: "prepared" }));
+        renderCenters();
+        renderRegistry();
+        postVault();
+      }
+      resolve();
     }, delay);
-  }
+  })));
 }
 
 function addedCenters() {
@@ -383,15 +384,20 @@ function rememberedCenter(link) {
   return { id: `remembered-${origin}`, link, origin, network, records: null, manifest: null, source: "added", offers: [], shown: false, status: "remembered", statusText: "Not contacted", reason: `You added ${host(origin)} earlier in this tab. It has not been contacted since this page loaded.`, superseded: null };
 }
 
-async function addCenter(link) {
-  let center;
+async function readCenter(link) {
   try {
-    center = await openCenter(link);
+    return { center: await openCenter(link) };
   } catch (error) {
-    return { added: false, said: `Not added. ${failureText(asFailure(error), linkHost(link))}` };
+    return { problem: failureText(asFailure(error), linkHost(link)) };
   }
-  const listed = [...state.centers.values()].find((c) => c.origin === center.origin);
+}
+
+function listCenter(center) {
+  const all = [...state.centers.values()];
+  const listed = all.find((c) => c.origin === center.origin);
   if (listed?.records) return { added: false, said: `${host(center.origin)} is already in the list.` };
+  const sameId = all.find((c) => c.records?.center.id === center.records.center.id);
+  if (sameId) return { added: false, said: `${host(center.origin)} publishes center ID “${center.records.center.id}”, which ${host(sameId.origin)} already uses in this list. It was not added, because two centers with one ID cannot be told apart.` };
   if (listed) state.centers.delete(listed.id);
   const id = `added-${center.records.center.id}`;
   setCenter(id, { ...centerFromRecords({ id, link: center.link, records: center.records, manifest: center.manifest, source: "added" }), shown: false, status: "added", statusText: "Added · not asked", reason: `${host(center.origin)} describes itself as “${center.records.center.label}”. TrialMatch does not run it. Ask centers live to get its cohorts from its own agent.` });
@@ -400,12 +406,20 @@ async function addCenter(link) {
   return { added: true, said: `Added ${center.records.center.name} from ${host(center.origin)}. Its manifest and offer contract checked out.` };
 }
 
+async function addCenter(link) {
+  const read = await readCenter(link);
+  return read.center ? listCenter(read.center) : { added: false, said: `Not added. ${read.problem}` };
+}
+
 async function reloadCenter(center) {
-  setCenter(center.id, { ...center, statusText: "Loading…" });
+  const loading = { ...center, loading: true, statusText: "Loading…", reason: `Reading what ${host(center.origin)} publishes now.` };
+  setCenter(center.id, loading);
   renderCenters();
-  const outcome = await addCenter(center.link);
+  const read = await readCenter(center.link);
+  if (state.centers.get(center.id) !== loading) return;
+  const outcome = read.center ? listCenter(read.center) : { added: false, said: read.problem };
   if (outcome.added) return;
-  setCenter(center.id, { ...center, reason: outcome.said });
+  setCenter(center.id, { ...center, statusText: read.center ? "Not loaded" : "Load failed", reason: outcome.said });
   renderCenters();
 }
 
@@ -640,7 +654,7 @@ function startPlanner() {
     if (waiting) askLive(waiting.ids);
     else engineFor(kept.setup).catch((error) => { $("planner-note").textContent = plannerProblem(error); });
   };
-  $("planner-connect").onclick = () => OtariConnect.connect((said) => { $("planner-key-note").textContent = said; });
+  $("planner-connect").onclick = () => startConnect((said) => { $("planner-key-note").textContent = said; }, state.awaitingKey);
   $("planner-forget").onclick = forget;
   $("planner-form").onsubmit = (event) => {
     event.preventDefault();
@@ -764,9 +778,7 @@ const askLive = (ids = null) => runAsk(ids, { consent: true });
 const retryCenter = (id) => runAsk([id], { consent: false });
 
 function renderLive() {
-  const asked = [...state.centers.values()].filter((c) => state.asked.has(c.id));
-  const answered = asked.filter((c) => c.source === "live" && c.status !== "unavailable");
-  const down = asked.filter((c) => c.status === "unavailable");
+  const { asked, answered, down } = liveTally([...state.centers.values()], state.asked);
   const updates = answered.flatMap((center) => (center.updates ?? []).map((update) => ({ center, update })));
   const took = `${(state.lastAskMs / 1000).toFixed(1)} s`;
   setMode(answered.length ? "live" : "prepared", answered.length ? `Live · ${answered.length}/${asked.length} centers · ${took}${updates.length ? ` · ${updates.length} update${updates.length === 1 ? "" : "s"}` : ""}` : "No live answer");
@@ -834,7 +846,7 @@ async function startRequest(centerId, offerId) {
     renderCenters();
     return;
   }
-  const about = { center: centerId, offer_id: offer.offer_id, offer_version: offer.offer_version, slot_id: offer.slot_id, nct: offer.trial.nct, label: offer.cohort.label };
+  const about = { center: centerId, origin: center.origin, own: ours(center), offer_id: offer.offer_id, offer_version: offer.offer_version, slot_id: offer.slot_id, nct: offer.trial.nct, label: offer.cohort.label };
   const entry = { offer_id: offer.offer_id, at: new Date().toISOString() };
   log.requests.push(entry);
   const check = { offerId, centerId, phase: "checking" };
@@ -927,15 +939,20 @@ async function start() {
   renderKey();
   renderJudge();
   const connected = await finishConnect();
-  if (connected) state.notice = connected.message;
+  if (connected) {
+    state.notice = connected.message;
+    renderKey();
+  }
   const prepared = await loadPrepared();
   setMode("prepared", "Prepared receipt");
-  reveal(prepared);
+  const revealed = reveal(prepared);
   for (const link of addedCenters()) {
     const remembered = rememberedCenter(link);
     setCenter(remembered.id, remembered);
   }
   renderCenters();
+  const waiting = connected?.waitingAsk;
+  if (waiting && (!waiting.ids || waiting.ids.every((id) => state.centers.get(id)?.records))) revealed.then(() => askLive(waiting.ids));
   await readRegistry([...new Set(prepared.centers.flatMap((c) => c.records.trials.map((t) => t.nct)))]);
 }
 

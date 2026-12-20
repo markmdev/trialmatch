@@ -273,7 +273,7 @@ async function intake(name, bytes, { fixture = false } = {}) {
   state.applied = null;
   if (stop) {
     state.intake = { name, status: stop };
-    panel.replaceChildren(el("p", { className: "intake-stop", textContent: intakeStop(stop, read.reason) }), pagesWarning(pages));
+    panel.replaceChildren(el("p", { className: "intake-stop", textContent: intakeStop(stop, read.reason, pages) }), pagesWarning(pages));
     window.vault.intakeResults.push({ name, status: stop, candidates: 0, pages });
     return;
   }
@@ -292,7 +292,8 @@ function tick() {
   return svg("svg", { viewBox: "0 0 12 12", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "aria-hidden": "true" }, svg("path", { d: "M2 6.5l2.8 2.8L10 3.5" }));
 }
 
-const confirmedKey = () => [...state.confirmed].map(([id, value]) => `${id}=${value.display}`).sort().join("|");
+const sameChoices = (a, b) => a.size === b.size && [...a].every(([id, option]) => b.get(id) === option);
+const choicesPending = () => state.applied !== null && !sameChoices(state.applied, state.confirmed);
 
 function renderIntake(fresh = false) {
   const x = state.intake;
@@ -327,13 +328,13 @@ function renderIntake(fresh = false) {
   const confirmAll = el("button", { className: "btn quiet", type: "button", textContent: "Confirm all listed values" });
   confirmAll.onclick = () => { for (const c of x.candidates) state.confirmed.set(c.id, c); renderIntake(); };
   const n = state.confirmed.size;
-  const stale = state.applied !== null && state.applied !== confirmedKey();
-  const use = el("button", { className: "btn primary", type: "button", textContent: `${stale ? "Update screening with" : "Screen with"} ${n} confirmed value${n === 1 ? "" : "s"}`, disabled: !n });
+  const stale = choicesPending();
+  const use = el("button", { className: "btn primary", type: "button", textContent: `${stale ? "Update screening with" : "Screen with"} ${n} confirmed value${n === 1 ? "" : "s"}`, disabled: !n && !stale });
   use.onclick = () => {
     const pages = pagesNote(x.pages) ? ` · first ${x.pages.read} of ${x.pages.total} pages read` : "";
     state.imported = { ...profileFrom([...state.confirmed.values()], { asOf: new Date().toISOString().slice(0, 10) }), id: "imported", label: "Imported report", summary: `Imported from ${x.name} · ${n} confirmed value${n === 1 ? "" : "s"}${pages}`, source: x.name, fixture: x.fixture, pages: x.pages };
     state.caseId = "imported";
-    state.applied = confirmedKey();
+    state.applied = new Map(state.confirmed);
     $("case-select").querySelector("option[value=imported]").disabled = false;
     render();
     renderIntake();
@@ -363,7 +364,9 @@ async function exportDossier() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  $("export-note").textContent = `Dossier saved to this device · ${plural(screenings.length, "offer")} · nothing uploaded`;
+  const behind = state.caseId === "imported" && choicesPending();
+  $("export-note").classList.toggle("behind", behind);
+  $("export-note").textContent = `Dossier saved to this device · ${view.cover.screened} · nothing uploaded${behind ? " · it uses the values confirmed earlier, not your latest choices" : ""}`;
 }
 
 $("case-select").addEventListener("change", (e) => { state.caseId = e.target.value; render(); });

@@ -92,3 +92,14 @@ test("the Screening summary and the exported dossier agree on every group and ev
     assert.match(cover, new RegExp(`Not screened[^.]*rules[\\s\\S]*${MISSING}`));
   }
 });
+
+test("the dossier carries the summary's own screened-of-total line, whatever rules are missing", () => {
+  const all = demoOffers().offers.map((o) => o.nct);
+  for (const [without, expected] of [[[], "10 offers screened here"], [[MISSING], "9 of 10 offers screened here"], [["NCT06109558"], "8 of 10 offers screened here"], [all, "0 of 10 offers screened here"]]) {
+    const runs = screened(CASES["TM-0412"], { without });
+    const view = dossierView({ profile: CASES["TM-0412"], runs, generatedAt: "2026-12-20T13:00:00Z" });
+    assert.equal(view.cover.screened, expected);
+    assert.equal(view.cover.screened, summarize(runs).screenedText);
+    assert.ok(view.cover.counts.includes(view.cover.screened));
+  }
+});

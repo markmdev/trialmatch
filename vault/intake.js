@@ -141,6 +141,12 @@ export function extractFacts(pages, file) {
 const fieldOf = (option) => (option.facts ? Object.keys(option.facts)[0] : option.history_complete !== undefined ? "history_complete" : null);
 const valueOf = (option) => JSON.stringify(option.facts ?? option.history_complete);
 
+function toldApart(option, field, options) {
+  if (options.filter((o) => o.display === option.display).length === 1) return option;
+  const date = option.facts[field].date;
+  return { ...option, display: `${option.display}, ${date ?? `undated, p${option.source.page}`}` };
+}
+
 function foldReadings(file, readings) {
   const fields = new Map();
   for (const reading of readings) {
@@ -162,7 +168,7 @@ function foldReadings(file, readings) {
     folded.add(field);
     const same = fields.get(field);
     const distinct = same.flatMap((r) => r.options).filter((o, i, all) => all.findIndex((x) => valueOf(x) === valueOf(o)) === i);
-    if (distinct.length > 1) ambiguities.push({ id: `${file}:${field}`, label, options: distinct, sources: same.map((r) => r.source) });
+    if (distinct.length > 1) ambiguities.push({ id: `${file}:${field}`, label, options: distinct.map((o) => toldApart(o, field, distinct)), sources: same.map((r) => r.source) });
     else candidates.push({ id, label, ...distinct[0] });
   }
   return { candidates, ambiguities };

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { dossierIntro, pagesNote } from "../vault/dossier-text.js";
+import { dossierIntro, intakeStop, pagesNote } from "../vault/dossier-text.js";
 import { PAGE_LIMIT, extractFacts, profileFrom, readPdf } from "../vault/intake.js";
 
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -90,4 +90,27 @@ test("a value repeated identically is offered once, and list-valued fields stay 
   assert.equal(found.candidates.filter((c) => c.facts?.age).length, 1);
   assert.equal(found.candidates.filter((c) => c.detected).length, 2);
   assert.equal(found.candidates.filter((c) => c.therapy).length, 2);
+});
+
+test("two readings that differ only by date are told apart on the choice itself, and an undated one names its page", () => {
+  const dated = extractFacts(twoPages(["Report date: 2026-11-18", "Serum creatinine: 1.9 mg/dL"], ["Report date: 2027-01-08", "Serum creatinine: 1.9 mg/dL"]), "x.pdf");
+  assert.equal(dated.ambiguities.length, 1);
+  assert.deepEqual(dated.ambiguities[0].options.map((o) => o.display), ["Serum creatinine 1.9 mg/dL (no reference range), 2026-11-18", "Serum creatinine 1.9 mg/dL (no reference range), 2027-01-08"]);
+  assert.deepEqual(dated.ambiguities[0].options.map((o) => o.facts.creatinine.date), ["2026-11-18", "2027-01-08"]);
+
+  const undated = extractFacts(twoPages(["Platelets: 210 x10^9/L"], ["Report date: 2027-01-08", "Platelets: 210 x10^9/L"]), "x.pdf");
+  assert.deepEqual(undated.ambiguities[0].options.map((o) => o.display), ["Platelets 210 ×10⁹/L, undated, p1", "Platelets 210 ×10⁹/L, 2027-01-08"]);
+
+  const different = extractFacts(twoPages(["Report date: 2026-11-18", "Serum creatinine: 1.9 mg/dL"], ["Report date: 2027-01-08", "Serum creatinine: 1.4 mg/dL"]), "x.pdf");
+  assert.deepEqual(different.ambiguities[0].options.map((o) => o.display), ["Serum creatinine 1.9 mg/dL (no reference range)", "Serum creatinine 1.4 mg/dL (no reference range)"]);
+});
+
+test("a truncated PDF with no text on the pages read claims only those pages, never the whole file", async () => {
+  const read = await readPdf(await pdfOf([...Array.from({ length: PAGE_LIMIT }, () => []), ["Age: 57"]]), pdfjs);
+  assert.equal(read.textItems, 0);
+  const pages = { read: read.pages.length, total: read.pagesTotal };
+  const message = intakeStop("no-text", undefined, pages);
+  assert.match(message, new RegExp(`^No text layer found in the first ${PAGE_LIMIT} pages`));
+  assert.doesNotMatch(message, /This PDF has no text layer/);
+  assert.match(intakeStop("no-text", undefined, { read: 3, total: 3 }), /^This PDF has no text layer \(a scan or photo\)/);
 });
