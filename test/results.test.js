@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resultsData } from "../benchmark/bundle.js";
 import { runHybrid } from "../benchmark/hybrid.js";
 import { caught, figures, rates, scoreRows, share } from "../benchmark/metrics.js";
+import { plannerBundle } from "../scripts/bundles.js";
 import { readJson } from "./support.js";
 
 const BANNED = /\bbooked\b|ELIGIBLE|VERIFIED MATCH|HIPAA compliant|Not a Medical Device|appointment confirmed/i;
@@ -67,4 +68,18 @@ test("shared style.css scopes planner sample chips so status chips on /results a
   const css = readFileSync(new URL("../site/style.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /(^|[\n{,]\s*)\.chip(?=[\s:.,{])/);
   assert.match(css, /\.planner-row \.chip\s*\{/);
+});
+
+test("the public bundle ships only the benchmark modules the results page loads, and every first-party module it ships resolves its imports", () => {
+  const files = plannerBundle(readJson("origins.example.json"));
+  const shipped = [...files.keys()].filter((path) => path.startsWith("public/benchmark/")).sort();
+  assert.deepEqual(shipped, ["hybrid.js", "metrics.js", "protocol.js", "seeded.js"].map((name) => `public/benchmark/${name}`));
+  const own = [...files].filter(([path]) => /^public\/(site|benchmark|vault|criteria-kit|bridge|publisher)\/.+\.js$/.test(path));
+  assert.ok(own.length > 30);
+  for (const [path, body] of own) {
+    for (const [, spec] of String(body).matchAll(/(?:from|import\()\s*"(\.{1,2}\/[^"]+)"/g)) {
+      const target = new URL(spec, `file:///${path}`).pathname.slice(1);
+      assert.ok(files.has(target), `${path} imports ${spec}, which the bundle does not ship`);
+    }
+  }
 });

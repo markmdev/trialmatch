@@ -47,7 +47,6 @@ a { color: var(--seal); text-underline-offset: 3px; text-decoration-color: rgba(
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #6FD3A4; }
 .btn.quiet { background: var(--sheet); color: var(--seal); border-color: var(--rule); height: 30px; padding: 0 11px; font-size: 12.5px; }
-.btn.wide { width: 100%; }
 .notice { margin: 0; padding: 6px 20px 7px; border-top: 1px solid var(--rule-2); font-size: 12.5px; color: var(--ink-2); }
 .notice b { font-weight: 600; color: var(--ink); }
 .judge { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--seal); font-weight: 600; }
@@ -117,6 +116,7 @@ a { color: var(--seal); text-underline-offset: 3px; text-decoration-color: rgba(
 .slip-head strong { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
 .tag { display: inline-block; padding: 3px 6px 2px; border: 1px solid #D9C48F; border-radius: 2px; background: var(--ochre-bg); color: var(--ochre); font: 600 10px/1.2 var(--sans); font-stretch: 78%; letter-spacing: 0.07em; text-transform: uppercase; white-space: nowrap; }
 .slip-head .tag { margin-left: 6px; vertical-align: 1px; }
+.tag.added { border-color: var(--rule); background: var(--sheet-2); color: var(--ink-2); }
 .slip-state { font-size: 12px; font-weight: 600; color: var(--ink-3); white-space: nowrap; transition: color 200ms ease; }
 .slip[data-state="asking"] .slip-state { color: var(--seal); }
 .slip[data-state="live"] .slip-state { color: var(--green); }
@@ -129,6 +129,7 @@ a { color: var(--seal); text-underline-offset: 3px; text-decoration-color: rgba(
 .slip-reason { margin: 0; padding: 8px 14px; font-size: 12.5px; color: var(--ink-2); border-bottom: 1px solid var(--rule-2); }
 .slip[data-state="unavailable"] .slip-reason { border-bottom: 0; padding-bottom: 4px; color: var(--ink); }
 .slip-retry { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 14px 12px; }
+.slip-retry .link { padding: 0; border: 0; background: none; font: 500 12.5px var(--sans); color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .act-note { font-size: 12px; color: var(--ink-3); }
 .offers { margin: 0; padding: 0; list-style: none; }
 .offer { border-bottom: 1px solid var(--rule-2); }
@@ -192,8 +193,6 @@ a { color: var(--seal); text-underline-offset: 3px; text-decoration-color: rgba(
 .registry th { padding: 0 6px 5px 0; text-align: left; border-bottom: 1px solid var(--ink); }
 .registry td { padding: 6px 6px 6px 0; border-bottom: 1px solid var(--rule-2); font-size: 12.5px; color: var(--ink-2); }
 .registry td a { text-decoration: none; }
-.sweep { margin-top: 12px; }
-.sweep-table { margin-top: 10px; }
 .planner { position: relative; margin-top: 22px; padding: 14px 14px 12px; background: var(--sheet); border: 1px solid var(--rule); border-top: 3px solid var(--seal); border-radius: 4px; box-shadow: 0 10px 20px -18px rgba(22,24,26,0.35); }
 .planner h2 { margin: 0; }
 .planner .link { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--seal); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(20,35,58,0.35); }
@@ -268,10 +267,6 @@ dialog.sheet::backdrop { background: rgba(20,35,58,0.38); }
 .not-sent li::before { content: ""; width: 9px; height: 2px; flex: none; background: var(--ink-3); transform: translateY(-3px); }
 .sheet-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--rule); background: var(--sheet-2); border-radius: 0 0 6px 6px; }
 .sheet-actions .btn.quiet { height: 34px; }
-.key-form { display: grid; gap: 6px; margin-top: 14px; }
-.key-form input { height: 34px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 3px; background: var(--sheet); font: 400 12.5px var(--mono); }
-.key-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-.key-actions .btn.quiet { height: 34px; }
 
 @media (hover: hover) and (pointer: fine) {
   .btn:hover:not(:disabled) { background: #1D3252; }
@@ -303,7 +298,6 @@ dialog.sheet::backdrop { background: rgba(20,35,58,0.38); }
 @media (max-width: 860px) {
   .top { padding: 0 12px; height: 56px; }
   .top .mode { display: none; }
-  #forget { position: absolute; right: 6px; top: 56px; z-index: 1; height: 34px; min-height: 34px; padding: 0 8px; border: 0; background: transparent; box-shadow: none; font-size: 12.5px; color: var(--ink-2); }
   .brand { gap: 10px; }
   .tabs { position: absolute; left: 0; right: 0; top: 56px; height: 34px; padding: 0 6px; border-left: 0; border-top: 1px solid var(--rule-2); background: var(--sheet); overflow-x: auto; scrollbar-width: none; }
   .tabs a { height: 34px; font-size: 13px; }

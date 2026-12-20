@@ -22,8 +22,8 @@ try {
   const page = await context.newPage();
   await page.goto(`${o.trialmatch}/`);
   await (await vaultFrame(page)).waitForSelector('.finding[data-verdict="borderline"]');
-  await allowAll(page);
   await enterKey(page, "otk_stub_local_proof_key_not_real");
+  await allowAll(page);
   await page.waitForFunction(() => window.trialmatch.log.runs.length === 1);
   const centers = await page.evaluate(() => [...document.querySelectorAll(".slip")].map((c) => ({ id: c.dataset.center, state: c.querySelector(".slip-state").textContent, reason: c.querySelector(".slip-reason")?.textContent ?? null, offers_shown: c.querySelectorAll(".offer").length })));
   const vaultOffers = await (await vaultFrame(page)).evaluate(() => Object.keys(window.vault.rendered.verdicts));

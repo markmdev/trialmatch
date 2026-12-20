@@ -1,21 +1,34 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { receiptLabel, resultApplies, unchangedText } from "../site/offers.js";
+import { liveTally, receiptLabel, resultApplies, unchangedText } from "../site/offers.js";
 
 const AT = Date.parse("2027-01-12T10:00:00Z");
-const center = (source, shown, status = shown ? (source === "live" ? "live" : "prepared") : "unavailable") => ({ source, shown, status, at: AT });
+const center = (id, source, shown, status = shown ? (source === "live" ? "live" : "prepared") : "unavailable") => ({ id, source, shown, status, at: AT });
 const PUBLISHED = "2026-12-02";
+const NONE = new Set();
 
 test("the private receipt is labelled from the offers actually shown", () => {
-  assert.equal(receiptLabel([center("prepared", true), center("prepared", true), center("prepared", true)], PUBLISHED), "Prepared receipt · published 2 Dec 2026 · no agent called");
-  assert.match(receiptLabel([center("prepared", true), center("live", true), center("prepared", true)], PUBLISHED), /^Live · 1 of 3 centers answered · \d{2}:\d{2}$/);
-  assert.match(receiptLabel([center("live", true), center("live", false), center("prepared", true)], PUBLISHED), /^Live · 1 of 3 centers answered · 1 unavailable · \d{2}:\d{2}$/);
+  assert.equal(receiptLabel([center("a", "prepared", true), center("b", "prepared", true), center("c", "prepared", true)], NONE, PUBLISHED), "Prepared receipt · published 2 Dec 2026 · no agent called");
+  assert.match(receiptLabel([center("a", "prepared", true), center("b", "live", true), center("c", "prepared", true)], new Set(["b"]), PUBLISHED), /^Live · 1 of 3 centers answered · \d{2}:\d{2}$/);
+  assert.match(receiptLabel([center("a", "live", true), center("b", "live", false), center("c", "prepared", true)], new Set(["a", "b"]), PUBLISHED), /^Live · 1 of 3 centers answered · 1 unavailable · \d{2}:\d{2}$/);
 });
 
 test("a center whose live answer is gone no longer counts as live on the private receipt", () => {
-  const label = receiptLabel([center("prepared", true), center("live", false), center("prepared", true)], PUBLISHED);
+  const label = receiptLabel([center("a", "prepared", true), center("b", "live", false), center("c", "prepared", true)], new Set(["b"]), PUBLISHED);
   assert.doesNotMatch(label, /Live/);
   assert.equal(label, "Prepared receipt · published 2 Dec 2026 · no live answer");
+});
+
+test("a center that was never asked and shows no offers is not counted on the private receipt or in the live summary", () => {
+  const asked = new Set(["a", "b", "c"]);
+  const remembered = { id: "remembered-https://node.example", source: "added", shown: false, status: "remembered", records: null };
+  const addedNotAsked = { id: "added-node", source: "added", shown: false, status: "added", records: {} };
+  const centers = [center("a", "live", true), center("b", "live", true), center("c", "live", true), remembered, addedNotAsked];
+  assert.match(receiptLabel(centers, asked, PUBLISHED), /^Live · 3 of 3 centers answered · \d{2}:\d{2}$/);
+  const tally = liveTally(centers, asked);
+  assert.deepEqual([tally.asked.length, tally.answered.length, tally.down.length], [3, 3, 0]);
+  const partial = liveTally([center("a", "live", true), center("b", "live", false), remembered], new Set(["a", "b"]));
+  assert.deepEqual([partial.asked.length, partial.answered.length, partial.down.length], [2, 1, 1]);
 });
 
 test("the no-change line names what the answer was compared with", () => {

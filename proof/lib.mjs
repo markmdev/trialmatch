@@ -92,9 +92,9 @@ export async function allowAll(page) {
 }
 
 export async function enterKey(page, key) {
-  await page.waitForSelector("#key[open]");
-  await page.fill("#key-input", key);
-  await page.click("#key-form button[type=submit]");
+  await page.locator('[data-agent-check="key"]').fill(key);
+  await page.locator('[data-agent-check="key-save"]').click();
+  await page.waitForSelector("#planner-setup:not([hidden])");
 }
 
 export function readKeychainKey(execFileSync) {

@@ -28,9 +28,17 @@ export function factView(profile, { imported = false } = {}) {
 
 const EXPORT_ASK = "Ask the lab or records team for a text-based PDF export (most lab portals and EHRs can save one) and drop that here.";
 
-export const intakeStop = (kind, reason) => kind === "no-text"
-  ? `This PDF has no text layer (a scan or photo), so nothing was filled in. ${EXPORT_ASK}`
-  : `${reason} Nothing was filled in. ${EXPORT_ASK}`;
+export function intakeStop(kind, reason, pages) {
+  if (kind !== "no-text") return `${reason} Nothing was filled in. ${EXPORT_ASK}`;
+  const scope = pages && pages.total > pages.read ? `No text layer found in the first ${pages.read} pages (scans or photos)` : "This PDF has no text layer (a scan or photo)";
+  return `${scope}, so nothing was filled in. ${EXPORT_ASK}`;
+}
+
+export function pagesNote({ read, total }) {
+  if (total <= read) return null;
+  const rest = total - read === 1 ? `Page ${total} was` : `Pages ${read + 1}-${total} were`;
+  return `Read the first ${read} of ${total} pages. ${rest} not parsed, so nothing on ${total - read === 1 ? "it" : "them"} is used.`;
+}
 
 const synthetic = (profile) => profile.id !== "imported" || profile.fixture === true;
 
@@ -42,7 +50,8 @@ export function dossierIntro(profile, generatedAt) {
   return [
     profile.fixture ? `Imported synthetic sample - SYNTHETIC, not a patient. ${made}` : `Imported report. Values were read from a PDF in this browser and confirmed by the person who exported this dossier. ${made}`,
     `Source file name, as chosen on that device: ${profile.source}. Rename the file before sharing if its name identifies a person.`,
-  ];
+    profile.pages && pagesNote(profile.pages),
+  ].filter(Boolean);
 }
 
 export function dossierFacts(profile) {
@@ -73,18 +82,21 @@ function hardest(run) {
 const where = ({ offer }) => `${offer.nct} ${offer.short.split(" · ")[0]} · ${offer.center.name} · ${offer.cohort.label}`;
 
 export function dossierView({ profile, runs, generatedAt, receipt }) {
-  const s = summarize(runs.filter((r) => r.run));
+  const s = summarize(runs);
   const dated = reportDate(profile);
   const cover = {
     banner: "Simulated center availability. Not a real referral or appointment.",
     dates: [`Screened ${generatedAt.slice(0, 10)}`, profile.as_of && `case as of ${profile.as_of}`, dated && `report values dated ${dated}`].filter(Boolean).join(" · "),
     records: receipt ? `Center records: ${receipt}` : null,
     headline: s.breakdown ? `${s.lead} (${s.breakdown})` : s.lead,
-    discuss: s.ordered.slice(0, s.discuss).map((r) => ({ where: where(r), verdict: r.run.verdict, label: r.run.label, reason: discussReason(r.run) })),
-    ruledOut: s.ordered.filter((r) => r.offer.cohort.status === "open" && r.run.verdict === "conflict").map((r) => ({ where: where(r), reason: hardest(r.run) })),
-    notOpen: s.ordered.filter((r) => r.offer.cohort.status !== "open").map((r) => ({ where: where(r), verdict: r.run.verdict, label: `${STATUS[r.offer.cohort.status]} · ${r.run.label}`, reason: r.run.conflicts.length ? hardest(r.run) : discussReason(r.run) })),
+    counts: s.counts,
+    screened: s.screenedText,
+    discuss: s.groups.discuss.map((r) => ({ where: where(r), verdict: r.run.verdict, label: r.run.label, reason: discussReason(r.run) })),
+    ruledOut: s.groups.conflict.map((r) => ({ where: where(r), reason: hardest(r.run) })),
+    notOpen: s.groups.notOpen.map((r) => ({ where: where(r), verdict: r.run.verdict, label: `${STATUS[r.offer.cohort.status]} · ${r.run.label}`, reason: r.run.conflicts.length ? hardest(r.run) : discussReason(r.run) })),
+    notScreened: s.groups.pending.map((r) => ({ where: where(r), reason: `${STATUS[r.offer.cohort.status]} · no compiled rules for this study were on file at export` })),
   };
-  const screenings = s.ordered.map(({ offer, run }) => ({
+  const screenings = s.ordered.filter((r) => r.run).map(({ offer, run }) => ({
     nct: offer.nct, title: offer.short, center: offer.center.name, cohort: offer.cohort.label, status: offer.cohort.status, slots: offer.cohort.slots_open, version: run.version_date,
     verdict: run.verdict, label: run.label, conflicts: run.conflicts, clears: run.clears, unknowns: run.unknowns,
     unchecked: run.unchecked.map((u) => ({ ...u, section: SECTION[u.section] ?? SECTION.unknown })),

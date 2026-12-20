@@ -40,9 +40,8 @@ async function importPdf(vault, file) {
 
 async function askLive(page) {
   const before = await page.evaluate(() => window.trialmatch.log.runs.length);
-  const hasKey = await page.isVisible("#forget");
+  if (!(await page.isVisible("#planner-setup"))) await enterKey(page, KEY);
   await allowAll(page);
-  if (!hasKey) await enterKey(page, KEY);
   await page.waitForFunction((n) => window.trialmatch.log.runs.length > n, before, { timeout: 30_000 });
   return page.evaluate(() => window.trialmatch.log.runs.at(-1));
 }
@@ -120,6 +119,7 @@ async function denials() {
   {
     const s = await session();
     try {
+      await enterKey(s.page, KEY);
       const mark = s.egress.length;
       await s.page.click("#live");
       await s.page.waitForSelector("#consent[open]");
@@ -177,7 +177,7 @@ async function receipts() {
         }
         return out.map((r) => ({ status: r.status, duplicate: r.duplicate, receipt_id: r.record?.receipt_id }));
       }, fields);
-      out.push({ name: "Send, double-click and replay the same request", shown, owner_posts: s.egress.filter((r) => r.method === "POST" && r.url.endsWith("/api/prescreen-requests")).length - 2, replays, ledger_writes: servers.thoracic.ledger.count() - before, pass: /Request received/.test(shown) && servers.thoracic.ledger.count() - before === 1 && replays.every((r) => r.status === 200 && r.duplicate) });
+      out.push({ name: "Send, double-click and replay the same request", shown, owner_posts: s.egress.filter((r) => r.method === "POST" && r.url.endsWith("/api/prescreen-requests")).length - 2, replays, ledger_writes: servers.thoracic.ledger.count() - before, pass: /Simulated receipt recorded/.test(shown) && servers.thoracic.ledger.count() - before === 1 && replays.every((r) => r.status === 200 && r.duplicate) });
     } finally { await s.context.close(); }
   }
   {
@@ -200,7 +200,7 @@ async function receipts() {
       await owner.click("text=Look up receipt");
       await s.page.waitForSelector('[data-center="thoracic"] .request-result');
       const shown = await s.page.locator('[data-center="thoracic"] .request-result').innerText();
-      out.push({ name: "Induced timeout, then receipt lookup", posts_sent: posts, unknown_after_ms: unknownAfterMs, shown, ledger_writes: servers.thoracic.ledger.count() - before, pass: posts === 1 && /Found by receipt lookup/.test(shown) && servers.thoracic.ledger.count() - before === 1 });
+      out.push({ name: "Induced timeout, then receipt lookup", posts_sent: posts, unknown_after_ms: unknownAfterMs, shown, ledger_writes: servers.thoracic.ledger.count() - before, pass: posts === 1 && /found on Thoracic Center A's ledger after the connection dropped; the request was not sent again/.test(shown) && servers.thoracic.ledger.count() - before === 1 });
     } finally { await s.context.close(); }
   }
   {

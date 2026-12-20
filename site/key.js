@@ -22,10 +22,20 @@ export function forgetKey() {
   dropSavedProfiles();
 }
 
+const ASK_AFTER_CONNECT = "trialmatch-ask-after-connect";
+
+export function startConnect(report, waitingAsk) {
+  if (waitingAsk) sessionStorage.setItem(ASK_AFTER_CONNECT, JSON.stringify(waitingAsk));
+  else sessionStorage.removeItem(ASK_AFTER_CONNECT);
+  return OtariConnect.connect(report);
+}
+
 export async function finishConnect() {
+  const waiting = sessionStorage.getItem(ASK_AFTER_CONNECT);
+  sessionStorage.removeItem(ASK_AFTER_CONNECT);
   const connected = await OtariConnect.finish();
   if (!connected) return null;
   dropSavedProfiles();
   if (connected.status !== "connected") return connected;
-  return { status: "connected", message: "Connected to Otari. Your key is kept in this tab only, and closing the tab forgets it." };
+  return { status: "connected", message: "Connected to Otari. Your key is kept in this tab only, and closing the tab forgets it.", waitingAsk: waiting ? JSON.parse(waiting) : null };
 }

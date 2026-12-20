@@ -77,12 +77,17 @@ export function offerAction(offer, { records, superseded = null, registryStatus 
   return { can: true, kind: "requestable", why: null };
 }
 
-export function receiptLabel(centers, published) {
-  const live = centers.filter((c) => c.shown && c.source === "live");
-  const down = centers.filter((c) => c.status === "unavailable").length;
-  if (!live.length) return `Prepared receipt · published ${fullDate(published)} · ${down ? "no live answer" : "no agent called"}`;
-  const at = new Date(Math.max(...live.map((c) => c.at))).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  return `Live · ${live.length} of ${centers.length} centers answered${down ? ` · ${down} unavailable` : ""} · ${at}`;
+export function liveTally(centers, asked) {
+  const from = centers.filter((c) => asked.has(c.id));
+  return { asked: from, answered: from.filter((c) => c.shown && c.source === "live"), down: from.filter((c) => c.status === "unavailable") };
+}
+
+export function receiptLabel(centers, asked, published) {
+  const { answered, down } = liveTally(centers, asked);
+  if (!answered.length) return `Prepared receipt · published ${fullDate(published)} · ${down.length ? "no live answer" : "no agent called"}`;
+  const covered = centers.filter((c) => c.shown || asked.has(c.id));
+  const at = new Date(Math.max(...answered.map((c) => c.at))).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `Live · ${answered.length} of ${covered.length} centers answered${down.length ? ` · ${down.length} unavailable` : ""} · ${at}`;
 }
 
 export function unchangedText(answered) {

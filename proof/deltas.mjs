@@ -52,8 +52,8 @@ async function snapshot(browser, label) {
   await page.goto(`${o.trialmatch}/`);
   const vault = await vaultFrame(page);
   await vault.waitForSelector('.finding[data-verdict="borderline"]');
-  await allowAll(page);
   await enterKey(page, "otk_stub_local_proof_key_not_real");
+  await allowAll(page);
   await page.waitForFunction(() => window.trialmatch.log.runs.length === 1, null, { timeout: 30_000 });
   const expected = await page.evaluate(() => [...window.trialmatch.state.centers.values()].reduce((n, c) => n + (c.shown ? c.offers.length : 0), 0));
   await vault.waitForFunction((n) => document.querySelectorAll("#ledger tbody tr").length === n, expected);

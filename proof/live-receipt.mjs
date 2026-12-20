@@ -1,3 +1,4 @@
+import { NOT_SENT } from "../site/request.js";
 import { launch, origins, previewRequest, save, vaultFrame } from "./lib.mjs";
 
 const o = origins("origins.live.json");
@@ -30,7 +31,9 @@ try {
   }, fields);
   const foreign = await fetch(`${o.thoracic}/api/prescreen-requests`, { method: "POST", headers: { "content-type": "application/json", origin: o.trialmatch }, body: JSON.stringify(fields) });
   const after = await count();
-  const result = { ledger_before: before, ledger_after: after, writes: after - before, fields_sent: Object.keys(fields), preview_has_not_sent: /Not sent/.test(preview), shown, replay, cross_origin_post_status: foreign.status, pass: after - before === 1 && /Request received/.test(shown) && replay.duplicate === true && foreign.status === 403 };
+  const said = preview.toLowerCase();
+  const notSent = said.includes("not sent") && NOT_SENT.every((excluded) => said.includes(excluded.toLowerCase()));
+  const result = { ledger_before: before, ledger_after: after, writes: after - before, fields_sent: Object.keys(fields), preview_has_not_sent: notSent, shown, replay, cross_origin_post_status: foreign.status, pass: notSent && after - before === 1 && /Simulated receipt recorded/.test(shown) && replay.duplicate === true && foreign.status === 403 };
   save("a3/live-receipt.json", result);
   console.log(JSON.stringify(result, null, 1));
 } finally {

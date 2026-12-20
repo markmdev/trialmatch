@@ -63,7 +63,8 @@ export async function buildDossier({ label, intro, facts, cover, screenings, gen
   line(cover.dates, { color: MUTED, size: 9 });
   if (cover.records) line(cover.records, { color: MUTED, size: 9 });
   line("Research and nurse-navigator pre-screening. Your oncology team confirms eligibility.", { color: MUTED, size: 9, gap: 10 });
-  line(cover.headline, { f: bold, size: 12, gap: 6 });
+  line(cover.headline, { f: bold, size: 12, gap: 3 });
+  line(cover.counts.join(" · "), { color: MUTED, size: 9, gap: 6 });
   for (const e of cover.discuss) entry(e);
   if (cover.ruledOut.length) {
     y -= 4;
@@ -74,6 +75,11 @@ export async function buildDossier({ label, intro, facts, cover, screenings, gen
     y -= 4;
     line("Not open at the site", { f: bold, size: 11, gap: 5 });
     for (const e of cover.notOpen) line(`${e.where}: ${e.label}. ${e.reason}`, { size: 9, gap: 4, indent: 8 });
+  }
+  if (cover.notScreened.length) {
+    y -= 4;
+    line("Not screened: rules missing", { f: bold, size: 11, gap: 5 });
+    for (const e of cover.notScreened) line(`${e.where}: ${e.reason}`, { size: 9, gap: 4, indent: 8 });
   }
 
   newPage();

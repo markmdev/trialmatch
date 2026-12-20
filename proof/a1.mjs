@@ -1,4 +1,4 @@
-import { launch, origins, save, unfold, vaultFrame, pickSample } from "./lib.mjs";
+import { launch, origins, save, vaultFrame, pickSample } from "./lib.mjs";
 
 const o = origins(process.argv[2] ?? "origins.live.json");
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -51,17 +51,11 @@ async function run(kind) {
     const vault = await vaultFrame(page);
     await vault.waitForSelector('.finding[data-verdict="borderline"]');
     await page.waitForFunction(() => window.trialmatch.log.registryReads.filter((r) => r.kind === "detail").length >= 9, null, { timeout: 30_000 });
-    await unfold(page, "#sweep");
-    await page.click("#sweep");
-    await page.waitForFunction(() => window.trialmatch.log.sweep, null, { timeout: 60_000 });
     const log = await page.evaluate(() => window.trialmatch.log);
-    const searches = log.registryReads.filter((r) => r.kind === "search");
-    const firstPages = searches.filter((r) => r.page === 1 && r.ok);
-    const tokenPages = searches.filter((r) => r.page === 2 && r.ok && r.token && r.rows >= 10);
-    const details = log.registryReads.filter((r) => r.kind === "detail" && r.ok && ["NCT07087223", "NCT07100080"].includes(r.nct));
+    const details = log.registryReads.filter((r) => r.kind === "detail");
     const cors = [...failures, ...console.filter((t) => /CORS|Access-Control/i.test(t))];
-    const registry = { first_pages: firstPages.length, token_pages: tokenPages.length, details: details.length, reads_ok: firstPages.length + tokenPages.length + details.length, unique_studies: log.sweep.unique, cors_failures: cors.length, rows: log.sweep.rows, ms: searches.map((r) => r.ms) };
-    registry.pass = registry.reads_ok === 12 && registry.unique_studies >= 50 && registry.cors_failures === 0;
+    const registry = { details: details.length, reads_ok: details.filter((r) => r.ok).length, studies: [...new Set(details.map((r) => r.nct))].length, cors_failures: cors.length, ms: details.map((r) => r.ms) };
+    registry.pass = registry.reads_ok === 9 && registry.studies === 9 && registry.cors_failures === 0;
 
     await vault.evaluate(() => window.vault.libs);
     const after = [];
@@ -96,5 +90,5 @@ const results = [];
 for (const kind of ["chromium", "webkit"]) results.push(await run(kind));
 save("a1/a1.json", results);
 for (const r of results) {
-  console.log(r.browser, "registry", r.registry.reads_ok, "/12 unique", r.registry.unique_studies, "cors", r.registry.cors_failures, "| pdf", r.pdf.passed, "/4 requests after", r.pdf.requests_after_selection, r.pdf.requests_after_import_and_dossiers, "| dossiers", r.dossiers.filter((d) => d.ok).length, "/2");
+  console.log(r.browser, "registry", r.registry.reads_ok, "/9 detail reads", "cors", r.registry.cors_failures, "| pdf", r.pdf.passed, "/4 requests after", r.pdf.requests_after_selection, r.pdf.requests_after_import_and_dossiers, "| dossiers", r.dossiers.filter((d) => d.ok).length, "/2");
 }

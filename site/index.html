@@ -26,7 +26,6 @@
       </div>
       <div class="top-actions">
         <span id="mode" class="mode" data-mode="prepared"><i aria-hidden="true"></i><span id="mode-text">Prepared receipt</span></span>
-        <button id="forget" class="btn quiet" type="button" hidden>Forget key</button>
         <button id="live" class="btn" type="button"><span class="live-dot" aria-hidden="true"></span>Ask centers live</button>
       </div>
     </header>
@@ -55,7 +54,7 @@
 
     <aside class="wire" aria-label="Center dispatches">
       <div class="w-head"><span class="lab">Center dispatches</span><span class="lab" id="run-meta"></span></div>
-      <p class="operator"><b>One operator.</b> TrialMatch runs all three test centers below. Real ClinicalTrials.gov records; simulated slots, visit dates and memos.</p>
+      <p class="operator"><b>One operator.</b> TrialMatch runs every Test center below. Real ClinicalTrials.gov records; simulated slots, visit dates and memos.<span id="added-note" hidden></span></p>
       <p id="run-note" class="w-note" aria-live="polite"></p>
       <div id="centers" class="slips"></div>
       <section class="planner" id="planner" aria-labelledby="planner-title">
@@ -109,10 +108,6 @@
             <thead><tr><th class="lab">Study</th><th class="lab">Registry</th><th class="lab">Record updated</th></tr></thead>
             <tbody></tbody>
           </table>
-          <div class="sweep">
-            <button id="sweep" class="btn quiet" type="button">Browse recruiting studies in 5 cancers</button>
-            <div id="sweep-result" aria-live="polite"></div>
-          </div>
         </div>
       </details>
       <footer class="wire-foot">
@@ -151,23 +146,6 @@
     <div class="sheet-actions">
       <button id="partner-deny" type="button" class="btn quiet">Don't contact</button>
       <button id="partner-allow" type="button" class="btn">Allow once</button>
-    </div>
-  </dialog>
-
-  <dialog id="key" class="sheet" aria-labelledby="key-title">
-    <div class="sheet-in">
-      <h2 id="key-title">Connect a model key</h2>
-      <p id="key-what">The centers' agents run on your own model account; on Otari an ask costs under $0.002. The key stays in this tab only and goes straight to its provider, never to TrialMatch. Closing the tab forgets it.</p>
-      <button id="key-connect" type="button" class="btn wide">Connect with Otari</button>
-      <form id="key-form" class="key-form">
-        <label for="key-input" class="lab">Or paste a key · Otari, OpenAI, Anthropic, OpenRouter, Gemini, Groq, Hugging Face</label>
-        <input id="key-input" type="password" autocomplete="off" spellcheck="false">
-        <div class="key-actions">
-          <button id="key-cancel" type="button" class="btn quiet">Cancel</button>
-          <button type="submit" class="btn">Use key</button>
-        </div>
-      </form>
-      <p id="key-note" class="w-small" aria-live="polite"></p>
     </div>
   </dialog>
 

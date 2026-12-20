@@ -19,7 +19,9 @@ for (const view of ["desktop", "phone"]) {
     const { page } = s;
     assert.equal(await previews(page), 0);
     assert.deepEqual(await page.locator("[data-agent-check]").evaluateAll((nodes) => nodes.map((n) => [n.dataset.agentCheck, n.checkVisibility()])), [["key", true], ["key-save", true], ["input", true], ["send", true]]);
-    assert.match(await s.shown(), /One operator\. TrialMatch runs all three test centers/);
+    assert.match(await s.shown(), /One operator\. TrialMatch runs every Test center below\./);
+    assert.equal(await page.locator(".slip-head .tag").evaluateAll((tags) => tags.filter((t) => t.textContent === "Test center").length), 3);
+    assert.equal(await page.locator("#added-note").isHidden(), true);
     assert.equal(await page.locator("#bytes-sent").textContent(), "0");
 
     const visits = await page.locator(".offer .visit").allTextContents();
@@ -46,7 +48,7 @@ for (const view of ["desktop", "phone"]) {
     const dialog = await page.locator("#request").innerText();
     assert.match(dialog, /first visit 26 Jan 2027/);
     assert.match(dialog, /valid until 31 Jan 2027/);
-    assert.match(dialog, /test publisher operated by TrialMatch/);
+    assert.match(dialog, /test center operated by TrialMatch[\s\S]*No hospital receives this request and no clinical visit is booked/);
     assert.deepEqual(yearless(`${await s.shown()}\n${dialog}\n${await s.vault.locator("#receipt").innerText()}`), []);
     await page.click("#request-cancel");
     assert.match(await page.locator(".offer-detail .request-result").innerText(), /Cancelled before anything was sent/);

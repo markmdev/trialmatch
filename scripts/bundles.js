@@ -150,6 +150,20 @@ export function receiptsFor(origins) {
   return json({ ...receipts, workers: receipts.workers.map((w) => ({ ...w, origin: origins[w.id] })) });
 }
 
+function benchmarkModules() {
+  const reached = new Set();
+  const follow = (path) => {
+    for (const [, specifier] of text(path).matchAll(/from "(\.{1,2}\/[^"]+)"/g)) {
+      const target = new URL(specifier, new URL(path, root)).pathname.slice(root.pathname.length);
+      if (!target.startsWith("benchmark/") || reached.has(target)) continue;
+      reached.add(target);
+      follow(target);
+    }
+  };
+  for (const name of readdirSync(new URL("site/", root))) if (name.endsWith(".js")) follow(`site/${name}`);
+  return [...reached];
+}
+
 export function plannerBundle(origins, { receiptsKv = "local-only" } = {}) {
   const files = new Map();
   const pub = (path, body) => files.set(`public/${path}`, body);
@@ -160,7 +174,7 @@ export function plannerBundle(origins, { receiptsKv = "local-only" } = {}) {
   pub("site/fonts.css", read("fonts/fonts.css"));
   pub("site/fonts/NOTICE.txt", read("fonts/NOTICE.txt"));
   pub("site/fonts/OFL.txt", read("fonts/OFL.txt"));
-  for (const name of readdirSync(new URL("benchmark/", root))) if (name.endsWith(".js") && name !== "bundle.js") pub(`benchmark/${name}`, read(`benchmark/${name}`));
+  for (const path of benchmarkModules()) pub(path, read(path));
   pub("results/benchmark.json", json(resultsData((path) => JSON.parse(text(path)))));
   for (const name of readdirSync(new URL("site/", root))) if (/\.(js|css)$/.test(name)) pub(`site/${name}`, read(`site/${name}`));
   for (const [path, bytes] of tree("runtime")) pub(`runtime/${path}`, bytes);

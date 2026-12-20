@@ -99,8 +99,7 @@ function geneResult(gene, value) {
 
 export function extractFacts(pages, file) {
   const lines = linesOf(pages);
-  const candidates = [];
-  const ambiguities = [];
+  const readings = [];
   const unread = [];
   let reportDate = null;
   for (const line of lines) {
@@ -126,16 +125,53 @@ export function extractFacts(pages, file) {
     const read = (value) => gene ? geneResult(gene, value) : key ? interpret(key, label, value, reportDate) : null;
     const options = (key === "diagnosis" ? [values.join(" ")] : values).map(read).filter(Boolean);
     if (values.length > 1 && options.length > 1) {
-      ambiguities.push({ id: `${file}:${line.page}:${Math.round(line.y)}`, label, options: options.map((o) => ({ ...o, source })), source });
+      readings.push({ id: `${file}:${line.page}:${Math.round(line.y)}`, label, options: options.map((o) => ({ ...o, source })), source });
       continue;
     }
-    if (options.length === 1) candidates.push({ id: `${file}:${line.page}:${Math.round(line.y)}`, label, ...options[0], source });
+    if (options.length === 1) readings.push({ id: `${file}:${line.page}:${Math.round(line.y)}`, label, options: [{ ...options[0], source }], source });
     else if (!/^(patient|synthetic)/i.test(label)) unread.push(line);
   }
+  const { candidates, ambiguities } = foldReadings(file, readings);
   const diagnoses = candidates.filter((c) => c.tumor);
   const mixed = new Set(diagnoses.map((c) => `${c.tumor.site}:${c.tumor.histology}`)).size > 1;
   if (mixed) unread.push(...diagnoses.map((c) => c.source));
   return { candidates: mixed ? candidates.filter((c) => !c.tumor) : candidates, ambiguities, unread: unread.map((l) => l.text), reportDate };
+}
+
+const fieldOf = (option) => (option.facts ? Object.keys(option.facts)[0] : option.history_complete !== undefined ? "history_complete" : null);
+const valueOf = (option) => JSON.stringify(option.facts ?? option.history_complete);
+
+function toldApart(option, field, options) {
+  if (options.filter((o) => o.display === option.display).length === 1) return option;
+  const date = option.facts[field].date;
+  return { ...option, display: `${option.display}, ${date ?? `undated, p${option.source.page}`}` };
+}
+
+function foldReadings(file, readings) {
+  const fields = new Map();
+  for (const reading of readings) {
+    const field = fieldOf(reading.options[0]);
+    if (field) fields.set(field, [...(fields.get(field) ?? []), reading]);
+  }
+  const candidates = [];
+  const ambiguities = [];
+  const folded = new Set();
+  for (const reading of readings) {
+    const field = fieldOf(reading.options[0]);
+    const { id, label, options, source } = reading;
+    if (!field) {
+      if (options.length > 1) ambiguities.push({ id, label, options, sources: [source] });
+      else candidates.push({ id, label, ...options[0] });
+      continue;
+    }
+    if (folded.has(field)) continue;
+    folded.add(field);
+    const same = fields.get(field);
+    const distinct = same.flatMap((r) => r.options).filter((o, i, all) => all.findIndex((x) => valueOf(x) === valueOf(o)) === i);
+    if (distinct.length > 1) ambiguities.push({ id: `${file}:${field}`, label, options: distinct.map((o) => toldApart(o, field, distinct)), sources: same.map((r) => r.source) });
+    else candidates.push({ id, label, ...distinct[0] });
+  }
+  return { candidates, ambiguities };
 }
 
 export function profileFrom(confirmed, { asOf }) {
@@ -155,18 +191,20 @@ export function profileFrom(confirmed, { asOf }) {
   return profile;
 }
 
+export const PAGE_LIMIT = 12;
+
 export async function readPdf(bytes, pdfjs) {
   let task;
   try {
     task = pdfjs.getDocument({ data: bytes, isEvalSupported: false, useWasm: false, stopAtErrors: true, disableFontFace: true, enableXfa: false, verbosity: 0 });
     const doc = await task.promise;
     const pages = [];
-    for (let n = 1; n <= Math.min(doc.numPages, 12); n++) {
+    for (let n = 1; n <= Math.min(doc.numPages, PAGE_LIMIT); n++) {
       const page = await doc.getPage(n);
       const { items } = await page.getTextContent();
       pages.push({ page: n, items: items.filter((i) => typeof i.str === "string").map((i) => ({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width })) });
     }
-    return { ok: true, pages, textItems: pages.reduce((n, p) => n + p.items.filter((i) => i.str.trim()).length, 0) };
+    return { ok: true, pages, pagesTotal: doc.numPages, textItems: pages.reduce((n, p) => n + p.items.filter((i) => i.str.trim()).length, 0) };
   } catch (error) {
     const kind = error.name === "PasswordException" ? "protected" : "unreadable";
     return { ok: false, kind, reason: kind === "protected" ? "This PDF is password-protected." : `This PDF could not be read (${error.name}).` };
