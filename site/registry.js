@@ -1,32 +1,5 @@
 export const REGISTRY = "https://clinicaltrials.gov/api/v2";
 
-export const STRATA = [
-  { id: "lung", label: "Lung", condition: "non-small cell lung cancer" },
-  { id: "breast", label: "Breast", condition: "breast cancer" },
-  { id: "colorectal", label: "Colorectal", condition: "colorectal cancer" },
-  { id: "lymphoma", label: "Lymphoma", condition: "lymphoma" },
-  { id: "prostate", label: "Prostate", condition: "prostate cancer" },
-];
-
-const SEARCH_FIELDS = [
-  "NCTId", "BriefTitle", "OverallStatus", "StudyType", "Phase", "Condition",
-  "LastUpdatePostDate", "LocationStatus", "LeadSponsorName",
-].join(",");
-
-export function searchUrl(stratum, { pageToken = "", pageSize = 10 } = {}) {
-  const params = new URLSearchParams({
-    "query.cond": stratum.condition,
-    "filter.overallStatus": "RECRUITING",
-    "filter.advanced": "AREA[StudyType]INTERVENTIONAL",
-    sort: "LastUpdatePostDate:desc",
-    pageSize: String(pageSize),
-    countTotal: "true",
-    fields: SEARCH_FIELDS,
-  });
-  if (pageToken) params.set("pageToken", pageToken);
-  return `${REGISTRY}/studies?${params}`;
-}
-
 export const detailUrl = (nct) => `${REGISTRY}/studies/${nct}`;
 
 export function summaryRow(study) {

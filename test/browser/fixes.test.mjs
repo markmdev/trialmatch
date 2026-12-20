@@ -120,7 +120,9 @@ test("the receipt for a request already sent stays on the page after its center 
   const card = await s.card("thoracic");
   assert.deepEqual([card.state, card.offers], ["unavailable", 0]);
   const shown = await page.locator('[data-center="thoracic"]').innerText();
-  assert.match(shown, /Request received · NCT07087223 Phase II expansion/);
+  assert.match(shown, /Simulated receipt recorded · NCT07087223 Phase II expansion/);
+  assert.match(shown, /No hospital is contacted and no clinical visit is booked/);
+  assert.doesNotMatch(shown, /follow up|will contact|coordinator/i);
   assert.ok(shown.includes(receipt), shown);
   assert.match(shown, /thoracic-2027-01\.1[\s\S]*phase-ii@2027-01-21/);
   await s.context.close();

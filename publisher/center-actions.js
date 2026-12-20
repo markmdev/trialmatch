@@ -30,6 +30,8 @@ function screen(title, ...body) {
   document.querySelector("h1").focus();
 }
 
+const SIMULATED = "This is a test center, not a hospital. No hospital is contacted and no clinical visit is booked.";
+
 function fieldTable(args) {
   return el("table", { className: "fields" }, ...FIELDS.map((k) => el("tr", {}, el("th", { textContent: k }), el("td", { textContent: args[k] }))));
 }
@@ -61,7 +63,7 @@ function confirmAndSend(args, callerOrigin) {
       screen(`Pre-screen request from ${who}`,
         el("p", { textContent: `${recs.center.label} · ${found.trial.nct} · ${found.cohort.label} · first visit ${found.cohort.first_visit}` }),
         el("p", { className: "quiet", textContent: "This site receives only these fields. No name, contact details, medical information or screening result is sent." }),
-        el("p", { className: "quiet", textContent: "Demo: this test publisher is operated by TrialMatch. Its slots are simulated; sending records the request in its ledger and nobody is contacted." }),
+        el("p", { className: "quiet", textContent: `${SIMULATED} Sending only records a simulated receipt in this test center's ledger.` }),
         fieldTable(args),
         el("div", { className: "actions" }, cancel, send));
       cancel.onclick = () => {
@@ -82,8 +84,8 @@ function confirmAndSend(args, callerOrigin) {
           lookup.onclick = async () => {
             const record = await readBack(args.request_nonce);
             if (record) {
-              screen("Request received", el("p", { textContent: `Found on ${recs.center.name}'s ledger.` }), fieldTable(record), el("p", { className: "quiet", textContent: `Receipt ${record.receipt_id} · ${record.received_at}` }));
-              resolve(receipt(record, "Request received. Found by receipt lookup after the connection dropped; it was not sent again."));
+              screen("Simulated receipt recorded", el("p", { textContent: `Found on ${recs.center.name}'s ledger. ${SIMULATED}` }), fieldTable(record), el("p", { className: "quiet", textContent: `Receipt ${record.receipt_id} · ${record.received_at}` }));
+              resolve(receipt(record, `Simulated receipt found on ${recs.center.name}'s ledger after the connection dropped; the request was not sent again. ${SIMULATED}`));
             } else {
               screen("No request on file", el("p", { textContent: "Nothing with this request code reached the site. It was not sent again." }));
               resolve({ status: "unknown", message: "No receipt found and nothing was sent again." });
@@ -103,8 +105,8 @@ function confirmAndSend(args, callerOrigin) {
           resolve({ status: "unknown", message: "The ledger did not read back the same request." });
           return;
         }
-        screen("Request received", el("p", { textContent: `${recs.center.name} recorded this request and read it back from its ledger. This is not an appointment; the study team will follow up in their own channel.` }), fieldTable(record), el("p", { className: "quiet", textContent: `Receipt ${record.receipt_id} · ${record.received_at}` }));
-        resolve(receipt(record, `Request received by ${recs.center.name} and read back from its ledger. Not an appointment.`));
+        screen("Simulated receipt recorded", el("p", { textContent: `${recs.center.name} recorded a simulated receipt and read it back from its ledger. ${SIMULATED}` }), fieldTable(record), el("p", { className: "quiet", textContent: `Receipt ${record.receipt_id} · ${record.received_at}` }));
+        resolve(receipt(record, `${recs.center.name} recorded a simulated receipt and read it back from its ledger. ${SIMULATED}`));
       };
     }, reject);
   });
@@ -113,7 +115,7 @@ function confirmAndSend(args, callerOrigin) {
 export function registerActions(actions) {
   actions.register({
     name: REQUEST_ACTION,
-    description: "Sends one pre-screen slot request to this test center: offer ID and version, slot ID and a single-use request code. Nothing about the patient. The center confirms in its own window, checks the offer version and expiry, and records each request code once.",
+    description: "Records one simulated pre-screen slot request at this test center: offer ID and version, slot ID and a single-use request code. Nothing about the patient. No hospital is contacted and no clinical visit is booked. The center confirms in its own window, checks the offer version and expiry, and records each request code once.",
     inputSchema: REQUEST_SCHEMA,
     outputSchema: RECEIPT_SCHEMA,
     effect: "irreversible",

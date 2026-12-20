@@ -56,12 +56,11 @@ try {
     const exposure = (t) => ({ durable_or_dom: [JSON.stringify(localStorage), document.documentElement.outerHTML].some((v) => v.includes(t)), tab_session: JSON.stringify(sessionStorage).includes(t), address: location.href.includes(t) });
     const stored = await page.evaluate(exposure, token);
     await page.waitForFunction(() => window.trialmatch.seam.offers === 10);
-    await page.evaluate(() => { const sheet = document.getElementById("key"); window.keyOpened = false; new MutationObserver(() => { if (sheet.open) window.keyOpened = true; }).observe(sheet, { attributes: true }); });
     const run = await ask(page, ["thoracic", "biomarker", "regional"]);
     await Promise.all(calls.filter((c) => c.done).map((c) => c.done));
     await page.screenshot({ path: save(`judge/${name}-judge-live.png`, new Uint8Array()) });
     const seam = await page.evaluate(() => ({ ...window.trialmatch.seam }));
-    const keyPrompt = await page.evaluate(() => window.keyOpened);
+    const keyPrompt = await page.isVisible("#planner-key-form");
     const summary = await vault.locator("#summary").innerText();
     const judgeText = await page.locator("#judge-text").innerText();
     const banner = await page.locator("#live-banner").innerText();

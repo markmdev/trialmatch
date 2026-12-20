@@ -3,7 +3,7 @@ import { ALTERATION_LABELS } from "../criteria-kit/variants.js";
 import { CASES } from "./cases.js";
 import { extractFacts, profileFrom, readPdf } from "./intake.js";
 import { SAMPLES } from "./samples.js";
-import { caseTag, dossierView, factView, intakeStop } from "./dossier-text.js";
+import { caseTag, dossierView, factView, intakeStop, pagesNote } from "./dossier-text.js";
 import { LABELS, SECTION, SUPPORT, checksRun, leadOf, present, quoted, retestNote, screenOffers, summarize } from "./screening.js";
 
 const PLANNER = "TRIALMATCH_ORIGIN";
@@ -11,7 +11,7 @@ const SVG = "http://www.w3.org/2000/svg";
 const $ = (id) => document.getElementById(id);
 const SITE_STATUS = { open: "Open", paused: "Paused at this site", closed: "Closed at this site", expired: "Historical · site records expired" };
 const OUTCOME = { conflict: "Conflict", clear: "No conflict", unknown: "Oncologist" };
-const state = { caseId: "TM-0412", imported: null, offers: [], rulesets: new Map(), receipt: null, intake: null, confirmed: new Map(), selected: null };
+const state = { caseId: "TM-0412", imported: null, offers: [], rulesets: new Map(), receipt: null, intake: null, confirmed: new Map(), applied: null, selected: null };
 window.vault = { state, ready: true, intakeResults: [] };
 
 function el(tag, props = {}, ...children) {
@@ -267,65 +267,84 @@ async function intake(name, bytes, { fixture = false } = {}) {
   const lib = await loadPdfjs();
   const read = await readPdf(bytes, lib);
   const panel = $("intake-result");
-  if (!read.ok) {
-    state.intake = { name, status: read.kind };
-    panel.replaceChildren(el("p", { className: "intake-stop", textContent: intakeStop(read.kind, read.reason) }));
-    window.vault.intakeResults.push({ name, status: read.kind, candidates: 0 });
-    return;
-  }
-  if (!read.textItems) {
-    state.intake = { name, status: "no-text" };
-    panel.replaceChildren(el("p", { className: "intake-stop", textContent: intakeStop("no-text") }));
-    window.vault.intakeResults.push({ name, status: "no-text", candidates: 0 });
+  const pages = read.ok ? { read: read.pages.length, total: read.pagesTotal } : null;
+  const stop = !read.ok ? read.kind : read.textItems ? null : "no-text";
+  state.confirmed = new Map();
+  state.applied = null;
+  if (stop) {
+    state.intake = { name, status: stop };
+    panel.replaceChildren(el("p", { className: "intake-stop", textContent: intakeStop(stop, read.reason) }), pagesWarning(pages));
+    window.vault.intakeResults.push({ name, status: stop, candidates: 0, pages });
     return;
   }
   const found = extractFacts(read.pages, name);
-  state.intake = { name, fixture, status: "text", ...found };
-  state.confirmed = new Map();
-  window.vault.intakeResults.push({ name, status: "text", candidates: found.candidates.length, ambiguities: found.ambiguities.length });
+  state.intake = { name, fixture, status: "text", pages, ...found };
+  window.vault.intakeResults.push({ name, status: "text", candidates: found.candidates.length, ambiguities: found.ambiguities.length, pages });
   renderIntake(true);
+}
+
+function pagesWarning(pages) {
+  const note = pages && pagesNote(pages);
+  return note ? el("p", { className: "intake-warn", role: "alert", textContent: note }) : "";
 }
 
 function tick() {
   return svg("svg", { viewBox: "0 0 12 12", fill: "none", stroke: "currentColor", "stroke-width": 1.8, "aria-hidden": "true" }, svg("path", { d: "M2 6.5l2.8 2.8L10 3.5" }));
 }
 
+const confirmedKey = () => [...state.confirmed].map(([id, value]) => `${id}=${value.display}`).sort().join("|");
+
 function renderIntake(fresh = false) {
   const x = state.intake;
   const panel = $("intake-result");
+  const set = (id, value) => {
+    if (value === undefined || state.confirmed.get(id) === value) state.confirmed.delete(id);
+    else state.confirmed.set(id, value);
+    renderIntake();
+  };
   const rows = x.candidates.map((c, i) => {
     const done = state.confirmed.has(c.id);
-    const button = el("button", { className: done ? "chip done" : "chip", type: "button", disabled: done }, done ? tick() : null, done ? "Confirmed" : "Confirm");
-    button.onclick = () => { state.confirmed.set(c.id, c); renderIntake(); };
+    const button = el("button", { className: done ? "chip done" : "chip", type: "button", ariaPressed: String(done), title: done ? "Press to unconfirm this value" : "" }, done ? tick() : null, done ? "Confirmed" : "Confirm");
+    button.onclick = () => set(c.id, c);
     const li = el("li", { className: fresh ? "rise" : "" }, el("span", { className: "v", textContent: c.display }), el("span", { className: "s", textContent: `p${c.source.page} · “${c.source.text}”` }), button);
     li.style.setProperty("--i", i);
     return li;
   });
   const ambiguous = x.ambiguities.map((a) => {
     const pick = state.confirmed.get(a.id);
-    return el("li", { className: "ambiguous" },
-      el("span", { className: "v", textContent: `${a.label}: values are not paired with certainty` }),
-      el("span", { className: "s", textContent: `p${a.source.page} · “${a.source.text}”` }),
-      el("span", { className: "choices" }, ...a.options.map((o) => {
-        const b = el("button", { className: pick?.display === o.display ? "chip done" : "chip", type: "button", textContent: o.display });
-        b.onclick = () => { state.confirmed.set(a.id, o); renderIntake(); };
-        return b;
-      }), el("span", { className: "s", textContent: "or leave unset" })));
+    const choice = (label, value) => {
+      const b = el("button", { className: pick === value ? "chip done" : "chip", type: "button", ariaPressed: String(pick === value), textContent: label });
+      b.onclick = () => set(a.id, value);
+      return b;
+    };
+    const li = el("li", { className: "ambiguous" },
+      el("span", { className: "v", textContent: a.sources.length > 1 ? `${a.label}: ${a.options.length} different values in this report` : `${a.label}: values are not paired with certainty` }),
+      el("span", { className: "s", textContent: a.sources.map((src) => `p${src.page} · “${src.text}”`).join("  ·  ") }),
+      el("span", { className: "choices", role: "group", ariaLabel: `${a.label}: choose one value or leave it unset` }, ...a.options.map((o) => choice(o.display, o)), choice("Leave unset", undefined)));
+    li.dataset.ambiguity = a.id;
+    return li;
   });
   const confirmAll = el("button", { className: "btn quiet", type: "button", textContent: "Confirm all listed values" });
   confirmAll.onclick = () => { for (const c of x.candidates) state.confirmed.set(c.id, c); renderIntake(); };
-  const use = el("button", { className: "btn primary", type: "button", textContent: `Screen with ${state.confirmed.size} confirmed value${state.confirmed.size === 1 ? "" : "s"}`, disabled: !state.confirmed.size });
+  const n = state.confirmed.size;
+  const stale = state.applied !== null && state.applied !== confirmedKey();
+  const use = el("button", { className: "btn primary", type: "button", textContent: `${stale ? "Update screening with" : "Screen with"} ${n} confirmed value${n === 1 ? "" : "s"}`, disabled: !n });
   use.onclick = () => {
-    state.imported = { ...profileFrom([...state.confirmed.values()], { asOf: new Date().toISOString().slice(0, 10) }), id: "imported", label: "Imported report", summary: `Imported from ${x.name} · ${state.confirmed.size} confirmed values`, source: x.name, fixture: x.fixture };
+    const pages = pagesNote(x.pages) ? ` · first ${x.pages.read} of ${x.pages.total} pages read` : "";
+    state.imported = { ...profileFrom([...state.confirmed.values()], { asOf: new Date().toISOString().slice(0, 10) }), id: "imported", label: "Imported report", summary: `Imported from ${x.name} · ${n} confirmed value${n === 1 ? "" : "s"}${pages}`, source: x.name, fixture: x.fixture, pages: x.pages };
     state.caseId = "imported";
+    state.applied = confirmedKey();
     $("case-select").querySelector("option[value=imported]").disabled = false;
     render();
+    renderIntake();
     $("vault-body").scrollTo({ top: 0, behavior: "smooth" });
   };
   panel.replaceChildren(
-    el("p", { className: "intake-head", textContent: `${x.name}: ${x.candidates.length} values found${x.ambiguities.length ? `, ${x.ambiguities.length} need a choice` : ""}. Only values you confirm are used.` }),
+    el("p", { className: "intake-head", textContent: `${x.name}: ${x.candidates.length} values found${x.ambiguities.length ? `, ${x.ambiguities.length} need${x.ambiguities.length === 1 ? "s" : ""} a choice` : ""}. Only values you confirm are used; press Confirmed again to undo.` }),
+    pagesWarning(x.pages),
     el("ul", { className: "intake-list" }, ...rows, ...ambiguous),
-    x.unread.length ? el("p", { className: "s", textContent: `${x.unread.length} lines not read as values.` }) : null,
+    x.unread.length ? el("p", { className: "s", textContent: `${x.unread.length} lines not read as values.` }) : "",
+    stale ? el("p", { className: "intake-stale", role: "status", textContent: "The screening above still uses the values confirmed earlier." }) : "",
     el("div", { className: "intake-actions" }, confirmAll, use),
   );
 }

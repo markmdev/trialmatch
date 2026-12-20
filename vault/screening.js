@@ -56,22 +56,29 @@ export function leadOf(run) {
 
 export const checksRun = (run) => run.conflicts.length + run.unknowns.length + run.clears.length;
 
-const GROUP = { unknown: 0, clear: 0, borderline: 1, conflict: 2 };
-const group = ({ offer, run }) => (offer.cohort.status !== "open" ? 3 : !run ? 4 : GROUP[run.verdict]);
+const DISCUSS_ORDER = { unknown: 0, clear: 0, borderline: 1 };
+const groupOf = ({ offer, run }) => (!run ? "pending" : offer.cohort.status !== "open" ? "notOpen" : run.verdict === "conflict" ? "conflict" : "discuss");
 
 export function summarize(runs) {
-  const ordered = [...runs].sort((a, b) => group(a) - group(b) || a.offer.n - b.offer.n);
-  const discuss = ordered.filter((r) => group(r) <= 1);
-  const retests = discuss.filter((r) => group(r) === 1).length;
-  const conflicts = runs.filter((r) => r.run?.verdict === "conflict").length;
-  const notOpen = runs.filter((r) => r.offer.cohort.status !== "open").length;
+  const byN = [...runs].sort((a, b) => a.offer.n - b.offer.n);
+  const groups = { discuss: [], conflict: [], notOpen: [], pending: [] };
+  for (const r of byN) groups[groupOf(r)].push(r);
+  groups.discuss.sort((a, b) => DISCUSS_ORDER[a.run.verdict] - DISCUSS_ORDER[b.run.verdict]);
+  const { discuss, conflict, notOpen, pending } = groups;
+  const ordered = [...discuss, ...conflict, ...notOpen, ...pending];
+  const screened = runs.length - pending.length;
+  const retests = discuss.filter((r) => r.run.verdict === "borderline").length;
   const lead = discuss.length ? `${plural(discuss.length, "cohort")} to discuss with the oncologist` : runs.length ? "No cohort to discuss yet" : "Waiting for center offers…";
   const breakdown = [discuss.length - retests && plural(discuss.length - retests, "open check"), retests && plural(retests, "borderline lab re-test")].filter(Boolean).join(" · ");
-  const counts = runs.length ? [plural(conflicts, "documented conflict"), `${notOpen} not open at the site`, `${plural(runs.length, "offer")} screened here`] : [];
-  const byN = [...runs].sort((a, b) => a.offer.n - b.offer.n);
+  const counts = runs.length ? [
+    plural(conflict.length, "documented conflict"),
+    `${notOpen.length} not open at the site`,
+    pending.length ? `${pending.length} not screened, rules missing` : null,
+    pending.length ? `${screened} of ${plural(runs.length, "offer")} screened here` : `${plural(runs.length, "offer")} screened here`,
+  ].filter(Boolean) : [];
   const drawn = (verdict) => (r) => r.offer.cohort.status === "open" && r.run?.verdict === verdict && rulerOf(leadOf(r.run)?.finding);
-  const hero = byN.find(drawn("borderline")) ?? byN.find(drawn("conflict")) ?? byN.find((r) => r.run?.verdict === "conflict") ?? discuss[0] ?? ordered[0] ?? null;
-  return { ordered, discuss: discuss.length, retests, conflicts, notOpen, total: runs.length, next: discuss[0] ?? null, hero, lead, breakdown, counts };
+  const hero = byN.find(drawn("borderline")) ?? byN.find(drawn("conflict")) ?? byN.find((r) => r.run?.verdict === "conflict") ?? ordered[0] ?? null;
+  return { ordered, groups, retests, conflicts: conflict.length, notOpen: notOpen.length, screened, total: runs.length, next: discuss[0] ?? null, hero, lead, breakdown, counts };
 }
 
 function niceCeil(x) {

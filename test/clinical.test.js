@@ -96,7 +96,8 @@ test("TM-0412 against the three centers' published records: an open check and a 
   const s = summarize(screenOffers(offers, rulesets, TM0412));
   assert.equal(s.lead, "2 cohorts to discuss with the oncologist");
   assert.equal(s.breakdown, "1 open check · 1 borderline lab re-test");
-  assert.equal(s.conflicts, 7);
+  assert.equal(s.conflicts, 6);
+  assert.equal(s.notOpen, 2);
   assert.equal(s.next.offer.nct, "NCT07100080");
   assert.equal(s.next.offer.center.name, "Biomarker Center B");
   assert.match(s.next.offer.cohort.stipend, /\$400/);

@@ -1,4 +1,4 @@
-import { seeded } from "./profiles.js";
+import { seeded } from "./seeded.js";
 
 export const STATES = ["conflict", "unknown", "clear"];
 
