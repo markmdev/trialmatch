@@ -1,6 +1,6 @@
 {
   "contract": "trialmatch-conformance/v2",
-  "checked_on": "2026-12-19",
+  "checked_on": "2026-12-20",
   "operators": "All three centers are test publishers operated by the TrialMatch team: four hostnames, one operator. Their site operations (slots, stipends, visit dates) are simulated; the trial records are real ClinicalTrials.gov entries.",
   "checker": {
     "name": "check_partner.mjs",
@@ -8,14 +8,14 @@
     "revision": "b33d11b",
     "caller": "run from outside Cloudflare as a foreign caller, against each live HTTPS origin"
   },
-  "planner_version": "3c5d8296-e155-4b3c-939d-d43f05ac37a4",
+  "planner_version": "d96c82cb-fa85-42bf-80d7-9eb092624f10",
   "workers": [
     {
       "id": "trialmatch",
       "name": "TrialMatch planner",
       "network": "trialmatch_planner",
       "note": "Each bound link slot allows that center's origin for the whole page; those origins are already in allowed_peers.",
-      "version": "3c5d8296-e155-4b3c-939d-d43f05ac37a4",
+      "version": "d96c82cb-fa85-42bf-80d7-9eb092624f10",
       "exit": 0,
       "warnings": 3
     },
@@ -23,7 +23,7 @@
       "id": "thoracic",
       "name": "Thoracic Center A",
       "network": "thoracic_cohorts",
-      "version": "ea24348d-53a8-4089-b3e8-7b96d83a9071",
+      "version": "d79c0cc9-e47e-416a-8840-ac4c9adef984",
       "exit": 0,
       "warnings": 0
     },
@@ -31,7 +31,7 @@
       "id": "biomarker",
       "name": "Biomarker Center B",
       "network": "biomarker_cohorts",
-      "version": "8c15accb-c81c-4289-9a62-f1b7b8f3c937",
+      "version": "aebd233d-32ba-43b0-9ede-a7ac2c463e43",
       "exit": 0,
       "warnings": 0
     },
@@ -39,7 +39,7 @@
       "id": "regional",
       "name": "Regional Oncology C",
       "network": "regional_cohorts",
-      "version": "b6a032e9-3c06-41d4-bc31-a4ae8d016abe",
+      "version": "d3758bfc-3bd1-487d-8102-806a67da67b7",
       "exit": 0,
       "warnings": 0
     }
@@ -52,7 +52,7 @@
     },
     {
       "check": "Load and run that network in a browser with the site's published default router and model; if BYOK is offered, also demonstrate the user-selected path.",
-      "evidence": "Default model google/gemini-3.1-flash-lite through the site's judge access, no visitor key: 3 of 3 centers answered in 3.4 s, 3 model calls through the planner, 0 straight to Otari. Visitor key (BYOK): 3 cold asks answered on google/gemini-3.1-flash-lite with reasoning none.",
+      "evidence": "Default model google/gemini-3.1-flash-lite through the site's judge access, no visitor key: 3 of 3 centers answered in 4.5 s, 3 model calls through the planner, 0 straight to Otari. Visitor key (BYOK): 3 cold asks answered on google/gemini-3.1-flash-lite with reasoning none.",
       "result": "pass"
     },
     {
@@ -81,7 +81,7 @@
       "result": "pass"
     }
   ],
-  "spend": "$0.0042",
+  "spend": "$0.0025",
   "trial_node": {
     "command": "node trial-node/cli.mjs <NCT ID> --out <new or empty folder> --caller <planner origin>",
     "what": "Reads one live ClinicalTrials.gov record and writes a cited center bundle: published records, site memo, agent network, a registry copy and the compiled rules. Slot requests stay off unless the study is recruiting. The site operations it writes (slots, stipend, first visit) are simulated placeholders, not availability from an authorized site.",
