@@ -9,8 +9,15 @@ import { fileURLToPath } from "node:url";
 const CLI = fileURLToPath(new URL("../trial-node/cli.mjs", import.meta.url));
 const RECORD = fileURLToPath(new URL("../data/frozen/NCT06908304.json", import.meta.url));
 
-function trialNode(out, ...extra) {
-  return spawnSync(process.execPath, [CLI, "NCT06908304", "--record", RECORD, "--out", out, "--caller", "http://127.0.0.1:8090", "--today", "2026-12-02", ...extra], { encoding: "utf8" });
+const BASE = [CLI, "NCT06908304", "--record", RECORD, "--today", "2026-12-02"];
+const trialNode = (out, ...extra) => spawnSync(process.execPath, [...BASE, "--out", out, "--caller", "http://127.0.0.1:8090", ...extra], { encoding: "utf8" });
+const withoutCaller = (out) => spawnSync(process.execPath, [...BASE, "--out", out], { encoding: "utf8" });
+
+function published(out) {
+  const json = (path) => JSON.parse(readFileSync(join(out, path), "utf8"));
+  const manifest = json("public/agent-manifest.json");
+  const records = json("public/offers/records.json");
+  return { action: manifest.request_contract.action, bridge: Boolean(manifest.actions), records: records.trials[0].requests, memo: records.memo[0].text, home: /requests (enabled|disabled)/.exec(readFileSync(join(out, "public/index.html"), "utf8"))[1], lookup: readFileSync(join(out, "public/index.html"), "utf8").includes("Receipt lookup") };
 }
 
 function workspace(t) {
@@ -51,4 +58,27 @@ test("trial-node --force writes its own files and keeps unrelated files in the f
   assert.equal(run.status, 0, run.stderr);
   assert.equal(readFileSync(sentinel, "utf8"), "keep me");
   assert.ok(existsSync(join(out, "public/agent-manifest.json")));
+});
+
+test("a recruiting study generated without --caller says requests are disabled everywhere it says anything", (t) => {
+  const out = join(workspace(t), "no-caller");
+  const run = withoutCaller(out);
+  assert.equal(run.status, 0, run.stderr);
+  const printed = JSON.parse(run.stdout);
+  assert.equal(printed.registry_status, "RECRUITING");
+  const said = published(out);
+  assert.deepEqual({ action: said.action, bridge: said.bridge, lookup: said.lookup }, { action: null, bridge: false, lookup: false });
+  assert.deepEqual({ stdout: printed.requests, records: said.records, home: said.home }, { stdout: "disabled", records: "disabled", home: "disabled" });
+  assert.doesNotMatch(said.memo, /takes pre-screen requests here/);
+  assert.match(said.memo, /no pre-screen requests/);
+});
+
+test("the same study generated with --caller says requests are enabled everywhere, and publishes the request action", (t) => {
+  const out = join(workspace(t), "with-caller");
+  const run = trialNode(out);
+  assert.equal(run.status, 0, run.stderr);
+  const said = published(out);
+  assert.deepEqual({ action: said.action, bridge: said.bridge, lookup: said.lookup }, { action: "request_prescreen_slot", bridge: true, lookup: true });
+  assert.deepEqual({ stdout: JSON.parse(run.stdout).requests, records: said.records, home: said.home }, { stdout: "enabled", records: "enabled", home: "enabled" });
+  assert.match(said.memo, /takes pre-screen requests here/);
 });

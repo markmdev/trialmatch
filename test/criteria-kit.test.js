@@ -107,3 +107,19 @@ test("a liver-metastasis allowance stated in another clause keeps a transaminase
   assert.equal(evaluateNode(ast.rule, facts({ ast: { value: "2", unit: "U/L", uln: "1" } })).value, "unknown");
   assert.equal(evaluateNode(ast.rule, facts({ ast: { value: "1", unit: "U/L", uln: "1" } })).value, "true");
 });
+
+test("a gene whose reported result is not confirmed is never a negative: an inclusion stays open and an exclusion is not cleared", () => {
+  const rule = { type: "variant", gene: "EGFR", any_of: ["exon19del", "L858R"] };
+  const tested = { genomics: { tested_genes: ["EGFR", "KRAS"], detected: [] } };
+  const withheld = { genomics: { ...tested.genomics, unconfirmed_genes: ["EGFR"] } };
+  assert.equal(evaluateNode(rule, tested).value, "false");
+  const open = evaluateNode(rule, withheld);
+  assert.equal(open.value, "unknown");
+  assert.match(open.why, /The report's EGFR result is not confirmed/);
+  assert.doesNotMatch(open.why, /no alteration reported/);
+  assert.equal(evaluateNode({ type: "not", child: rule }, withheld).value, "unknown");
+  assert.equal(evaluateNode({ type: "variant", gene: "KRAS", any_of: ["G12C"] }, withheld).value, "false");
+  const documented = { genomics: { tested_genes: ["EGFR"], detected: [{ gene: "EGFR", alteration: "exon19del" }], unconfirmed_genes: ["EGFR"] } };
+  assert.equal(evaluateNode(rule, documented).value, "true");
+  assert.equal(evaluateNode({ type: "variant", gene: "EGFR", any_of: ["T790M"] }, documented).value, "unknown");
+});

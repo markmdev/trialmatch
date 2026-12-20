@@ -18,7 +18,10 @@ export function tree(folder, prefix = "") {
   return out;
 }
 
-export function centerRecords(spec, registry) {
+// WHY: one condition decides whether a study takes slot requests; the manifest, home page, records and CLI all read its result.
+export const requestsEnabled = ({ status, flag, callers }) => callers.length > 0 && status === "RECRUITING" && flag !== "disabled";
+
+export function centerRecords(spec, registry, { callers }) {
   return {
     contract: "trialmatch-records/v1",
     center: { id: spec.id, name: spec.name, label: spec.label, kind: spec.kind, disclosure: spec.disclosure, network: spec.network },
@@ -35,7 +38,7 @@ export function centerRecords(spec, registry) {
         registry_status: r.status,
         registry_version: r.version_date,
         source: r.source,
-        requests: r.status === "RECRUITING" && t.requests !== "disabled" ? "enabled" : "disabled",
+        requests: requestsEnabled({ status: r.status, flag: t.requests, callers }) ? "enabled" : "disabled",
         cohorts: t.cohorts,
       };
     }),
@@ -45,7 +48,7 @@ export function centerRecords(spec, registry) {
 
 export function centerManifest(records, { callers }) {
   const name = records.center.network;
-  const requestable = callers.length > 0 && records.trials.some((t) => t.requests === "enabled");
+  const requestable = records.trials.some((t) => t.requests === "enabled");
   return {
     brand: records.center.label,
     networks: [

@@ -5,7 +5,7 @@ import { fullDate } from "./dates.js";
 import { finishConnect, forgetKey, keepKey, startConnect, tabKey } from "./key.js";
 import { FIELDS, NOT_SENT, requestArgs, requestSlot } from "./request.js";
 import { readStudy, rulesetFromStudy } from "./rules.js";
-import { liveChanges, liveTally, offerAction, offersFrom, receiptLabel, resultApplies, slotRequestPlan, unchangedText } from "./offers.js";
+import { liveChanges, liveTally, offerAction, offersFrom, receiptLabel, resultApplies, slotRequestPlan, staleness, supersededBy, unchangedText } from "./offers.js";
 import { createSeam } from "./seam.js";
 import { clearJudge, judgeRouter, judgeSession, judgeStatus } from "./judge.js";
 import { EnterKey } from "../runtime/enter-key.js";
@@ -64,9 +64,10 @@ function numberOf(offer) {
   return numbers.get(offer.offer_id);
 }
 
-function vaultOffer(offer) {
+function vaultOffer(center, offer) {
   const live = state.registry.get(offer.trial.nct);
   return {
+    ...(center.superseded ? { superseded: supersededBy(offer, center.superseded) } : {}),
     n: numberOf(offer),
     offer_id: offer.offer_id,
     center: { id: offer.center.id, name: offer.center.name, label: offer.center.label },
@@ -88,7 +89,7 @@ const vault = () => $("vault").contentWindow;
 let vaultLoaded = false;
 function postVault() {
   if (!vaultLoaded) return;
-  const offers = [...state.centers.values()].filter((c) => c.shown).flatMap((c) => c.offers.map(vaultOffer));
+  const offers = [...state.centers.values()].filter((c) => c.shown).flatMap((c) => c.offers.map((offer) => vaultOffer(c, offer)));
   const needed = new Set(offers.map((o) => o.nct));
   const rulesets = [...state.rulesets.values()].filter((r) => needed.has(r.nct));
   const payload = { type: "trialmatch-public/v1", rulesets, offers, receipt: { label: receiptLabel([...state.centers.values()], state.asked, state.prepared?.published ?? "") } };
@@ -160,7 +161,7 @@ function slipRecord(center) {
 }
 
 function actionFor(center, offer) {
-  return offerAction(offer, { records: center.records, superseded: center.superseded, registryStatus: state.registry.get(offer.trial.nct)?.status ?? null });
+  return offerAction(offer, { records: center.records, superseded: center.superseded?.records_version ?? null, registryStatus: state.registry.get(offer.trial.nct)?.status ?? null });
 }
 
 function select(offerId) {
@@ -831,12 +832,13 @@ function noteRequest(about, result) {
   renderCenters();
 }
 
-function markStale(center, plan, live) {
-  if (plan.kind === "superseded") setCenter(center.id, { ...center, superseded: live.records.records_version });
-  if (plan.kind === "expired") {
-    setCenter(center.id, { ...center, records: live.records, historical: true, statusText: "Historical", offers: center.offers.map((o) => ({ ...o, historical: true, requestable: false })), reason: `Records valid until ${fullDate(live.records.valid_until)} have expired. Shown for reference; slot requests are off.` });
-    postVault();
-  }
+// WHY: whatever reason a center gives for refusing, the records it publishes now say whether the offers shown are still its own.
+function markStale(center, live) {
+  const stale = staleness(center, live.records);
+  if (stale === "superseded") setCenter(center.id, { ...center, superseded: live.records });
+  else if (stale === "expired") setCenter(center.id, { ...center, records: live.records, historical: true, statusText: "Historical", offers: center.offers.map((o) => ({ ...o, historical: true, requestable: false })), reason: `Records valid until ${fullDate(live.records.valid_until)} have expired. Shown for reference; slot requests are off.` });
+  else return;
+  postVault();
 }
 
 async function startRequest(centerId, offerId) {
@@ -882,7 +884,7 @@ async function startRequest(centerId, offerId) {
     entry.outcome = "refused-before-preview";
     entry.refusal = plan.kind;
     finish();
-    markStale(center, plan, live);
+    markStale(center, live);
     noteRequest(about, { status: "refused", message: plan.problem });
     return;
   }
@@ -908,6 +910,14 @@ async function startRequest(centerId, offerId) {
   }
   entry.outcome = result.status;
   entry.result = result;
+  if (result.status === "refused") {
+    try {
+      const now = await openCenter(center.link);
+      if (state.centers.get(centerId) === center) markStale(center, now);
+    } catch (error) {
+      entry.reread = asFailure(error).kind;
+    }
+  }
   noteRequest(about, result);
 }
 

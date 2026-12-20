@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { compileRecord, screen } from "../criteria-kit/index.js";
 import { CASES } from "../vault/cases.js";
 import { extractFacts, profileFrom, readPdf } from "../vault/intake.js";
-import { frozen } from "./support.js";
+import { allConfirmed, frozen } from "./support.js";
 
 const THIO_RENAL = "○ Creatinine clearance (CrCl) ≥ 60 mL/min calculated by the Cockcroft-Gault formula using actual body weight (see Table 18) or 24-hour urine collection.";
 const thio = compileRecord(frozen("NCT06908304"));
@@ -90,8 +90,8 @@ test("demo cases: TM-0412 keeps THIO's CrCl 54 as a documented conflict, TM-0413
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
 async function imported(name, asOf) {
   const read = await readPdf(new Uint8Array(readFileSync(new URL(`../vault/samples/${name}`, import.meta.url))), pdfjs);
-  const { candidates } = extractFacts(read.pages, name);
-  return profileFrom(candidates, { asOf });
+  const found = extractFacts(read.pages, name);
+  return profileFrom(found, allConfirmed(found.candidates), { asOf });
 }
 
 test("synthetic sample PDFs carry the report date and actual-body-weight basis onto CrCl", async () => {

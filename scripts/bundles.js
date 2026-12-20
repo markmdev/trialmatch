@@ -24,8 +24,9 @@ export function frozenRegistry() {
 
 export function centerFiles(id, origins, { registry = frozenRegistry(), patch = (s) => s, network = true, from = spec(id) } = {}) {
   const s = patch(from);
-  const records = centerRecords(s, registry);
-  const files = centerBundle(records, registry, { callers: [origins.trialmatch], workerName: s.worker });
+  const callers = [origins.trialmatch];
+  const records = centerRecords(s, registry, { callers });
+  const files = centerBundle(records, registry, { callers, workerName: s.worker });
   if (!network) {
     const manifest = JSON.parse(files.get("public/agent-manifest.json"));
     manifest.networks = [];

@@ -4,16 +4,17 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { compileRecord } from "../criteria-kit/index.js";
-import { centerBundle, centerRecords } from "../publisher/bundle.js";
+import { centerBundle, centerRecords, requestsEnabled } from "../publisher/bundle.js";
 import { detailUrl, publicRecord } from "../site/registry.js";
 
 const USAGE = "Usage: trial-node <NCT ID> --out <folder> [--caller <planner origin>] [--today YYYY-MM-DD] [--record <registry record JSON>] [--force]";
 
 const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-export function nodeSpec(record, { today }) {
+export function nodeSpec(record, { today, callers }) {
   const id = `node-${record.nct.toLowerCase()}`;
   const recruiting = record.status === "RECRUITING";
+  const takesRequests = requestsEnabled({ status: record.status, callers });
   const name = `Trial node ${record.nct}`;
   const cohort = recruiting
     ? { cohort_id: "main", label: "Main study", status: "open", slots_open: 1, stipend: "none", first_visit: addDays(today, 7) }
@@ -31,9 +32,11 @@ export function nodeSpec(record, { today }) {
     valid_until: addDays(today, 14),
     trials: [{ nct: record.nct, short: record.title.length > 90 ? `${record.title.slice(0, 89)}…` : record.title, cohorts: [cohort] }],
     memo: [
-      { id: "N1", text: recruiting
+      { id: "N1", text: takesRequests
         ? `${record.nct} takes pre-screen requests here: 1 slot, first visit ${cohort.first_visit}.`
-        : `${record.nct} is ${record.status.toLowerCase().replaceAll("_", " ")} on ClinicalTrials.gov, so this node takes no pre-screen requests.` },
+        : recruiting
+          ? `${record.nct} is recruiting on ClinicalTrials.gov, but this node was generated without a caller origin, so it takes no pre-screen requests.`
+          : `${record.nct} is ${record.status.toLowerCase().replaceAll("_", " ")} on ClinicalTrials.gov, so this node takes no pre-screen requests.` },
       { id: "N2", text: `Study facts come from ClinicalTrials.gov record ${record.version_date}: ${record.source}` },
       { id: "N3", text: "Site memos do not change protocol eligibility. The study team confirms eligibility against the full protocol." },
     ],
@@ -57,10 +60,11 @@ export async function buildNode(nct, { caller, today = new Date().toISOString().
   const record = { ...(saved ?? await fetchRecord(id, fetchImpl)) };
   if (record.nct !== id) throw new Error(`The record file is for ${record.nct}, not ${id}.`);
   record.eligibility_sha256 = createHash("sha256").update(record.eligibility).digest("hex");
-  const spec = nodeSpec(record, { today });
+  const callers = caller ? [caller] : [];
+  const spec = nodeSpec(record, { today, callers });
   const registry = { [id]: record };
-  const records = centerRecords(spec, registry);
-  const files = centerBundle(records, registry, { callers: caller ? [caller] : [], workerName: spec.worker });
+  const records = centerRecords(spec, registry, { callers });
+  const files = centerBundle(records, registry, { callers, workerName: spec.worker });
   const rules = compileRecord(record);
   files.set(`public/rules/${id}.json`, `${JSON.stringify(rules, null, 2)}\n`);
   const counts = rules.criteria.reduce((n, c) => ({ ...n, [c.support]: (n[c.support] ?? 0) + 1 }), {});

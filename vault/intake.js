@@ -97,23 +97,30 @@ function geneResult(gene, value) {
   return id && { detected: { gene, alteration: id, ...(detail ? { detail } : {}) }, display: `${describe(gene, id)}${detail ? ` (${detail})` : ""}` };
 }
 
-export function extractFacts(pages, file) {
+const GENE_LEAD = new RegExp(`^(${GENES.join("|")})\\s+(.+)$`);
+const NAMES = GENES.map((gene) => [gene, new RegExp(`\\b${gene}\\b`)]);
+
+export function extractFacts(pages, file, pagesTotal = pages.length) {
   const lines = linesOf(pages);
   const readings = [];
   const unread = [];
+  const unreadGenes = new Set();
   let reportDate = null;
   for (const line of lines) {
     let label;
     let values;
-    const colon = line.cells.length === 1 ? /^(.+?):\s*(.+)$/.exec(line.cells[0]) : null;
-    if (colon) {
-      label = colon[1].trim();
-      values = [colon[2].trim()];
+    // WHY: a gene the line names without the line being read as that gene's result is a result nobody confirmed.
+    const named = (read = []) => { for (const [g, name] of NAMES) if (name.test(line.text) && !read.includes(g)) unreadGenes.add(g); };
+    const split = line.cells.length === 1 ? /^(.+?):\s*(.+)$/.exec(line.cells[0]) ?? GENE_LEAD.exec(line.cells[0]) : null;
+    if (split) {
+      label = split[1].trim();
+      values = [split[2].trim()];
     } else if (line.cells.length >= 2) {
-      label = line.cells[0];
+      label = line.cells[0].replace(/\s*:$/, "");
       values = line.cells.slice(1);
     } else {
       unread.push(line);
+      named();
       continue;
     }
     const dateCell = /report date:\s*(\d{4}-\d{2}-\d{2})/i.exec(line.text);
@@ -124,18 +131,22 @@ export function extractFacts(pages, file) {
     const key = LABELS.find(([re]) => re.test(label))?.[1];
     const read = (value) => gene ? geneResult(gene, value) : key ? interpret(key, label, value, reportDate) : null;
     const options = (key === "diagnosis" ? [values.join(" ")] : values).map(read).filter(Boolean);
+    named(!options.length ? [] : gene ? [gene] : key === "tested" ? options[0].tested : key === "egfr_rate" ? ["EGFR"] : []);
     if (values.length > 1 && options.length > 1) {
       readings.push({ id: `${file}:${line.page}:${Math.round(line.y)}`, label, options: options.map((o) => ({ ...o, source })), source });
       continue;
     }
     if (options.length === 1) readings.push({ id: `${file}:${line.page}:${Math.round(line.y)}`, label, options: [{ ...options[0], source }], source });
-    else if (!/^(patient|synthetic)/i.test(label)) unread.push(line);
+    else if (!/^(patient|synthetic)/i.test(label)) {
+      unread.push(line);
+      if (gene) unreadGenes.add(gene);
+    }
   }
   const { candidates, ambiguities } = foldReadings(file, readings);
   const diagnoses = candidates.filter((c) => c.tumor);
   const mixed = new Set(diagnoses.map((c) => `${c.tumor.site}:${c.tumor.histology}`)).size > 1;
   if (mixed) unread.push(...diagnoses.map((c) => c.source));
-  return { candidates: mixed ? candidates.filter((c) => !c.tumor) : candidates, ambiguities, unread: unread.map((l) => l.text), reportDate };
+  return { candidates: mixed ? candidates.filter((c) => !c.tumor) : candidates, ambiguities, unread: unread.map((l) => l.text), unreadGenes: [...unreadGenes], pages: { read: pages.length, total: pagesTotal }, reportDate };
 }
 
 const fieldOf = (option) => (option.facts ? Object.keys(option.facts)[0] : option.history_complete !== undefined ? "history_complete" : null);
@@ -174,9 +185,19 @@ function foldReadings(file, readings) {
   return { candidates, ambiguities };
 }
 
-export function profileFrom(confirmed, { asOf }) {
-  const profile = { label: "Imported report (confirmed facts only)", as_of: asOf, facts: {}, genomics: { tested_genes: [], detected: [] }, therapies: { history_complete: false, items: [] } };
-  for (const c of confirmed) {
+const geneOf = (option) => option.detected?.gene ?? option.negative ?? null;
+
+// WHY: a gene result the report states but the navigator has not confirmed is unknown, never "tested, nothing found".
+function unconfirmedGenes(found, confirmed) {
+  const open = [...found.candidates.filter((c) => !confirmed.has(c.id)), ...found.ambiguities.filter((a) => !confirmed.has(a.id)).flatMap((a) => a.options)];
+  return [...new Set([...open.map(geneOf), ...found.unreadGenes].filter(Boolean))];
+}
+
+export function profileFrom(found, confirmed, { asOf }) {
+  const profile = { label: "Imported report (confirmed facts only)", as_of: asOf, facts: {}, genomics: { tested_genes: [], detected: [], unconfirmed_genes: [] }, therapies: { history_complete: false, items: [] } };
+  const negative = new Set();
+  for (const c of confirmed.values()) {
+    if (c.negative) negative.add(c.negative);
     if (c.facts) Object.assign(profile.facts, c.facts);
     if (c.tested) profile.genomics.tested_genes = [...new Set([...profile.genomics.tested_genes, ...c.tested])];
     if (c.negative) profile.genomics.tested_genes = [...new Set([...profile.genomics.tested_genes, c.negative])];
@@ -188,6 +209,9 @@ export function profileFrom(confirmed, { asOf }) {
     if (c.history_complete !== undefined) profile.therapies.history_complete = c.history_complete;
     if (c.tumor) profile.tumor = c.tumor;
   }
+  // WHY: with pages left unread, only a confirmed not-detected line says a gene is negative; the panel list alone does not.
+  const beyond = found.pages.total > found.pages.read ? profile.genomics.tested_genes.filter((g) => !negative.has(g)) : [];
+  profile.genomics.unconfirmed_genes = [...new Set([...unconfirmedGenes(found, confirmed), ...beyond])];
   return profile;
 }
 

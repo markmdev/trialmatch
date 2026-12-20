@@ -50,10 +50,12 @@ export async function buildDossier({ label, intro, facts, cover, screenings, gen
     page.drawText(encode(text), { x: 64, y, size, font: bold, color: COLORS.unknown });
     y -= size + 18;
   };
+  const stale = (e, indent) => { if (e.superseded) line(e.superseded, { f: bold, size: 9, gap: 5, indent, color: COLORS.unknown }); };
   const entry = (e, size = 9) => {
     line(e.where, { f: bold, size, gap: 2, indent: 8 });
     if (e.label) line(e.label, { size, gap: 2, indent: 16, color: COLORS[e.verdict] ?? INK });
-    line(e.reason, { size, gap: 5, indent: 16, color: MUTED });
+    line(e.reason, { size, gap: e.superseded ? 2 : 5, indent: 16, color: MUTED });
+    stale(e, 16);
   };
 
   newPage();
@@ -64,17 +66,18 @@ export async function buildDossier({ label, intro, facts, cover, screenings, gen
   if (cover.records) line(cover.records, { color: MUTED, size: 9 });
   line("Research and nurse-navigator pre-screening. Your oncology team confirms eligibility.", { color: MUTED, size: 9, gap: 10 });
   line(cover.headline, { f: bold, size: 12, gap: 3 });
-  line(cover.counts.join(" · "), { color: MUTED, size: 9, gap: 6 });
+  line(cover.counts.join(" · "), { color: MUTED, size: 9, gap: cover.superseded ? 3 : 6 });
+  if (cover.superseded) line(cover.superseded, { f: bold, size: 9, gap: 6, color: COLORS.unknown });
   for (const e of cover.discuss) entry(e);
   if (cover.ruledOut.length) {
     y -= 4;
     line("Ruled out by a documented conflict (hardest conflict shown)", { f: bold, size: 11, gap: 5 });
-    for (const e of cover.ruledOut) line(`${e.where}: ${e.reason}`, { size: 9, gap: 4, indent: 8 });
+    for (const e of cover.ruledOut) { line(`${e.where}: ${e.reason}`, { size: 9, gap: 4, indent: 8 }); stale(e, 16); }
   }
   if (cover.notOpen.length) {
     y -= 4;
     line("Not open at the site", { f: bold, size: 11, gap: 5 });
-    for (const e of cover.notOpen) line(`${e.where}: ${e.label}. ${e.reason}`, { size: 9, gap: 4, indent: 8 });
+    for (const e of cover.notOpen) { line(`${e.where}: ${e.label}. ${e.reason}`, { size: 9, gap: 4, indent: 8 }); stale(e, 16); }
   }
   if (cover.notScreened.length) {
     y -= 4;
@@ -91,6 +94,7 @@ export async function buildDossier({ label, intro, facts, cover, screenings, gen
   for (const s of screenings) {
     line(`${s.nct} - ${s.title}`, { f: bold, size: 12, gap: 4 });
     line(`${s.center} · ${s.cohort} · site status ${s.status} · ${plural(s.slots, "slot")} · registry record ${s.version}`, { color: MUTED });
+    stale(s, 0);
     line(s.label, { f: bold, color: COLORS[s.verdict] ?? INK });
     for (const c of s.conflicts) {
       line(`Conflict: ${c.why}`, { indent: 8 });
