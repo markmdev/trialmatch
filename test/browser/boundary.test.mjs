@@ -1,6 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { CENTERS, KEY, REGISTRY, ROUTER, importReport, leaks, startSite, syntheticPatient, visit } from "./harness.mjs";
+import { CENTERS, KEY, REGISTRY, ROUTER, importReport, leaks, showFacts, startSite, syntheticPatient, visit } from "./harness.mjs";
 import { frozen } from "../support.js";
 
 let site;
@@ -15,6 +15,7 @@ async function withPatient(options) {
   const s = await visit(site, options);
   const patient = await syntheticPatient();
   await importReport(s, patient);
+  await showFacts(s.vault);
   assert.match(await s.vault.evaluate(() => document.body.innerText), new RegExp(`${patient.crcl} mL/min`));
   return { s, patient };
 }
@@ -65,6 +66,7 @@ test("allowing one center reaches only that center, and nothing from the generat
   assert.equal(s.to("thoracic").length, 0);
   assert.equal(s.to("regional").length, 0);
   assert.ok(s.to("biomarker").every((r) => r.method === "GET" && r.body === ""));
+  assert.ok(s.to("biomarker").every((r) => !new URL(r.url).pathname.startsWith("/bridge/")));
   const outside = [...new Set(after.map((r) => r.origin))].sort();
   assert.deepEqual(outside, [new URL(ROUTER).origin, site.origins.biomarker].sort());
 
@@ -77,6 +79,30 @@ test("allowing one center reaches only that center, and nothing from the generat
   assert.match(await page.locator(".turn .turn-meta").textContent(), /0 report bytes sent/);
   assert.deepEqual(await page.evaluate(() => window.trialmatch.log.planner[0].contacts), [{ origin: site.origins.biomarker, allowed: true }].map((c) => ({ ...c })));
   await s.context.close();
+});
+
+test("the outer page blocks the sealed frame from navigating itself to a center", async (t) => {
+  const { context, page, vault, errors } = await visit(site);
+  t.after(() => context.close());
+  assert.equal(new URL(vault.url()).pathname, "/vault/");
+  assert.deepEqual(errors, []);
+  const target = site.origins.regional + "/selfnav?patient=x";
+  await page.evaluate(() => document.addEventListener("securitypolicyviolation", (event) => {
+    window.blockedFrame = [event.effectiveDirective, event.disposition, event.blockedURI];
+  }, { once: true }));
+  const start = site.received.length;
+  const navigation = page.waitForEvent("framenavigated", { predicate: (frame) => frame === vault, timeout: 5000 });
+  await vault.evaluate((url) => { location.href = url; }, target);
+  await navigation;
+  assert.deepEqual(site.received.slice(start).filter((r) => r.server === "regional"), []);
+  assert.notEqual(vault.url(), target);
+  await page.waitForFunction(() => window.blockedFrame, null, { timeout: 5000 });
+  assert.deepEqual(await page.evaluate(() => window.blockedFrame), ["frame-src", "enforce", site.origins.regional]);
+  for (const path of ["/", "/index", "/index.html"]) {
+    const response = await page.request.get(site.origins.trialmatch + path);
+    assert.match(response.headers()["content-security-policy"], /(?:^|;\s*)frame-src 'self'(?:;|$)/);
+  }
+  assert.deepEqual(errors.filter((error) => !error.includes("frame-src 'self'")), []);
 });
 
 test("the generated patient's screening exists only inside the sealed frame, and the frame cannot make a request", async () => {
@@ -129,7 +155,7 @@ test("the generated patient's screening exists only inside the sealed frame, and
   await s.context.close();
 });
 
-test("Ask centers live: declining asks no center, and allowing one center contacts only that center", async () => {
+test("Live availability with an own key: declining asks no center, and allowing one center contacts only that center", async () => {
   const { s, patient } = await withPatient();
   const { page } = s;
   await s.useKey();
@@ -140,17 +166,46 @@ test("Ask centers live: declining asks no center, and allowing one center contac
   assert.equal(await page.evaluate(() => window.trialmatch.log.runs[0].outcome), "declined");
   assert.equal(s.partnerRequests().length, 0);
   assert.equal(s.model.calls.length, 0);
-  assert.match(await page.locator("#run-note").textContent(), /No center was asked\. Nothing left this tab\./);
+  assert.match(await page.locator("#run-note").textContent(), /^No center was asked\.$/);
 
   await s.askLive(["regional"]);
   assert.ok(s.to("regional").length > 0);
   assert.equal(s.to("thoracic").length + s.to("biomarker").length, 0);
   assert.equal((await s.card("regional")).state, "live");
-  for (const id of ["thoracic", "biomarker"]) assert.equal((await s.card(id)).said, "Prepared", id);
+  for (const id of ["thoracic", "biomarker"]) assert.equal((await s.card(id)).state, "prepared", id);
   assert.deepEqual(leaks(s.seen, patient.canaries), []);
   for (const call of s.model.calls) for (const canary of patient.canaries) assert.ok(!call.raw.includes(canary));
   assert.deepEqual(await seam(page), { bytes: 0, messages: 0 });
   await s.context.close();
+});
+
+test("a site-funded check requires consent and sends only public data to the relay and chosen center", async (t) => {
+  const { s, patient } = await withPatient();
+  t.after(() => s.context.close());
+  const { page } = s;
+  await s.fundLive();
+  const mark = s.seen.length;
+  await page.click("#live");
+  await page.waitForSelector("#consent[open]");
+  assert.match(await page.locator("#consent-key").innerText(), /TrialMatch covers this check/);
+  assert.deepEqual(s.seen.slice(mark).map((r) => [r.method, r.url, r.body]), [
+    ["GET", `${site.origins.trialmatch}/api/public-otari/status`, ""],
+  ]);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => window.trialmatch.log.runs[0]?.outcome === "declined");
+  assert.deepEqual(s.partnerRequests(), []);
+  assert.equal(s.model.calls.length, 0);
+  await s.askLive(["biomarker"]);
+  assert.equal(await page.evaluate(() => window.trialmatch.log.runs.at(-1).model), "site-funded");
+  assert.deepEqual([...new Set(s.partnerRequests().map((r) => r.center))], ["biomarker"]);
+  assert.ok(s.partnerRequests().every((r) => r.method === "GET" && !r.body));
+  const posts = s.seen.slice(mark).filter((r) => r.method === "POST");
+  assert.ok(posts.length > 0 && posts.every((r) => r.url === `${site.origins.trialmatch}/api/public-otari/chat/completions`));
+  assert.equal(s.model.calls.length, posts.length);
+  assert.equal((await s.card("biomarker")).state, "live");
+  assert.deepEqual(leaks(s.seen, patient.canaries), []);
+  assert.deepEqual(await seam(page), { bytes: 0, messages: 0 });
+  assert.deepEqual(s.errors, []);
 });
 
 test("the planner's criteria answer is handed the study's public text word for word, read from the registry and nowhere else", async () => {

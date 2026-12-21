@@ -4,75 +4,145 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
-  <title>TrialMatch · Results</title>
+  <title>TrialMatch · Benchmark</title>
   <meta name="description" content="A pre-registered benchmark: a raw language model against TrialMatch's deterministic rule compiler on 50 blind oncology trials and 150 synthetic profiles, with the rule-compiler side recomputed in your browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231257D6'/%3E%3Crect x='5.5' y='6.5' width='13' height='2.5' rx='1.25' fill='%23fff'/%3E%3Crect x='12' y='6.5' width='2.5' height='11.5' rx='1.25' fill='%23fff'/%3E%3Ccircle cx='8.25' cy='14' r='1.9' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./site/fonts.css">
-  <link rel="stylesheet" href="./site/style.css">
+  <link rel="stylesheet" href="./site/tokens.css">
   <link rel="stylesheet" href="./site/results.css">
   <script type="module" src="./site/results.js"></script>
 </head>
 <body>
-  <div class="mast">
-    <header class="top">
-      <div class="brand">
-        <a class="home" href="./" aria-label="TrialMatch home">
-          <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="3" class="m-sheet"/><path d="M1.7 4a2.3 2.3 0 0 1 2.3-2.3h7.4v18.6H4A2.3 2.3 0 0 1 1.7 18z" class="m-seal"/><path d="M14 7.2h4M14 11h4M14 14.8h4" class="m-lines"/></svg>
-          <span class="wordmark">TrialMatch</span>
-        </a>
-        <nav class="tabs" aria-label="Sections">
-          <a href="./">Screening</a>
-          <a href="./results" aria-current="page">Results</a>
-          <a href="./conformance">Conformance</a>
-        </nav>
+  <header class="top">
+    <a class="home" href="./" aria-label="TrialMatch home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" class="mark-tile"/><rect x="5.5" y="6.5" width="13" height="2.5" rx="1.25" class="mark-ink"/><rect x="12" y="6.5" width="2.5" height="11.5" rx="1.25" class="mark-ink"/><circle cx="8.25" cy="14" r="1.9" class="mark-ink"/></svg>
+      <span class="wordmark">TrialMatch</span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="./results" aria-current="page">Benchmark</a>
+      <a href="./conformance">Conformance</a>
+    </nav>
+    <a class="open" href="./">Open screening</a>
+  </header>
+  <main id="results" class="report" aria-busy="true">
+    <section class="lead" aria-labelledby="title">
+      <h1 id="title">Benchmark results</h1>
+      <p class="dek">TrialMatch's rule compiler against a raw language model, on 150 pairs of a trial and a synthetic profile drawn from 50 recruiting oncology trials.</p>
+      <div id="headline" class="figures">
+        <article class="figure" data-figure="conflict_precision">
+          <h2>Conflict calls correct</h2>
+          <p class="figure-value"><b>–</b><span></span></p>
+          <p class="figure-what">Conflicts it called that the answer key confirms.</p>
+          <p class="figure-raw"></p>
+        </article>
+        <article class="figure harm" data-figure="false_clear">
+          <h2>False clears</h2>
+          <p class="figure-value"><b>–</b><span></span></p>
+          <p class="figure-what">Pairs it cleared that the answer key calls a conflict.</p>
+          <p class="figure-raw"></p>
+        </article>
+        <article class="figure" data-figure="conflict_recall">
+          <h2>Conflicts found</h2>
+          <p class="figure-value"><b>–</b><span></span></p>
+          <p class="figure-what">Answer-key conflicts it called a conflict.</p>
+          <p class="figure-raw"></p>
+        </article>
+        <article class="figure" data-figure="unknown_rate">
+          <h2>Sent to oncologist review</h2>
+          <p class="figure-value"><b>–</b><span></span></p>
+          <p class="figure-what">Pairs it handed to an oncologist instead of answering.</p>
+          <p class="figure-raw"></p>
+        </article>
       </div>
-      <div class="top-actions">
-        <span id="engine" class="mode" data-mode="running"><i aria-hidden="true"></i><span id="engine-text">Recomputing in this browser</span></span>
-        <a class="btn" href="./"><span class="live-dot" aria-hidden="true"></span>Ask centers live</a>
+      <p id="counterweight" class="cost"></p>
+      <p id="caught-note" class="aside"></p>
+      <p id="recomputed" class="quiet" role="status">Recomputing the benchmark in this browser…</p>
+    </section>
+
+    <section id="method" aria-labelledby="method-title">
+      <h2 id="method-title">How it was measured</h2>
+      <dl class="facts">
+        <dt>Trials</dt>
+        <dd>50 recruiting oncology trials, drawn by seed and frozen before the compiler changed.</dd>
+        <dt>Pairs</dt>
+        <dd>Three seeded synthetic profiles per trial make 150 pairs. A separate set of 15 stress pairs tests single clauses.</dd>
+        <dt>Two arms</dt>
+        <dd>Both read the same public eligibility text. The raw model is a pinned language model. The TrialMatch rule compiler is deterministic code: it compiles each trial's text into rules and checks each profile against them, with zero model calls.</dd>
+        <dt>Answer key</dt>
+        <dd>Two independent reviewers who did not see either arm's output. They are not clinicians.</dd>
+        <dt>Scope</dt>
+        <dd>This measures rule matching on synthetic profiles. It says nothing about clinical eligibility, outcomes or a zero false-negative rate.</dd>
+      </dl>
+    </section>
+
+    <section id="provenance" aria-labelledby="provenance-title">
+      <h2 id="provenance-title">What is real and what is simulated</h2>
+      <dl class="facts">
+        <dt>Centers</dt>
+        <dd><b>One operator.</b> TrialMatch runs every Test center. Each is a separate site with its own agents and records. None is a hospital, and none is affiliated with a sponsor or a trial site. <a class="go" href="./conformance">See the live origins</a></dd>
+        <dt>Trial records</dt>
+        <dd>Real ClinicalTrials.gov records, each kept with the registry version date it was read at.</dd>
+        <dt>Slots, visits and memos</dt>
+        <dd>Simulated. Open slots, first-visit dates, stipends and site memos are written by the TrialMatch team. A slot request records a simulated receipt in the test center's ledger. No hospital is contacted and no clinical visit is arranged.</dd>
+        <dt>Example patients</dt>
+        <dd>Synthetic. The example cases, the sample reports and every benchmark profile are generated. None is a patient.</dd>
+        <dt>Your own report</dt>
+        <dd>The private workspace reads your report on this device and blocks direct requests to outside sites.</dd>
+        <dt>Try a difficult file</dt>
+        <dd>Download a synthetic test PDF and drop it into the screening workspace to see what TrialMatch does with a report it cannot read.
+          <ul id="difficult" class="files" aria-label="Difficult test files"></ul>
+        </dd>
+      </dl>
+    </section>
+
+    <section id="record" aria-labelledby="record-title">
+      <h2 id="record-title">The full record</h2>
+      <div class="sheet">
+        <div class="sheet-head"><h3>Measure by measure</h3><span id="compare-meta" class="meta"></span></div>
+        <div class="table-wrap"><table id="compare" class="grid measures"></table></div>
+        <p class="foot">Intervals are 95% percentile intervals from 2,000 bootstrap resamples of whole trials, so the three profiles on one trial move together. A rate with no events does not mean zero risk. The rule-of-three bound is a rough pair-level reference, not cluster-adjusted.</p>
       </div>
-    </header>
-    <p class="notice">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b> Every profile below is synthetic.</p>
-  </div>
-  <main id="results" class="results" aria-busy="true">
-    <section class="intro">
-      <span class="lab">Blind benchmark · recruiting oncology trials · synthetic profiles · recomputed in this tab</span>
-      <h1 id="claim">Recomputing the benchmark in this browser</h1>
-      <p id="counterweight" class="counterweight"></p>
-      <p class="lede">Fifty recruiting oncology trials frozen before the compiler changed, three seeded synthetic profiles each, and fifteen stress pairs. Both arms read the same public eligibility text. The raw model is a pinned language model. The TrialMatch rule compiler is deterministic code: criteria-kit compiles each trial's text into rules and checks each profile against them, with zero model calls. The answer key came from two independent reviewers who did not see either arm's output. They are not clinicians.</p>
-      <p class="lede">This measures rule matching on synthetic profiles. It says nothing about clinical eligibility, outcomes or a zero false-negative rate.</p>
-      <p id="provenance" class="provenance"></p>
+      <div class="folds">
+        <details id="matrices">
+          <summary><span class="fold-title">Confusion matrices</span><span class="fold-meta">Rows: answer key · columns: arm</span></summary>
+          <div class="fold-body split">
+            <div><h3>TrialMatch rule compiler</h3><div id="matrix-hybrid"></div></div>
+            <div><h3>Raw model</h3><div id="matrix-raw"></div></div>
+          </div>
+        </details>
+        <details id="false-clears">
+          <summary><span class="fold-title">The raw model's false clears</span><span id="caught-meta" class="fold-meta"></span></summary>
+          <div id="caught" class="fold-body"></div>
+        </details>
+        <details id="stress-pairs">
+          <summary><span class="fold-title">Stress pairs</span><span id="stress-meta" class="fold-meta"></span></summary>
+          <div class="fold-body">
+            <p class="foot">A separate clause-level set, not part of the main pairs: exact limits, omissions, negation, cohorts and date arithmetic.</p>
+            <div class="table-wrap"><table id="stress" class="grid rows"></table></div>
+          </div>
+        </details>
+        <details id="coverage">
+          <summary><span class="fold-title">Compiler coverage on the blind holdout</span><span id="compiler-meta" class="fold-meta"></span></summary>
+          <div class="fold-body">
+            <div id="compiler"></div>
+            <p id="compiler-foot" class="foot"></p>
+          </div>
+        </details>
+        <details id="every-pair">
+          <summary><span class="fold-title">Every pair</span><span id="pairs-meta" class="fold-meta"></span></summary>
+          <div class="fold-body">
+            <label class="filter"><input id="only-diff" type="checkbox" checked> Only pairs where an arm missed the key</label>
+            <div class="table-wrap"><table id="pairs" class="grid rows"></table></div>
+          </div>
+        </details>
+        <details id="receipts">
+          <summary><span class="fold-title">Full method and receipts</span><span class="fold-meta">Seeds, hashes, model settings and spend</span></summary>
+          <div id="method-detail" class="fold-body"></div>
+        </details>
+      </div>
     </section>
-    <section id="headline" class="headline" aria-label="TrialMatch rule compiler against the raw model"></section>
-    <p id="caught-note" class="caught-note"></p>
-    <section class="panel" aria-labelledby="compare-title">
-      <div class="panel-head"><h2 id="compare-title">Main set · 150 pairs across 50 trials</h2><span id="compare-meta" class="meta"></span></div>
-      <div class="table-wrap"><table id="compare" class="grid"></table></div>
-      <p class="foot">Intervals are 95% percentile intervals from 2,000 bootstrap resamples of whole trials, so the three profiles on one trial move together. A rate with no events does not mean zero risk. The rule-of-three bound is a rough pair-level reference, not cluster-adjusted.</p>
-    </section>
-    <section class="split">
-      <section class="panel" aria-labelledby="matrix-raw-title"><div class="panel-head"><h2 id="matrix-raw-title">Raw model</h2><span class="meta">rows: answer key · columns: arm</span></div><div id="matrix-raw"></div></section>
-      <section class="panel" aria-labelledby="matrix-hybrid-title"><div class="panel-head"><h2 id="matrix-hybrid-title">TrialMatch rule compiler</h2><span class="meta">rows: answer key · columns: arm</span></div><div id="matrix-hybrid"></div></section>
-    </section>
-    <section class="panel" aria-labelledby="caught-title">
-      <div class="panel-head"><h2 id="caught-title">The raw model's false clears</h2><span id="caught-meta" class="meta"></span></div>
-      <div id="caught"></div>
-    </section>
-    <section class="panel" aria-labelledby="stress-title">
-      <div class="panel-head"><h2 id="stress-title">Stress pairs · separate clause-level set</h2><span id="stress-meta" class="meta"></span></div>
-      <div class="table-wrap"><table id="stress" class="grid rows"></table></div>
-    </section>
-    <section class="panel" aria-labelledby="compiler-title">
-      <div class="panel-head"><h2 id="compiler-title">Compiler coverage on the blind holdout</h2><span id="compiler-meta" class="meta"></span></div>
-      <div id="compiler"></div>
-      <p id="compiler-foot" class="foot"></p>
-    </section>
-    <section class="panel" aria-labelledby="pairs-title">
-      <div class="panel-head"><h2 id="pairs-title">Every pair</h2><label class="filter"><input id="only-diff" type="checkbox" checked> Only pairs where an arm missed the key</label></div>
-      <div class="table-wrap"><table id="pairs" class="grid rows"></table></div>
-    </section>
-    <section class="panel" aria-labelledby="method-title">
-      <div class="panel-head"><h2 id="method-title">Method and receipts</h2></div>
-      <div id="method" class="method"></div>
-    </section>
+
+    <p class="page-note">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b> Every profile on this page is synthetic.</p>
   </main>
 </body>
 </html>

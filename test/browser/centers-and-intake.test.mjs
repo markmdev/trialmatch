@@ -10,7 +10,7 @@ import { OtariConnect } from "../../runtime/otari-connect.js";
 import { serve } from "../../scripts/serve.mjs";
 import { buildNode } from "../../trial-node/cli.mjs";
 import { frozen } from "../support.js";
-import { CENTERS, KEY, dossierText, startSite, visit } from "./harness.mjs";
+import { CENTERS, KEY, dossierText, example, openCenter, openPlanner, startSite, visit } from "./harness.mjs";
 
 const NCT = "NCT06845319";
 const A = "thoracic:NCT07087223:phase-ii";
@@ -143,8 +143,9 @@ const setupView = (page) => page.evaluate(() => ({
   address: location.search,
 }));
 
-async function throughOtari(page) {
-  await Promise.all([page.waitForEvent("load"), page.click("#planner-connect")]);
+async function throughOtari(page, waiting = false) {
+  if (!waiting) await openPlanner(page);
+  await Promise.all([page.waitForEvent("load"), page.click(waiting ? "#consent-otari" : "#planner-connect")]);
   await loaded(page);
 }
 
@@ -161,7 +162,7 @@ for (const view of ["desktop", "phone"]) {
     const choice = vault.locator(".intake-list li.ambiguous");
     assert.equal(await choice.count(), 1);
     assert.match(await choice.innerText(), /Age: 2 different values in this report[\s\S]*p1[\s\S]*p2/);
-    assert.deepEqual(await choice.locator("button").allTextContents(), ["Age 57", "Age 62", "Leave unset"]);
+    assert.deepEqual(await choice.locator("button").allTextContents(), ["Age 57", "Age 62", "Leave unset", "Enter a value"]);
     assert.equal(await choice.locator('button[aria-pressed="true"]').innerText(), "Leave unset");
 
     await vault.click(".intake-actions .quiet");
@@ -170,29 +171,35 @@ for (const view of ["desktop", "phone"]) {
     await vault.waitForFunction(() => window.vault.rendered.caseId === "imported");
     assert.equal((await facts(vault)).Age, undefined);
     assert.equal((await facts(vault)).Hb, undefined);
-    assert.match(await vault.locator("#case-summary").innerText(), /4 confirmed values · first 12 of 13 pages read/);
+    const summary = vault.locator("#work-count");
+    assert.equal(await summary.innerText(), "4 confirmed values · first 12 of 13 pages read");
+    assert.ok(await summary.evaluate((node) => node.getBoundingClientRect().right <= innerWidth));
+    await vault.click("#edit-values");
+    assert.match(await vault.locator(".intake-warn").innerText(), /Read the first 12 of 13 pages/);
 
     await choice.locator("button", { hasText: "Age 57" }).click();
     assert.match(await vault.locator(".intake-stale").innerText(), /still uses the values confirmed earlier/);
     await vault.locator(".intake-actions .primary", { hasText: "Update screening with 5 confirmed values" }).click();
-    await vault.waitForFunction(() => document.querySelector("#case-summary").textContent.includes("5 confirmed values"));
+    await vault.waitForFunction(() => document.querySelector("#work-count").textContent.includes("5 confirmed values"));
     assert.equal((await facts(vault)).Age, "57");
+    await vault.click("#edit-values");
     assert.equal(await vault.locator(".intake-stale").count(), 0);
-
     await choice.locator("button", { hasText: "Age 62" }).click();
     assert.equal(await choice.locator('button[aria-pressed="true"]').innerText(), "Age 62");
     await vault.click(".intake-actions .primary");
     await vault.waitForFunction(() => document.querySelector("#facts").textContent.includes("62"));
     assert.equal((await facts(vault)).Age, "62");
 
+    await vault.click("#edit-values");
     await choice.locator("button", { hasText: "Leave unset" }).click();
-    const ecog = vault.locator(".intake-list li", { hasText: "ECOG 1" }).locator("button");
+    const ecog = vault.locator(".intake-list li", { hasText: "ECOG 1" }).locator(".chip");
     assert.equal(await ecog.getAttribute("aria-pressed"), "true");
     await ecog.click();
     assert.equal(await ecog.getAttribute("aria-pressed"), "false");
     assert.equal(await ecog.innerText(), "Confirm");
     await vault.locator(".intake-actions .primary", { hasText: "Update screening with 3 confirmed values" }).click();
-    await vault.waitForFunction(() => document.querySelector("#case-summary").textContent.includes("3 confirmed values"));
+    await vault.waitForFunction(() => document.querySelector("#work-count").textContent.includes("3 confirmed values"));
+    assert.equal(await summary.innerText(), "3 confirmed values · first 12 of 13 pages read");
     const kept = await facts(vault);
     assert.equal(kept.Age, undefined);
     assert.equal(kept.ECOG, undefined);
@@ -200,7 +207,12 @@ for (const view of ["desktop", "phone"]) {
 
     const dossier = await dossierText(s);
     assert.match(dossier, /Read the first 12 of 13 pages\. Page 13 was not parsed/);
-    for (const count of await vault.locator("#counts li").allTextContents()) assert.ok(dossier.includes(count), `${count} not in the dossier`);
+    const counts = await vault.locator(".group-head b").allTextContents();
+    assert.equal(counts.length, 3);
+    const [discuss, conflicts, closed] = counts;
+    for (const count of [`${discuss} cohorts to discuss`, `${conflicts} documented conflict`, `${closed} not open at the site`, "10 cohorts screened here"]) {
+      assert.ok(dossier.includes(count), `${count} not in the dossier`);
+    }
     assert.equal(await s.overflow(), 0);
     assert.deepEqual(s.errors, []);
     await s.context.close();
@@ -212,11 +224,11 @@ test("a center the visitor adds is never called TrialMatch's, and a reload conta
   const { page } = s;
   await withNode(s);
   const card = page.locator(`[data-center="${node.id}"]`);
-  assert.equal(await card.locator(".tag").innerText(), "ADDED BY YOU");
+  assert.equal(await card.locator(".slip-kind").innerText(), "Added by you");
   assert.match(await card.innerText(), new RegExp(`${node.host.replace(".", "\\.")} describes itself as[\\s\\S]*TrialMatch does not run it`));
-  assert.equal(await page.locator("#run-meta").innerText(), "3 TEST CENTERS · SIMULATED SLOTS · 1 ADDED BY YOU");
-  assert.match(await page.locator(".operator").innerText(), new RegExp(`Added by you: ${node.host.replace(".", "\\.")}\\. Not run or verified by TrialMatch\\.`));
-  for (const id of CENTERS) assert.equal(await page.locator(`[data-center="${id}"] .tag`).innerText(), "TEST CENTER");
+  assert.deepEqual(await page.locator(".slip-kind").allTextContents(), ["Test center", "Test center", "Test center", "Added by you"]);
+  assert.match(await page.locator("#added-note").innerText(), new RegExp(`Added by you: ${node.host.replace(".", "\\.")}\\. Not run or verified by TrialMatch\\.`));
+  for (const id of CENTERS) assert.equal(await page.locator(`[data-center="${id}"] .slip-kind`).innerText(), "Test center");
 
   await s.useKey();
   const runs = await page.evaluate(() => window.trialmatch.log.runs.length);
@@ -228,9 +240,10 @@ test("a center the visitor adds is never called TrialMatch's, and a reload conta
   await card.locator("button.request").click();
   await page.waitForSelector("#request[open]");
   const preview = await page.locator("#request").innerText();
-  assert.match(preview, new RegExp(`Preview a slot request to ${node.host.replace(".", "\\.")}`));
-  assert.match(preview, /TrialMatch does not operate it and has not verified who does/);
-  assert.doesNotMatch(preview, /operated by TrialMatch|no hospital receives/i);
+  assert.match(await page.locator("#request-dest").innerText(), new RegExp(`at ${plain(node.host)},`));
+  assert.match(preview, new RegExp(`You added ${plain(node.host)}`));
+  assert.match(preview, /TrialMatch does not run it and has not verified who does/);
+  assert.doesNotMatch(preview, /operated by TrialMatch|run by TrialMatch|no hospital receives/i);
   await page.click("#request-cancel");
 
   const mark = node.hits.length;
@@ -240,8 +253,9 @@ test("a center the visitor adds is never called TrialMatch's, and a reload conta
   assert.deepEqual(node.hits.slice(mark), []);
   const remembered = page.locator(`[data-center="remembered-${node.origin}"]`);
   assert.match(await remembered.innerText(), /Not contacted[\s\S]*has not been contacted since this page loaded/);
-  assert.equal(await remembered.locator(".tag").innerText(), "ADDED BY YOU");
+  assert.equal(await remembered.locator(".slip-kind").innerText(), "Added by you");
 
+  await s.fundLive();
   await page.click("#live");
   await page.waitForSelector("#consent[open]");
   assert.deepEqual(await page.locator("#consent-centers input").evaluateAll((boxes) => boxes.map((b) => b.value)), CENTERS);
@@ -266,29 +280,39 @@ test("a center the visitor adds is never called TrialMatch's, and a reload conta
 });
 
 for (const view of ["desktop", "phone"]) {
-  test(`${view}: Ask centers live without a key points at the one key form, and saving a key there continues the ask`, async () => {
+  test(`${view}: a ${view === "desktop" ? "missing" : "spent"} site allowance offers a model key and continues only after consent`, async (t) => {
     const s = await visit(site, { view });
+    t.after(() => s.context.close());
     const { page } = s;
-    assert.equal(await page.locator('input[type="password"]').count(), 1);
-    assert.equal(await page.locator("dialog#key, #forget, #sweep").count(), 0);
+    const url = `${site.origins.trialmatch}/api/public-otari/status`;
+    if (view === "phone") await s.context.route(url, (route) => route.fulfill({ json: { active: false, reason: "quota_exhausted", quotaExhausted: true, relayUnavailable: false, remaining: 0 } }));
+    const probe = page.waitForResponse(url);
     await page.click("#live");
-    await page.waitForFunction(() => document.activeElement?.dataset.agentCheck === "key");
-    assert.equal(await page.locator("dialog[open]").count(), 0);
-    assert.match(await page.locator("#planner-key-note").innerText(), /Add one here and the ask continues/);
-    assert.match(await page.locator("#run-note").innerText(), /No center was asked/);
+    await page.waitForSelector("#consent-connect");
+    assert.equal((await probe).status(), 200);
+    assert.deepEqual(s.failed, []);
+    assert.match(await page.locator("#consent-why").innerText(), view === "desktop" ? /unavailable right now/ : /used up/);
+    assert.match(await page.locator("#consent-why").innerText(), /No center has been asked/);
+    assert.equal(await page.locator("#consent-allow").isHidden(), true);
+    assert.equal(await page.locator("#consent-otari:focus").count(), 1);
+    await page.locator("#consent .own-key summary").click();
+    const key = page.locator("#consent-own-key");
+    assert.equal(await page.locator('#consent input[type="password"]:visible').count(), 1);
+    await key.fill(KEY);
+    const box = await key.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height);
+    await page.click("#consent-own-key-save");
+    await page.waitForSelector("#consent[open] #consent-allow");
+    assert.equal(await key.inputValue(), "");
+    assert.match(await page.locator("#consent-key").innerText(), /your own model key/);
     assert.deepEqual(s.partnerRequests(), []);
-    await page.waitForFunction(() => { const box = document.querySelector('[data-agent-check="key"]').getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; });
-
-    await page.locator('[data-agent-check="key"]').fill(KEY);
-    await page.locator('[data-agent-check="key-save"]').click();
-    await page.waitForSelector("#consent[open]");
+    assert.equal(s.model.calls.length, 0);
     await page.click("#consent-allow");
     await page.waitForFunction(() => window.trialmatch.log.runs.some((r) => r.outcome === "ran"), null, { timeout: 45_000 });
     assert.match(await page.locator("#live-banner").innerText(), /3 of 3 centers answered live/);
     assert.equal(await page.locator("#planner-forget").isVisible(), true);
     assert.equal(await page.locator("#bytes-sent").textContent(), "0");
     assert.deepEqual(s.errors, []);
-    await s.context.close();
   });
 }
 
@@ -315,8 +339,13 @@ test("the center's own confirmation window says the receipt is simulated and pro
   for (const text of [asked, done]) assert.doesNotMatch(text, /follow up|will contact|study team will|appointment/i);
   await page.waitForSelector('[data-center="thoracic"] .request-result');
   const shown = await page.locator('[data-center="thoracic"]').innerText();
-  assert.match(shown, /Simulated receipt recorded · NCT07087223/);
-  assert.match(shown, /TrialMatch operates this test center\. It only recorded the request in its ledger: nobody is contacted, no slot is held and no clinical visit is booked\./);
+  const selected = page.locator('[data-center="thoracic"] .offer.selected');
+  assert.equal(await selected.locator(".nct").innerText(), "NCT07087223");
+  assert.equal(await selected.locator("button.request").count(), 0);
+  assert.equal(shown.match(/Simulated receipt recorded/g)?.length, 1);
+  const receipt = selected.locator(".request-result");
+  assert.equal(await receipt.locator("p").count(), 1);
+  assert.match(await receipt.locator("p").innerText(), /^Thoracic Center A recorded this test request\. No hospital was contacted, no visit is booked and no slot is held\. Receipt R-[0-9A-F]{8}\.$/);
   assert.doesNotMatch(shown, /follow up|coordinator|in a real deployment/i);
   assert.equal(site.servers.thoracic.ledger.count() >= 1, true);
   await s.context.close();
@@ -339,8 +368,10 @@ test("a second publisher with a center ID already in the list is refused, and th
   const receipt = page.locator(`[data-center="${node.id}"] .request-result`);
   await receipt.waitFor();
   const number = /Receipt (R-[0-9A-F]{8})/.exec(await receipt.innerText())[1];
-  assert.match(await receipt.innerText(), /^Receipt recorded · NCT06845319/);
-  assert.equal(await receipt.locator(".next-steps").innerText(), `TrialMatch does not operate ${node.host} and cannot say what it does with the request. The statement above is its own.`);
+  assert.match(await receipt.innerText(), /^Receipt recorded/);
+  assert.equal(await page.locator(`[data-center="${node.id}"] .offer.selected .nct`).innerText(), NCT);
+  assert.equal(await receipt.locator("p").count(), 1);
+  assert.match(await receipt.locator("p").innerText(), new RegExp(`^${plain(node.host)} answered: “.+” Receipt ${number}\\. TrialMatch does not run this center and cannot say what it does with the request\\.$`));
   assert.equal(posts(node), sent + 1);
 
   const before = { offers: await page.locator(".offer").count(), vault: await page.evaluate(() => window.trialmatch.seam.offers) };
@@ -354,7 +385,7 @@ test("a second publisher with a center ID already in the list is refused, and th
   assert.doesNotMatch(await page.locator("#added-note").innerText(), new RegExp(plain(twin.host)));
   const kept = await receipt.innerText();
   assert.ok(kept.includes(number));
-  assert.ok(kept.includes(`TrialMatch does not operate ${node.host}`));
+  assert.ok(kept.includes(`${node.host} answered:`));
   assert.ok(!kept.includes(twin.host));
   assert.deepEqual([posts(node), posts(twin)], [sent + 1, 0]);
 
@@ -365,8 +396,8 @@ test("a second publisher with a center ID already in the list is refused, and th
   await loadButton(page, twin).click();
   await page.waitForFunction((host) => document.querySelector(`[data-center="remembered-${host}"] .slip-state`)?.textContent === "Not loaded", twin.origin);
   assert.match(await remembered(page, twin).locator(".slip-reason").innerText(), new RegExp(`${plain(node.host)} already uses in this list`));
-  assert.deepEqual((await visitorCards(page)).sort(), ["Added · not asked", "Not loaded"]);
-  assert.equal(await page.locator(`[data-center="${node.id}"] .slip-rec`).count(), 1);
+  assert.deepEqual((await visitorCards(page)).sort(), ["Not asked yet", "Not loaded"]);
+  assert.equal(await page.locator(`[data-center="${node.id}"] .slip-kind`).innerText(), "Added by you");
   assert.match(await page.locator(`[data-center="${node.id}"] .slip-reason`).innerText(), new RegExp(`^${plain(node.host)} describes itself`));
   assert.deepEqual(s.errors, []);
   await context.close();
@@ -399,6 +430,7 @@ test("Load cannot be repeated while it runs, and a load that fails says so on th
   await withNode(s);
   await reloaded(page);
 
+  s.expectedHttp.set(`${node.origin}/agent-manifest.json`, 503);
   await context.route(`${node.origin}/agent-manifest.json`, (route) => route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, body: "offline" }), { times: 1 });
   await loadButton(page, node).click();
   await page.waitForFunction((origin) => document.querySelector(`[data-center="remembered-${origin}"] .slip-state`)?.textContent === "Load failed", node.origin);
@@ -417,10 +449,10 @@ test("Load cannot be repeated while it runs, and a load that fails says so on th
   gate.release();
   await page.waitForSelector(`[data-center="${node.id}"]`);
   await page.waitForTimeout(600);
-  assert.deepEqual(await visitorCards(page), ["Added · not asked"]);
+  assert.deepEqual(await visitorCards(page), ["Not asked yet"]);
   assert.deepEqual(await storedLinks(page), [node.link]);
   assert.deepEqual(node.hits.slice(mark), ["GET /agent-manifest.json", "GET /offers/records.json"]);
-  assert.deepEqual(s.errors.filter((e) => !/status of 503/.test(e)), []);
+  assert.deepEqual(s.errors, []);
   await context.close();
 });
 
@@ -431,19 +463,18 @@ test("a center that was added earlier and not loaded is left out of the live cou
   await reloaded(page);
   s.vault = await (await page.waitForSelector("#vault")).contentFrame();
   const { vault } = s;
+  await example(vault);
   await s.useKey();
 
   await s.askLive(["biomarker"]);
   assert.match(await vault.locator("#receipt").innerText(), /^Live · 1 of 3 centers answered · \d{2}:\d{2}$/);
   assert.match(await page.locator("#live-banner").innerText(), /1 of 1 centers answered live/);
-  assert.match(await page.locator("#run-note").innerText(), /^Each center you asked answered through its own agent\./);
 
   await s.askLive();
   assert.match(await vault.locator("#receipt").innerText(), /^Live · 3 of 3 centers answered · \d{2}:\d{2}$/);
   assert.match(await page.locator("#live-banner").innerText(), /3 of 3 centers answered live/);
-  assert.match(await page.locator("#run-note").innerText(), /^Each center you asked answered through its own agent\./);
   assert.equal(await remembered(page, node).locator(".slip-state").innerText(), "Not contacted");
-  assert.match(await dossierText(s), /Center records: Live · 3 of 3 centers answered/);
+  assert.match(await dossierText(s), /Center availability Checked live on 12 Jan 2027 at \d{2}:\d{2}\. 3 of 3 centers answered/);
   await s.context.close();
 });
 
@@ -452,8 +483,8 @@ test("returning from Connect with Otari shows the connected setup at once and re
   const { page } = s;
   await otari(s.context, "approved");
   await page.click("#live");
-  await page.waitForFunction(() => document.activeElement?.dataset.agentCheck === "key");
-  await throughOtari(page);
+  await page.waitForSelector("#consent-connect");
+  await throughOtari(page, true);
   await page.waitForSelector("#consent[open]", { timeout: 5000 });
   assert.deepEqual(await setupView(page), { form: false, setup: true, forget: true, consent: true, intent: [], address: "" });
   assert.match(await page.locator("#planner-setup-text").innerText(), /key ••••/);
@@ -465,6 +496,7 @@ test("returning from Connect with Otari shows the connected setup at once and re
   await page.waitForFunction(() => window.trialmatch.log.runs.some((r) => r.outcome === "ran"), null, { timeout: 45_000 });
   assert.match(await page.locator("#live-banner").innerText(), /3 of 3 centers answered live[\s\S]*Updated live Biomarker Center B/);
   assert.doesNotMatch(await page.locator("#live-banner").innerText(), /New cohort/);
+  for (const id of CENTERS) await openCenter(page, id);
   assert.equal(await page.locator(".offer").count(), 10);
 
   await reloaded(page);
@@ -494,8 +526,8 @@ for (const [reply, said] of [["denied", /Otari sign-in was cancelled/], ["refuse
     const { page } = s;
     await otari(s.context, reply);
     await page.click("#live");
-    await page.waitForFunction(() => document.activeElement?.dataset.agentCheck === "key");
-    await throughOtari(page);
+    await page.waitForSelector("#consent-connect");
+    await throughOtari(page, true);
     await page.waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector("#run-note").innerText), said.source);
     await page.waitForTimeout(2200);
     assert.deepEqual(await setupView(page), { form: true, setup: false, forget: false, consent: false, intent: [], address: "" });
@@ -510,28 +542,79 @@ for (const [reply, said] of [["denied", /Otari sign-in was cancelled/], ["refuse
   });
 }
 
+test("a detected result on a new PDF page shows both neighbours and skips identifiers and bulk confirmation", async (t) => {
+  const s = await visit(site);
+  t.after(() => s.context.close());
+  const { vault } = s;
+  await importPdf(s, "synthetic-context.pdf", [["Age 65", "Prior molecular analysis.", "Patient MRN: OMIT-1"],
+    ["EGFR L858R detected", "Patient ID: OMIT-2", "Not reproduced on repeat testing."]]);
+  const hit = vault.locator('.intake-list [data-detected="EGFR"]');
+  assert.equal(await hit.count(), 1);
+  assert.deepEqual(await hit.locator(".gene-quote > span").allInnerTexts(),
+    ["p1 · “Prior molecular analysis.”", "p2 · “EGFR L858R detected”", "p2 · “Not reproduced on repeat testing.”"]);
+  assert.doesNotMatch(await vault.locator("#intake-result").innerText(), /OMIT-/);
+  await vault.click(".intake-actions .quiet");
+  assert.equal(await hit.locator(".chip").getAttribute("aria-pressed"), "false");
+  await vault.click(".intake-actions .primary");
+  await vault.locator("#work").waitFor();
+  const pdf = await dossierText(s);
+  assert.doesNotMatch(pdf.split("Confirmed facts used")[1].split(/NCT\d{8} -/)[0], /L858R/);
+  assert.doesNotMatch(pdf, /OMIT-|Not reproduced|Prior molecular analysis/);
+  assert.deepEqual(s.errors, []);
+});
+
+test("a wrapped PDF predicate on the next page keeps the whole gene list out of screening and export", async (t) => {
+  const s = await visit(site);
+  t.after(() => s.context.close());
+  const { vault } = s;
+  const list = "EGFR L858R, KRAS G12C, BRAF V600E";
+  await importPdf(s, "synthetic-wrapped.pdf", [["Age 65", "Specimen: tissue", list], ["were not detected."]]);
+  assert.deepEqual(await vault.locator(".intake-list [data-clinical-value]").allTextContents(), ["Age 65", "Specimen tissue"]);
+  assert.ok((await vault.locator(".unread[open] li").allTextContents()).includes(list));
+  await vault.click(".intake-actions .quiet");
+  await vault.click(".intake-actions .primary");
+  await vault.locator("#work").waitFor();
+  for (const nct of ["NCT06248606", "NCT06864624", "NCT03191149"]) {
+    assert.equal(await vault.locator('.row[data-offer*="' + nct + '"]').getAttribute("data-verdict"), "unknown");
+  }
+  const pdf = await dossierText(s);
+  const facts = pdf.split("Confirmed facts used")[1].split(/NCT\d{8} -/)[0];
+  assert.match(facts, /Age 65/);
+  assert.doesNotMatch(facts, /L858R|G12C|V600E/);
+  assert.match(pdf, /KRAS result is not confirmed/);
+  assert.deepEqual(s.errors, []);
+});
+
 test("two identical readings with different dates show their dates, and switching between them asks for an update and changes the dossier date", async () => {
   const s = await visit(site);
   const { vault } = s;
   await importPdf(s, "synthetic-two-dates.pdf", [["Report date: 2026-11-18", "Serum creatinine: 1.9 mg/dL"], ["Report date: 2027-01-08", "Serum creatinine: 1.9 mg/dL"]]);
   const choice = vault.locator(".intake-list li.ambiguous");
-  assert.deepEqual(await choice.locator("button").allTextContents(), ["Serum creatinine 1.9 mg/dL (no reference range), 2026-11-18", "Serum creatinine 1.9 mg/dL (no reference range), 2027-01-08", "Leave unset"]);
+  assert.deepEqual(await choice.locator("button").allTextContents(), ["Serum creatinine 1.9 mg/dL (no reference range), 18 Nov 2026", "Serum creatinine 1.9 mg/dL (no reference range), 8 Jan 2027", "Leave unset", "Enter a value"]);
 
   await choice.locator("button").nth(0).click();
   await vault.locator(".intake-actions .primary", { hasText: "Screen with 1 confirmed value" }).click();
   await vault.waitForFunction(() => window.vault.rendered.caseId === "imported");
-  assert.match(await dossierText(s), /report values dated 2026-11-18/);
+  assert.match(await dossierText(s), /Report values dated 18 Nov 2026/);
 
+  await vault.click("#edit-values");
   await choice.locator("button").nth(1).click();
   assert.match(await vault.locator(".intake-stale").innerText(), /still uses the values confirmed earlier/);
-  assert.match(await dossierText(s), /report values dated 2026-11-18/);
-  assert.match(await vault.locator("#export-note").innerText(), /nothing uploaded · it uses the values confirmed earlier, not your latest choices$/);
+  assert.equal(await vault.locator("#export").isVisible(), false);
+  await vault.click("#review-back");
+  assert.match(await dossierText(s), /Report values dated 18 Nov 2026/);
+  await vault.click("#edit-values");
+  assert.equal(await choice.locator("button").nth(0).getAttribute("aria-pressed"), "true");
+  await choice.locator("button").nth(1).click();
   await vault.locator(".intake-actions .primary", { hasText: "Update screening with 1 confirmed value" }).click();
-  await vault.waitForFunction(() => !document.querySelector(".intake-stale"));
+  await vault.locator("#work").waitFor();
+  assert.equal(await vault.locator(".intake-stale").isVisible(), false);
   const dossier = await dossierText(s);
-  assert.match(dossier, /report values dated 2027-01-08/);
-  assert.doesNotMatch(dossier, /2026-11-18/);
-  assert.match(await vault.locator("#export-note").innerText(), /nothing uploaded$/);
+  assert.match(dossier, /Report values dated 8 Jan 2027/);
+  assert.doesNotMatch(dossier, /18 Nov 2026|2026-11-18/);
+  assert.match(await vault.locator("#export-note").innerText(), /Dossier saved to this device/);
+  assert.equal(await s.page.locator("#bytes-sent").textContent(), "0");
+  await vault.click("#edit-values");
 
   await choice.locator("button").nth(0).click();
   assert.equal(await vault.locator(".intake-stale").count(), 1);
@@ -551,16 +634,18 @@ test("undoing the last confirmed value can still be applied, so the screening an
   assert.equal((await facts(vault)).Age, "57");
   assert.match(await dossierText(s), /Age 57/);
 
+  await vault.click("#edit-values");
   await vault.click(".intake-list .chip.done");
   assert.match(await vault.locator(".intake-stale").innerText(), /still uses the values confirmed earlier/);
   const update = vault.locator(".intake-actions .primary");
   assert.equal(await update.innerText(), "Update screening with 0 confirmed values");
   assert.equal(await update.isEnabled(), true);
   await update.click();
-  await vault.waitForFunction(() => document.querySelector("#case-summary").textContent.includes("0 confirmed values"));
+  await vault.waitForFunction(() => document.querySelector("#work-count").textContent.includes("0 confirmed values"));
   assert.equal((await facts(vault)).Age, undefined);
-  assert.equal(await vault.locator(".intake-stale").count(), 0);
   assert.doesNotMatch(await dossierText(s), /Age 57/);
+  await vault.click("#edit-values");
+  assert.equal(await vault.locator(".intake-stale").count(), 0);
   assert.equal(await update.isDisabled(), true);
   assert.deepEqual(s.errors, []);
   await s.context.close();
@@ -572,7 +657,7 @@ test("phone: three clearance readings that differ only by date wrap inside the w
   await importPdf(s, "synthetic-triple.pdf", [6, 7, 8].map((day) => [`Report date: 2027-01-0${day}`, "Age: 57", "Creatinine clearance (Cockcroft-Gault): 54 mL/min (actual body weight)"]));
   await vault.locator(".intake-list").scrollIntoViewIfNeeded();
   const seen = await vault.evaluate(() => {
-    const body = document.querySelector("#vault-body");
+    const body = document.querySelector("#start");
     const frame = body.getBoundingClientRect();
     return {
       scroll: body.scrollWidth,
@@ -583,28 +668,32 @@ test("phone: three clearance readings that differ only by date wrap inside the w
       }),
     };
   });
-  assert.ok(seen.scroll <= seen.client, `#vault-body scrolls sideways: ${seen.scroll} px in ${seen.client} px`);
-  assert.deepEqual(seen.controls.map((c) => c.text), ["Confirm", ...[6, 7, 8].map((day) => `CrCl 54 mL/min (Cockcroft-Gault, actual body weight), 2027-01-0${day}`), "Leave unset"]);
+  assert.ok(seen.scroll <= seen.client, `#start scrolls sideways: ${seen.scroll} px in ${seen.client} px`);
+  assert.deepEqual(seen.controls.map((c) => c.text), ["Edit", "Confirm", ...[6, 7, 8].map((day) => `CrCl 54 mL/min (Cockcroft-Gault, actual body weight), ${day} Jan 2027`), "Leave unset", "Enter a value", "Add a value"]);
   for (const control of seen.controls) assert.deepEqual([control.text, control.inside, control.cut], [control.text, true, false]);
   assert.equal(await s.overflow(), 0);
   assert.deepEqual(s.errors, []);
   await s.context.close();
 });
 
-test("the download confirmation repeats the summary's screened-of-total line, which the dossier cover also carries", async () => {
+test("the download confirmation counts only cohorts the chart screened, which the dossier cover also carries", async () => {
   const s = await visit(site);
   const { vault } = s;
-  for (const [missing, expected] of [[[], "10 offers screened here"], [["NCT06109558"], "8 of 10 offers screened here"], ["all", "0 of 10 offers screened here"]]) {
+  for (const [missing, expected] of [[[], "10 cohorts screened here"], [["NCT06109558"], "8 of 10 cohorts screened here"], ["all", "0 of 10 cohorts screened here"]]) {
+    if (await vault.locator("#work").isVisible()) await vault.click("#replace");
     await vault.evaluate((drop) => {
       const { state } = window.vault;
       window.everyRuleset ??= new Map(state.rulesets);
       state.rulesets = new Map([...window.everyRuleset].filter(([nct]) => drop !== "all" && !drop.includes(nct)));
-      document.querySelector("#case-select").dispatchEvent(new Event("change"));
     }, missing);
-    const line = (await vault.locator("#counts li").allTextContents()).at(-1);
+    await example(vault);
+    const rows = vault.locator("#cohorts .row");
+    assert.equal(await rows.count(), 10);
+    const pending = await vault.locator('#cohorts .row[data-verdict="pending"]').count();
+    const line = pending ? `${10 - pending} of 10 cohorts screened here` : "10 cohorts screened here";
     assert.equal(line, expected);
     const dossier = await dossierText(s);
-    assert.equal(await vault.locator("#export-note").innerText(), `Dossier saved to this device · ${line} · nothing uploaded`);
+    assert.equal(await vault.locator("#export-note").innerText(), `Dossier saved to this device. ${line}.`);
     assert.ok(dossier.slice(0, dossier.indexOf("Appendix:")).includes(line), `${line} is not on the dossier cover`);
   }
   await s.context.close();

@@ -1,13 +1,9 @@
-fonts/fonts.css embeds subsets of three fonts as WOFF2 data, so no font is fetched from another origin.
-All three are licensed under the SIL Open Font License, Version 1.1. The full license text is in OFL.txt.
+fonts/fonts.css embeds subsets of two fonts as WOFF2 data, so no font is fetched from another origin.
+Both are licensed under the SIL Open Font License, Version 1.1. The full license text is in OFL.txt.
 
 Instrument Sans (variable, weights 400-700)
   Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
   Embedded name table: copyright "Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)", license URL "https://scripts.sil.org/OFL", version "Version 1.000;gftools[0.9.28]".
-
-STIX Two Text (variable, regular and italic, weights 400-700)
-  Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts), with Reserved Font Name "TM Math". STIX Fonts™ is a trademark of The Institute of Electrical and Electronics Engineers, Inc.
-  Embedded name table: copyright "Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts)", license URL "https://scripts.sil.org/OFL", version "Version 2.13 b171".
 
 TM Mono (Regular, Medium, SemiBold): a subset of IBM Plex Mono, renamed
   Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"

@@ -2,10 +2,11 @@ import { Engine } from "../runtime/engine.js";
 import { OtariConnect } from "../runtime/otari-connect.js";
 import { PUBLIC_BRIEF, asFailure, askCenter, failureText, forgetCenter, host, openCenter, splitLink } from "./centers.js";
 import { fullDate } from "./dates.js";
+import { OWN_RECEIPT, answerOf, chevron, el, resultBlock, showConsentDialog, showRequestPreview } from "./dialogs.js";
 import { finishConnect, forgetKey, keepKey, startConnect, tabKey } from "./key.js";
-import { FIELDS, NOT_SENT, requestArgs, requestSlot } from "./request.js";
+import { requestArgs, requestSlot } from "./request.js";
 import { readStudy, rulesetFromStudy } from "./rules.js";
-import { liveChanges, liveTally, offerAction, offersFrom, receiptLabel, resultApplies, slotRequestPlan, staleness, supersededBy, unchangedText } from "./offers.js";
+import { liveChanges, liveTally, offerAction, offersFrom, railStatus, receiptLabel, resultApplies, slotRequestPlan, staleness, supersededBy, trialName, unchangedText } from "./offers.js";
 import { createSeam } from "./seam.js";
 import { clearJudge, judgeRouter, judgeSession, judgeStatus } from "./judge.js";
 import { EnterKey } from "../runtime/enter-key.js";
@@ -28,26 +29,21 @@ const state = {
   notice: null,
   selected: null,
   opened: null,
+  expanded: new Set(),
+  unfolded: null,
+  asking: 0,
   results: new Map(),
   receipts: [],
   check: null,
   asked: new Set(),
-  lastAskMs: 0,
   liveBusy: false,
-  awaitingKey: null,
   plannerBusy: false,
   engine: null,
 };
-const log = { registryReads: [], runs: [], requests: [], planner: [] };
+const log = { registryReads: [], runs: [], requests: [], planner: [], modelCalls: [], allowance: [] };
 const seam = createSeam(() => document.getElementById("vault")?.contentWindow);
 const numbers = new Map();
 window.trialmatch = { state, log, seam: seam.counts };
-
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
-  return node;
-}
 
 const SITE = { open: "Open", paused: "Paused at this site", closed: "Closed at this site" };
 const CHANGE = {
@@ -56,7 +52,7 @@ const CHANGE = {
   first_visit: (c) => `first visit ${fullDate(c.from)} → ${fullDate(c.to)}`,
   stipend: (c) => `stipend now: ${c.to}`,
 };
-const changeText = (update) => (update.added ? "New cohort" : update.removed ? "No longer offered" : update.changes.map((c) => CHANGE[c.field](c)).join(" · "));
+const changeText = (update) => (update.added ? "New cohort" : update.removed ? "No longer offered" : update.changes.map((c) => CHANGE[c.field](c)).join(", "));
 const title = (s) => s.charAt(0) + s.slice(1).toLowerCase().replaceAll("_", " ");
 
 function numberOf(offer) {
@@ -85,79 +81,64 @@ function setCenter(id, center) {
   if (state.check?.centerId === id) state.check = null;
 }
 
-const vault = () => $("vault").contentWindow;
+function availabilityText(centers) {
+  if (!state.prepared?.published) return null;
+  const { answered, down } = liveTally(centers, state.asked);
+  if (!answered.length) return `As published by the centers on ${fullDate(state.prepared.published)}. ${down.length ? "A live check got no answer." : "Not re-checked before this export."}`;
+  const covered = centers.filter((c) => c.shown || state.asked.has(c.id)).length;
+  const at = new Date(Math.max(...answered.map((c) => c.at)));
+  const day = at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `Checked live on ${day} at ${time}. ${answered.length} of ${covered} centers answered${down.length ? `; ${down.length} did not answer` : ""}.`;
+}
+
 let vaultLoaded = false;
 function postVault() {
   if (!vaultLoaded) return;
-  const offers = [...state.centers.values()].filter((c) => c.shown).flatMap((c) => c.offers.map((offer) => vaultOffer(c, offer)));
+  const centers = [...state.centers.values()];
+  const offers = centers.filter((c) => c.shown).flatMap((c) => c.offers.map((offer) => vaultOffer(c, offer)));
   const needed = new Set(offers.map((o) => o.nct));
   const rulesets = [...state.rulesets.values()].filter((r) => needed.has(r.nct));
-  const payload = { type: "trialmatch-public/v1", rulesets, offers, receipt: { label: receiptLabel([...state.centers.values()], state.asked, state.prepared?.published ?? "") } };
-  // WHY: a sandboxed frame has an opaque origin, so "*" is the only target that reaches it; the payload is public.
-  vault().postMessage(payload, "*");
-  seam.post(payload);
-  renderSeam(true);
+  seam.deliver({ type: "trialmatch-public/v1", rulesets, offers, receipt: { label: receiptLabel(centers, state.asked, state.prepared?.published ?? ""), availability: availabilityText(centers) } });
+  renderSeam();
 }
 
-function renderSeam(pulse = false) {
-  const { bytes, offers } = seam.counts;
-  for (const node of document.querySelectorAll("[data-bytes-sent]")) node.textContent = bytes.toLocaleString("en-GB");
-  $("meter").classList.toggle("breach", bytes > 0);
-  for (const node of document.querySelectorAll("[data-offers-in]")) node.textContent = offers;
-  if (!pulse || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const stacked = matchMedia("(max-width: 1180px)").matches;
-  const frames = stacked
-    ? [{ transform: "translateY(12px)", opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.7 }, { transform: "translateY(-16px)", opacity: 0 }]
-    : [{ transform: "translateX(34px)", opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.7 }, { transform: "translateX(-38px)", opacity: 0 }];
-  $("packet").animate(frames, { duration: 620, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
-  for (const [id, cls] of [["meter", "watch"], ["valve-in", "tick"]]) {
-    $(id).classList.remove(cls);
-    void $(id).offsetWidth;
-    $(id).classList.add(cls);
-  }
+function renderSeam() {
+  const sent = seam.counts.bytes.toLocaleString("en-GB");
+  $("bytes-sent").textContent = sent;
+  $("privacy").toggleAttribute("data-breach", seam.counts.bytes > 0);
+  $("privacy-label").textContent = seam.counts.bytes > 0 ? `${sent} bytes left the workspace` : "Privacy";
 }
 
-function setMode(mode, text) {
-  state.mode = mode;
-  $("mode").dataset.mode = mode;
-  $("mode-text").textContent = text;
+function startPrivacy() {
+  const show = (open) => {
+    $("privacy-pop").hidden = !open;
+    $("privacy").setAttribute("aria-expanded", String(open));
+  };
+  $("privacy").onclick = () => show($("privacy-pop").hidden);
+  document.addEventListener("pointerdown", (event) => { if (!event.target.closest(".privacy-wrap")) show(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") show(false); });
+  window.addEventListener("blur", () => show(false));
 }
 
-function statusPill(status) {
-  return el("span", { className: `pill pill-${status}`, textContent: SITE[status] ?? status });
+function renderStatus() {
+  const status = railStatus([...state.centers.values()], state.asked, state.prepared?.published ?? "", state.asking);
+  state.mode = status.mode;
+  $("run-meta").textContent = status.text;
+  $("run-meta").dataset.mode = status.mode;
+  $("live").textContent = status.mode === "live" ? "Check again" : "Check live availability";
 }
 
-const shownCenters = new Set();
 const pad = (n) => String(n).padStart(2, "0");
-const SLIP_STATE = { prepared: "prepared", waiting: "prepared", asking: "asking", live: "live", partial: "partial", unavailable: "unavailable", added: "prepared" };
+const SLIP_STATE = { prepared: "prepared", asking: "asking", live: "live", partial: "partial", unavailable: "unavailable", added: "prepared" };
 const nameOf = (center) => center.records?.center.name ?? host(center.origin);
 const ours = (center) => Boolean(state.prepared?.centers.some((c) => c.id === center.id));
-const SVG = "http://www.w3.org/2000/svg";
-function chevron() {
-  const svg = document.createElementNS(SVG, "svg");
-  for (const [k, v] of Object.entries({ class: "chev", viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
-  const path = document.createElementNS(SVG, "path");
-  path.setAttribute("d", "M3.5 1.5 7 5 3.5 8.5");
-  svg.append(path);
-  return svg;
-}
-const RESULT = {
-  received: { tone: "ok", headline: "Receipt recorded" },
-  unknown: { tone: "warn", headline: "Outcome unknown" },
-  declined: { tone: "quiet", headline: "Request not sent" },
-  unconfirmed: { tone: "warn", headline: "Offer not confirmed" },
-  refused: { tone: "quiet", headline: "Request refused" },
-};
+const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 function slipRecord(center) {
-  const records = center.records;
-  if (!records) return "added earlier · not loaded";
-  const parts = [center.earlier && center.earlier !== records.records_version ? `Records ${center.earlier} → ${records.records_version}` : `Records ${records.records_version}`];
-  if (center.status === "unavailable") parts.push(`${host(center.origin)} · no live answer`);
-  else if (center.source === "live") parts.push(`asked live · ${(center.ms / 1000).toFixed(1)} s${center.evidence ? ` · ${center.evidence} memo quotes checked` : ""}`);
-  else if (center.status === "asking") parts.push("asking its agent");
-  else parts.push(center.source === "added" ? "added · not asked" : "prepared");
-  return parts.join(" · ");
+  if (center.source !== "live" || center.status === "unavailable") return null;
+  const published = center.records.published;
+  return `Checked live at ${clock(center.at)}.${published ? ` Published ${fullDate(published)}.` : ""}`;
 }
 
 function actionFor(center, offer) {
@@ -166,60 +147,56 @@ function actionFor(center, offer) {
 
 function select(offerId) {
   state.check = null;
-  state.selected = state.selected === offerId ? null : offerId;
-  state.opened = state.selected;
+  state.opened = state.selected === offerId ? null : offerId;
+  state.selected = offerId;
+  if (vaultLoaded) seam.select(offerId);
+  renderCenters();
+}
+
+function toggleCenter(id) {
+  if (state.expanded.delete(id)) state.unfolded = null;
+  else {
+    state.expanded.add(id);
+    state.unfolded = id;
+  }
   renderCenters();
 }
 
 const SENT = new Set(["received", "unknown"]);
 const receiptsFor = (offerId) => state.receipts.filter((r) => r.about.offer_id === offerId);
 
-function resultBlock(result) {
-  const { about } = result;
-  const { tone, headline } = RESULT[result.status];
-  const { own } = about;
-  const body = result.status === "received"
-    ? `${result.message} Receipt ${result.receipt_id}.`
-    : result.status === "unknown" ? `${result.message} It was not sent again. Look up the receipt in the center's window or on its site before trying again.` : result.message;
-  const next = result.status === "received" ? el("p", { className: "next-steps", textContent: own
-    ? "TrialMatch operates this test center. It only recorded the request in its ledger: nobody is contacted, no slot is held and no clinical visit is booked."
-    : `TrialMatch does not operate ${host(about.origin)} and cannot say what it does with the request. The statement above is its own.` }) : null;
-  const sent = SENT.has(result.status) ? el("p", { className: "mono sent-for", textContent: `${about.offer_version} · ${about.slot_id}` }) : null;
-  return el("div", { className: `request-result tone-${tone}`, role: "status" }, el("strong", { textContent: `${result.status === "received" && own ? "Simulated receipt recorded" : headline} · ${about.nct} ${about.label}` }), el("p", { textContent: body }), sent, next);
+function requestButton(center, offer, result) {
+  const checking = state.check?.offerId === offer.offer_id && state.check.phase === "checking";
+  const button = el("button", { className: "btn quiet request", type: "button", disabled: checking, textContent: checking ? "Checking…" : result?.status === "unconfirmed" ? "Try again" : "Request a slot" });
+  button.dataset.focusKey = `request:${offer.offer_id}`;
+  button.onclick = () => {
+    if (state.selected !== offer.offer_id) select(offer.offer_id);
+    startRequest(center.id, offer.offer_id);
+  };
+  return button;
 }
 
-function offerDetail(center, offer, action, update, id) {
+function offerDetail(center, offer, action, update, result, id) {
   const reg = state.registry.get(offer.trial.nct);
   const records = center.records;
-  const noted = state.results.get(offer.offer_id);
-  const result = noted && resultApplies(noted, offer) ? noted : null;
-  const checking = state.check?.offerId === offer.offer_id && state.check.phase === "checking";
-  const study = el("a", { href: `https://clinicaltrials.gov/study/${offer.trial.nct}`, target: "_blank", rel: "noopener noreferrer", textContent: "open record" });
-  const registry = !reg ? "Reading the registry…" : reg.error ? "Registry unavailable just now" : `${title(reg.status)} · updated ${fullDate(reg.version)}`;
+  const registry = !reg ? "Reading the registry…" : reg.error ? "Unavailable just now" : `${title(reg.status)}, record updated ${fullDate(reg.version)}`;
   const facts = el("dl", { className: "facts" },
+    el("dt", { textContent: "Study" }), el("dd", {}, el("a", { className: "nct", href: `https://clinicaltrials.gov/study/${offer.trial.nct}`, target: "_blank", rel: "noopener noreferrer", textContent: offer.trial.nct })),
+    el("dt", { textContent: "Registry" }), el("dd", { textContent: registry }),
     el("dt", { textContent: "Stipend" }), el("dd", { textContent: offer.cohort.stipend === "none" ? "None published" : offer.cohort.stipend }),
-    el("dt", { textContent: "Offer" }), el("dd", {}, el("span", { className: "mono", textContent: offer.offer_version }), ` · valid until ${fullDate(records.valid_until)}`),
-    el("dt", { textContent: "Registry" }), el("dd", {}, `${registry} · `, study));
-  let act;
-  if (action.can) {
-    const button = el("button", { className: "btn quiet request", type: "button", disabled: checking, textContent: checking ? "Checking the offer is current…" : result?.status === "unconfirmed" ? "Try again" : ours(center) ? "Preview demo slot request" : "Preview slot request" });
-    button.dataset.focusKey = `request:${offer.offer_id}`;
-    button.onclick = () => startRequest(center.id, offer.offer_id);
-    act = el("div", { className: "offer-act" }, button, el("span", { className: "act-note", textContent: ours(center) ? "Simulated slot · sends 4 public fields, nothing from the report" : `Sends 4 public fields to ${host(center.origin)} · nothing from the report` }));
-  } else {
-    const ask = action.kind === "superseded" ? el("button", { className: "btn quiet", type: "button", disabled: state.liveBusy, textContent: `Ask ${nameOf(center)} live` }) : null;
-    if (ask) {
-      ask.dataset.focusKey = `ask:${center.id}`;
-      ask.onclick = () => askLive([center.id]);
-    }
-    act = el("div", { className: "offer-act" }, result?.status === "refused" ? null : el("p", { className: "offer-why", textContent: action.why }), ask);
+    el("dt", { textContent: "Offer" }), el("dd", { textContent: `${records.published ? `Published ${fullDate(records.published)}, valid` : "Valid"} until ${fullDate(records.valid_until)}` }));
+  const why = action.can || result?.status === "refused" ? null : el("p", { className: "offer-why", textContent: action.why });
+  const ask = action.kind === "superseded" ? el("button", { className: "btn quiet", type: "button", disabled: state.liveBusy, textContent: `Check ${nameOf(center)} live` }) : null;
+  if (ask) {
+    ask.dataset.focusKey = `ask:${center.id}`;
+    ask.onclick = () => askLive([center.id]);
   }
   const live = update ? el("div", { className: "live-update" },
     el("strong", { textContent: "Updated live from center agent" }),
     el("span", { className: "change", textContent: changeText(update) }),
     update.quote ? el("q", { textContent: update.quote.quote }) : null,
-    update.quote ? el("span", { className: "quote-check", textContent: `Memo ${update.quote.memo_id}, quoted word for word and checked against ${records.records_version}` }) : null) : null;
-  return el("div", { className: `offer-detail${state.opened === offer.offer_id ? " is-new" : ""}`, id, role: "region", ariaLabel: `Offer ${pad(numberOf(offer))} details` }, live, facts, act, result ? resultBlock(result) : null, ...receiptsFor(offer.offer_id).map(resultBlock));
+    update.quote ? el("span", { className: "quote-check", textContent: "Quoted word for word from the center's memo" }) : null) : null;
+  return el("div", { className: `offer-detail${state.opened === offer.offer_id ? " is-new" : ""}`, id, role: "region", ariaLabel: `${trialName(offer)} details` }, live, facts, why, ask, result ? resultBlock(result) : null, ...receiptsFor(offer.offer_id).map((r) => resultBlock(r)));
 }
 
 function offerRow(center, offer) {
@@ -227,48 +204,44 @@ function offerRow(center, offer) {
   const open = offer.cohort.status === "open";
   const action = actionFor(center, offer);
   const update = center.updates?.find((u) => u.offer_id === offer.offer_id);
-  const received = receiptsFor(offer.offer_id).some((r) => r.status === "received");
+  const receipts = receiptsFor(offer.offer_id).filter((r) => r.status === "received");
+  const requested = receipts.some((r) => resultApplies(r, offer));
   const selected = state.selected === offer.offer_id;
+  const noted = state.results.get(offer.offer_id);
+  const result = noted && resultApplies(noted, offer) ? noted : null;
   const id = `offer-detail-${pad(numberOf(offer))}`;
-  const flag = action.kind === "expired" ? "Records expired" : action.kind === "superseded" ? "Superseded · ask live" : action.kind === "visit-passed" ? "Visit passed" : reg?.status === "RECRUITING" && !open ? "registry says recruiting" : "";
+  const flag = action.kind === "expired" ? "Records expired" : action.kind === "superseded" ? "Superseded, check live" : action.kind === "visit-passed" ? "Visit passed" : reg?.status === "RECRUITING" && !open ? "Registry says recruiting" : "";
   const pick = el("button", { className: "offer-pick", type: "button", ariaExpanded: String(selected) },
-    el("span", { className: "num", textContent: pad(numberOf(offer)) }),
-    el("span", { className: "offer-main" },
-      el("span", { className: "offer-t", title: offer.trial.short }, el("span", { className: "nct", textContent: offer.trial.nct }), offer.trial.short),
-      el("span", { className: "offer-c", textContent: offer.cohort.label }),
-      el("span", { className: "cells" },
-        el("span", { className: `st st-${offer.cohort.status}` }, el("i", { ariaHidden: "true" }), SITE[offer.cohort.status] ?? offer.cohort.status),
-        el("span", { className: "sl", textContent: open ? `${offer.cohort.slots_open} slot${offer.cohort.slots_open === 1 ? "" : "s"}` : "" }),
-        el("span", { className: "visit", textContent: open ? `first visit ${fullDate(offer.cohort.first_visit)}` : "" }),
-        flag ? el("span", { className: "flag", textContent: flag }) : null),
-      update && !selected ? el("span", { className: "row-note live", textContent: `Updated live · ${changeText(update)}` }) : null,
-      received ? el("span", { className: "row-note ok", textContent: ours(center) ? "Simulated receipt recorded" : "Receipt recorded" }) : null));
-  pick.append(chevron());
-  pick.setAttribute("aria-controls", id);
+    el("span", { className: "offer-t", textContent: trialName(offer) }),
+    el("span", { className: "offer-c", textContent: offer.cohort.label }));
+  if (selected) pick.setAttribute("aria-controls", id);
   pick.dataset.focusKey = `pick:${offer.offer_id}`;
   pick.onclick = () => select(offer.offer_id);
-  const row = el("li", { className: `offer${update ? " updated" : ""}${selected ? " selected" : ""}` }, pick, selected ? offerDetail(center, offer, action, update, id) : null);
+  const cells = el("div", { className: "cells" },
+    el("span", { className: `st st-${offer.cohort.status}` }, el("i", { ariaHidden: "true" }), SITE[offer.cohort.status] ?? offer.cohort.status),
+    open ? el("span", { className: "sl", textContent: `${offer.cohort.slots_open} slot${offer.cohort.slots_open === 1 ? "" : "s"}` }) : null,
+    open ? el("span", { className: "visit", textContent: `First visit ${fullDate(offer.cohort.first_visit)}` }) : null,
+    update ? el("span", { className: "updated", textContent: "Updated" }) : null,
+    flag ? el("span", { className: "flag", textContent: flag }) : null);
+  const row = el("li", { className: `offer${update ? " updated" : ""}${selected ? " selected" : ""}` }, pick, cells,
+    receipts.length && !selected ? el("span", { className: "row-note", textContent: ours(center) ? OWN_RECEIPT : "Receipt recorded" }) : null,
+    action.can && !requested ? requestButton(center, offer, result) : null,
+    selected ? offerDetail(center, offer, action, update, result, id) : null);
   row.dataset.offer = offer.offer_id;
   row.dataset.action = action.kind;
   return row;
 }
 
-function centerCard(center) {
-  const fresh = !shownCenters.has(`${center.id}:${center.shown}`);
-  shownCenters.add(`${center.id}:${center.shown}`);
-  const head = el("header", { className: "slip-head" },
-    el("div", {}, el("strong", { textContent: nameOf(center) }), el("span", { className: ours(center) ? "tag" : "tag added", textContent: ours(center) ? "Test center" : "Added by you" })),
-    el("span", { className: "slip-state", textContent: center.statusText }),
-    el("span", { className: "slip-rec", textContent: slipRecord(center) }));
-  const card = el("article", { className: `slip center-${center.status}${fresh ? " is-new" : ""}${fresh && center.source === "live" ? " answered" : ""}` }, head);
-  card.dataset.center = center.id;
-  card.dataset.state = SLIP_STATE[center.status] ?? "prepared";
-  if (center.reason) card.append(el("p", { className: "slip-reason", textContent: center.reason }));
+function centerBody(center, listed, id) {
+  const body = el("div", { className: `slip-body${state.unfolded === center.id ? " is-new" : ""}`, id });
+  const record = slipRecord(center);
+  if (record) body.append(el("p", { className: "slip-rec", textContent: record }));
+  if (center.reason) body.append(el("p", { className: "slip-reason", textContent: center.reason }));
   if (center.status === "unavailable") {
     const retry = el("button", { className: "btn quiet retry", type: "button", disabled: state.liveBusy, textContent: `Retry ${nameOf(center)}` });
     retry.dataset.focusKey = `retry:${center.id}`;
     retry.onclick = () => retryCenter(center.id);
-    card.append(el("div", { className: "slip-retry" }, retry, el("span", { className: "act-note", textContent: state.liveBusy ? "Retry is ready as soon as the current ask finishes" : `Sends the same public request to ${host(center.origin)} · nothing from the report` })));
+    body.append(el("div", { className: "slip-retry" }, retry));
   }
   if (center.status === "remembered") {
     const load = el("button", { className: "btn quiet", type: "button", disabled: Boolean(center.loading), textContent: `Load ${host(center.origin)}` });
@@ -277,32 +250,50 @@ function centerCard(center) {
     const drop = el("button", { className: "link", type: "button", textContent: "Remove" });
     drop.dataset.focusKey = `drop:${center.id}`;
     drop.onclick = () => dropCenter(center);
-    card.append(el("div", { className: "slip-retry" }, load, drop));
+    body.append(el("div", { className: "slip-retry" }, load, drop));
   }
-  const listed = center.shown ? center.offers : [];
   const unlisted = state.receipts.filter((r) => r.about.center === center.id && !listed.some((o) => o.offer_id === r.about.offer_id));
-  if (unlisted.length) card.append(el("div", { className: "slip-receipts" }, ...unlisted.map(resultBlock)));
-  if (listed.length) card.append(el("ul", { className: "offers" }, ...listed.map((offer) => offerRow(center, offer))));
+  if (unlisted.length) body.append(el("div", { className: "slip-receipts" }, ...unlisted.map((r) => resultBlock(r, true))));
+  if (listed.length) body.append(el("ul", { className: "offers" }, ...listed.map((offer) => offerRow(center, offer))));
+  return body;
+}
+
+function centerCard(center) {
+  const open = state.expanded.has(center.id);
+  const listed = center.shown ? center.offers : [];
+  const updates = (center.updates ?? []).length;
+  const bodyId = `center-body-${center.id}`;
+  const head = el("button", { className: "slip-head", type: "button", ariaExpanded: String(open) },
+    el("span", {},
+      el("span", { className: "slip-name", textContent: nameOf(center) }),
+      el("span", { className: "slip-kind", textContent: ours(center) ? "Test center" : "Added by you" })),
+    el("span", { className: "slip-side" },
+      el("span", {},
+        updates ? el("span", { className: "slip-new", textContent: `${updates} update${updates === 1 ? "" : "s"}` }) : null,
+        listed.length ? el("span", { className: "slip-count", textContent: `${listed.length} cohort${listed.length === 1 ? "" : "s"}` }) : null),
+      el("span", { className: "slip-state", textContent: center.statusText })),
+    chevron());
+  if (open) head.setAttribute("aria-controls", bodyId);
+  head.dataset.focusKey = `center:${center.id}`;
+  head.onclick = () => toggleCenter(center.id);
+  const card = el("li", { className: `slip center-${center.status}` }, head, open ? centerBody(center, listed, bodyId) : null);
+  card.dataset.center = center.id;
+  card.dataset.state = SLIP_STATE[center.status] ?? "prepared";
   return card;
 }
 
 function renderCenters() {
   const focused = document.activeElement?.dataset?.focusKey;
   const all = [...state.centers.values()];
+  renderStatus();
   $("centers").replaceChildren(...all.map(centerCard));
   state.opened = null;
+  state.unfolded = null;
   if (focused) document.querySelector(`[data-focus-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   const added = all.filter((c) => !ours(c));
-  $("run-meta").textContent = `${all.length - added.length} test centers · simulated slots${added.length ? ` · ${added.length} added by you` : ""}`;
   $("added-note").hidden = !added.length;
-  $("added-note").textContent = added.length ? ` Added by you: ${[...new Set(added.map((c) => host(c.origin)))].join(", ")}. Not run or verified by TrialMatch.` : "";
-  const note = state.mode === "prepared"
-    ? "Prepared receipt from the centers' published records. Select an offer for its details, or ask live to have each center's own agent answer."
-    : state.mode === "running" ? "Each center's own agent is answering the public request. Offers are checked against the center's published records here."
-    : liveTally(all, state.asked).down.length ? "Every offer shown was checked against its center's published records. A center that did not answer says why on its card."
-    : "Each center you asked answered through its own agent. Every proposal was checked against the center's published records before it was shown.";
-  $("run-note").textContent = state.notice ?? note;
-  $("run-note").hidden = false;
+  $("added-note").textContent = added.length ? `Added by you: ${[...new Set(added.map((c) => host(c.origin)))].join(", ")}. Not run or verified by TrialMatch.` : "";
+  $("run-note").textContent = state.notice ?? "";
 }
 
 function renderRegistry() {
@@ -315,7 +306,7 @@ function renderRegistry() {
       el("td", { textContent: r?.version ? fullDate(r.version) : "" }));
   }));
   const done = [...state.registry.values()].filter((r) => !r.error);
-  $("registry-meta").textContent = done.length ? `Live · ${done.length} records read` : "Live public registry";
+  $("registry-meta").textContent = done.length ? `${done.length} ${done.length === 1 ? "study" : "studies"}` : "";
 }
 
 async function readRegistry(ncts) {
@@ -340,7 +331,7 @@ function centerFromRecords({ id, link, records, manifest, source }) {
   const { origin, network } = splitLink(link);
   const offers = offersFrom(records, new Date());
   const historical = source !== "live" && offers.some((o) => o.historical);
-  return { id, link, origin, network, records, manifest, source, offers, historical, shown: true, status: source === "live" ? "live" : "prepared", statusText: source === "live" ? "Answered" : historical ? "Historical" : "Prepared", reason: historical ? `Records valid until ${fullDate(records.valid_until)} have expired. Shown for reference; slot requests are off.` : null, superseded: null, at: Date.now() };
+  return { id, link, origin, network, records, manifest, source, offers, historical, shown: true, status: source === "live" ? "live" : "prepared", statusText: source === "live" ? "Answered" : historical ? "Historical" : "", reason: historical ? `Records valid until ${fullDate(records.valid_until)} have expired. Shown for reference; slot requests are off.` : null, superseded: null, at: Date.now() };
 }
 
 async function loadPrepared() {
@@ -352,25 +343,12 @@ async function loadPrepared() {
   return prepared;
 }
 
-function reveal(prepared) {
-  const order = prepared.centers.map((c, i) => ({ c, delay: [250, 900, 1600][i] ?? 1600 + i * 500 }));
-  for (const { c } of order) {
+function showPrepared(prepared) {
+  for (const c of prepared.centers) {
     const center = centerFromRecords({ ...c, source: "prepared" });
     center.offers.forEach(numberOf);
-    setCenter(c.id, { ...center, shown: false, status: "waiting", statusText: "Prepared" });
+    setCenter(c.id, center);
   }
-  renderCenters();
-  return Promise.all(order.map(({ c, delay }) => new Promise((resolve) => {
-    setTimeout(() => {
-      if (state.centers.get(c.id)?.status === "waiting") {
-        setCenter(c.id, centerFromRecords({ ...c, source: "prepared" }));
-        renderCenters();
-        renderRegistry();
-        postVault();
-      }
-      resolve();
-    }, delay);
-  })));
 }
 
 function addedCenters() {
@@ -401,7 +379,8 @@ function listCenter(center) {
   if (sameId) return { added: false, said: `${host(center.origin)} publishes center ID “${center.records.center.id}”, which ${host(sameId.origin)} already uses in this list. It was not added, because two centers with one ID cannot be told apart.` };
   if (listed) state.centers.delete(listed.id);
   const id = `added-${center.records.center.id}`;
-  setCenter(id, { ...centerFromRecords({ id, link: center.link, records: center.records, manifest: center.manifest, source: "added" }), shown: false, status: "added", statusText: "Added · not asked", reason: `${host(center.origin)} describes itself as “${center.records.center.label}”. TrialMatch does not run it. Ask centers live to get its cohorts from its own agent.` });
+  setCenter(id, { ...centerFromRecords({ id, link: center.link, records: center.records, manifest: center.manifest, source: "added" }), shown: false, status: "added", statusText: "Not asked yet", reason: `${host(center.origin)} describes itself as “${center.records.center.label}”. TrialMatch does not run it. Check live availability to get its cohorts from its own agent.` });
+  state.expanded.add(id);
   keepAdded([...addedCenters(), center.link]);
   renderCenters();
   return { added: true, said: `Added ${center.records.center.name} from ${host(center.origin)}. Its manifest and offer contract checked out.` };
@@ -430,45 +409,50 @@ function dropCenter(center) {
   renderCenters();
 }
 
-// WHY: a dialog's close event arrives after close() returns; answering only on that event keeps it from reaching the next prompt.
-function answerOf(dialog, unanswered, wire) {
-  return new Promise((resolve) => {
-    let chosen = unanswered;
-    wire((value) => {
-      if (!dialog.open) return;
-      chosen = value;
-      dialog.close();
-    });
-    dialog.addEventListener("close", () => resolve(chosen), { once: true });
-  });
+const FUNDED = Object.freeze({ funded: true, key: "", router: "", model: "" });
+const namesOf = (centers) => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(centers.map(nameOf));
+const DECLINED_SAID = {
+  "ran-out": (centers) => `Free live checks ran out before ${namesOf(centers)} answered. Their published cohorts are shown.`,
+  stalled: (centers) => `Free live checks could not finish for ${namesOf(centers)}. Their published cohorts are shown.`,
+};
+
+async function publicAllowance() {
+  const read = { at: new Date().toISOString() };
+  log.allowance.push(read);
+  let response;
+  try {
+    response = await fetch("/api/public-otari/status", { cache: "no-store" });
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    read.failure = error.message;
+    return { open: false, reason: "unavailable" };
+  }
+  read.status = response.status;
+  if (response.status === 429) return { open: false, reason: "exhausted" };
+  if (!response.ok) return { open: false, reason: "unavailable" };
+  const status = await response.json();
+  read.remaining = status.remaining;
+  if (status.active && status.remaining > 0) return { open: true };
+  return { open: false, reason: status.reason === "quota_exhausted" ? "exhausted" : "unavailable" };
 }
 
-function consentCard(centers) {
-  const dialog = $("consent");
-  $("consent-brief").textContent = PUBLIC_BRIEF;
-  const box = $("consent-centers");
-  box.replaceChildren(el("legend", { textContent: "Centers" }), ...centers.map((c) => el("label", { className: "pick" },
-    el("input", { type: "checkbox", checked: true, value: c.id }),
-    el("span", {}, el("strong", { textContent: c.records?.center.name ?? host(c.origin) }), " ", el("span", { className: "host", textContent: host(c.origin) })))));
-  dialog.showModal();
-  $("consent-allow").focus();
-  return answerOf(dialog, [], (answer) => {
-    $("consent-deny").onclick = () => answer([]);
-    $("consent-form").onsubmit = (event) => {
-      event.preventDefault();
-      answer([...box.querySelectorAll("input:checked")].map((i) => i.value));
-    };
+function consentCard(centers, setup, reason) {
+  return showConsentDialog(centers, setup, reason, {
+    nameOf,
+    ours,
+    judgeToken: judge.token,
+    onOwnKey: () => {
+      state.engine = null;
+      renderKey();
+    },
   });
 }
-
-const OWN_KEY = $("consent-key").textContent;
 
 function endJudge() {
   clearJudge(sessionStorage);
   judge.token = null;
   state.engine = null;
   $("judge").hidden = true;
-  $("consent-key").textContent = OWN_KEY;
   renderKey();
 }
 
@@ -478,11 +462,10 @@ async function renderJudge() {
   note.hidden = false;
   const status = judge.token ? await judgeStatus(judge.token) : { active: false };
   note.dataset.state = status.active ? "active" : "refused";
-  $("judge-text").textContent = status.active ? "Judge live access active" : "Judge link not recognised · Ask centers live uses your own model key";
+  $("judge-text").textContent = status.active ? "Judge access active" : "Judge link not recognised";
   $("judge-clear").hidden = !status.active;
   $("judge-clear").onclick = endJudge;
-  if (status.active) $("consent-key").textContent = "Each center's own cohort desk runs in this tab on TrialMatch's judge access. It receives only this public request:";
-  else {
+  if (!status.active) {
     clearJudge(sessionStorage);
     judge.token = null;
   }
@@ -503,14 +486,32 @@ function renderKey() {
   if (!setup) return;
   const shown = describeSetup(setup, state.engine?.callerModel() || "the planner's model");
   $("planner-setup-text").textContent = judge.token
-    ? "TrialMatch judge access · no key needed"
-    : `${shown.provider} · ${MODEL || shown.model} · key ••••${shown.keyEnd} · sent only to ${shown.host}`;
+    ? "Judge access, no key needed"
+    : `${shown.provider} key ••••${shown.keyEnd}, ${MODEL || shown.model}, sent only to ${shown.host}`;
+}
+
+const SANDBOX = new URL("../runtime/sandbox-worker.js", import.meta.url).href;
+let ownKeyRoute = null;
+
+// WHY: the runtime probes any router override that differs from the site's default; a key for the site's published own-key route needs no override.
+async function overrideFor(setup) {
+  const router = setup.router || OtariConnect.routerFor(setup.key);
+  if (ownKeyRoute === null) {
+    const response = await fetch("./agent-manifest.json", { cache: "no-store" });
+    if (!response.ok) throw new Error(`agent-manifest.json answered ${response.status}`);
+    ownKeyRoute = (await response.json()).llm_router.byok_router;
+  }
+  return router === ownKeyRoute ? "" : router;
 }
 
 async function engineFor(setup) {
   const same = state.engine && state.engine.byokKey === setup.key && state.engine.setupRouter === setup.router && state.engine.setupModel === setup.model;
-  if (same) return state.engine;
-  const engine = new Engine({ originUrl: location.origin, byokKey: setup.key, routerOverride: setup.router || OtariConnect.routerFor(setup.key), modelOverride: MODEL || setup.model, sandboxWorkerUrl: new URL("../runtime/sandbox-worker.js", import.meta.url).href });
+  const engine = same ? state.engine : setup.funded
+    ? new Engine({ originUrl: location.origin, sandboxWorkerUrl: SANDBOX })
+    : new Engine({ originUrl: location.origin, byokKey: setup.key, routerOverride: await overrideFor(setup), modelOverride: MODEL || setup.model, sandboxWorkerUrl: SANDBOX });
+  // WHY: nsdeploy otherwise discovers actions in cross-origin frames. Center agents have no actions here. Only the user's confirmation window loads them.
+  engine.actions.remoteLoads = new Map([...state.centers.values()].map(({ origin, network }) => [engine.registry.cacheKey(origin, network), Promise.resolve()]));
+  if (same) return engine;
   Object.assign(engine, { setupRouter: setup.router, setupModel: setup.model });
   engine.trace.addEventListener("event", ({ detail }) => {
     if (detail.kind === "model_call" && detail.phase === "end") log.modelCalls.push({ model: detail.respModel ?? detail.model, host: detail.routerHost, usage: detail.usage ?? null, ms: Math.round(detail.durationMs), status: detail.status });
@@ -521,7 +522,6 @@ async function engineFor(setup) {
   renderKey();
   return engine;
 }
-log.modelCalls = [];
 
 async function partnerSheet(info) {
   const dialog = $("partner");
@@ -578,14 +578,14 @@ function plannerTurn(text, entry) {
     item.dataset.state = state;
     const calls = log.modelCalls.slice(before);
     const hosts = [...new Set(calls.map((c) => c.host))].join(", ");
-    meta.replaceChildren(`${said} · ${calls.length} model call${calls.length === 1 ? "" : "s"}${hosts ? ` to ${hosts}` : ""} · ${((performance.now() - started) / 1000).toFixed(1)} s · `, el("b", { textContent: seam.counts.bytes.toLocaleString("en-GB") }), " report bytes sent");
+    meta.textContent = `${said} in ${((performance.now() - started) / 1000).toFixed(1)} s, ${calls.length} model call${calls.length === 1 ? "" : "s"}${hosts ? ` to ${hosts}` : ""}, ${seam.counts.bytes.toLocaleString("en-GB")} report bytes sent`;
   };
   return {
     on(event) {
       if (event.type === "tool.started") {
         const step = stepOf(event);
         const out = el("span", { className: "step-out", textContent: "…" });
-        const row = el("li", {}, el("span", { className: "step-who", textContent: `${step.by} →` }), el("span", { className: "mono", textContent: step.name }), el("span", { className: "step-kind", textContent: step.kind }), out);
+        const row = el("li", {}, el("span", { className: "step-who", textContent: `${step.by} →` }), el("span", { className: "step-name", textContent: step.name }), el("span", { className: "step-kind", textContent: step.kind }), out);
         rows.set(step.id, { out, row });
         steps.append(row);
       } else if (event.type === "tool.completed" || event.type === "tool.failed") {
@@ -650,12 +650,9 @@ function startPlanner() {
     state.engine = null;
     renderKey();
     $("planner-note").textContent = "";
-    const waiting = state.awaitingKey;
-    state.awaitingKey = null;
-    if (waiting) askLive(waiting.ids);
-    else engineFor(kept.setup).catch((error) => { $("planner-note").textContent = plannerProblem(error); });
+    engineFor(kept.setup).catch((error) => { $("planner-note").textContent = plannerProblem(error); });
   };
-  $("planner-connect").onclick = () => startConnect((said) => { $("planner-key-note").textContent = said; }, state.awaitingKey);
+  $("planner-connect").onclick = () => startConnect((said) => { $("planner-key-note").textContent = said; }, null);
   $("planner-forget").onclick = forget;
   $("planner-form").onsubmit = (event) => {
     event.preventDefault();
@@ -678,13 +675,13 @@ function forget() {
   renderKey();
 }
 
-const WITHHELD = "Its offers are withheld until it answers. The other centers are unaffected.";
+const WITHHELD = "Its cohorts are withheld until it answers. The other centers are unaffected.";
 
 function settleCenter(c, result, live) {
   if (result.status === "answered") {
     const offers = result.read.offers;
     const complete = result.read.ok && !result.read.missing.length;
-    return { ...c, ...live, source: "live", offers, updates: liveChanges(c.shown ? c.offers : c.withheld ?? [], offers), comparedWith: c.source === "live" ? "live" : "prepared", withheld: null, earlier: c.records?.records_version, shown: true, superseded: null, ms: result.ms, at: Date.now(), evidence: offers.reduce((n, o) => n + o.evidence.length, 0), status: complete ? "live" : "partial", statusText: complete ? "Answered" : "Answered in part", reason: [...result.read.refusals, ...(result.read.missing.length ? [`Not offered by the agent: ${result.read.missing.join(", ")}`] : [])].join(" · ") || null };
+    return { ...c, ...live, source: "live", offers, updates: liveChanges(c.shown ? c.offers : c.withheld ?? [], offers), comparedWith: c.source === "live" ? "live" : "prepared", withheld: null, shown: true, superseded: null, at: Date.now(), status: complete ? "live" : "partial", statusText: complete ? "Answered" : "Answered in part", reason: [...result.read.refusals, ...(result.read.missing.length ? [`Not offered by the agent: ${result.read.missing.join(", ")}`] : [])].join(" · ") || null };
   }
   const reason = result.status === "refused"
     ? `${nameOf(c)}'s answer was refused: ${result.read.refusals.join(" · ")}. ${WITHHELD}`
@@ -706,39 +703,51 @@ async function askOne(engine, c, allowAt, run) {
   if (result.status === "answered") await readRegistry(result.read.offers.map((o) => o.trial.nct));
 }
 
-async function runAsk(ids, { consent }) {
-  if (state.liveBusy) return;
+const MODEL_SIDE = new Set(["agent", "no-proposal"]);
+
+const NO_FALLBACK = Object.freeze({ cut: [], reason: null });
+
+// WHY: the control that opened a dialog is disabled or redrawn meanwhile, so the dialog cannot hand focus back to it. Focus then rests on the page, or for a moment still on a button inside the closed dialog.
+function refocus(keys) {
+  if (document.activeElement !== document.body && document.activeElement.checkVisibility()) return;
+  const opener = keys.map((key) => document.querySelector(`[data-focus-key="${CSS.escape(key)}"]:enabled`)).find(Boolean);
+  (opener ?? $("live")).focus({ preventScroll: true });
+}
+
+async function runAsk(ids, { consent, reason = null }) {
+  if (state.liveBusy) return NO_FALLBACK;
   state.liveBusy = true;
   state.notice = null;
+  const opener = document.activeElement?.dataset?.focusKey;
   $("live").disabled = true;
-  const run = { started: new Date().toISOString(), centers: [], model: MODEL || "site default", retry: !consent };
+  const run = { started: new Date().toISOString(), centers: [], retry: !consent };
   const before = new Map(state.centers);
+  const askedBefore = new Set(state.asked);
   try {
-    const setup = activeSetup();
-    if (!setup) {
-      run.outcome = "no key";
-      state.awaitingKey = { ids };
-      state.notice = "Add a model key to ask the centers' agents. No center was asked.";
-      $("planner-key-note").textContent = "Ask centers live runs each center's agent on your model key. Add one here and the ask continues.";
-      $("planner-key-form").scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      $("planner-key").focus({ preventScroll: true });
-      renderCenters();
-      return;
-    }
     const candidates = [...state.centers.values()].filter((c) => c.records && (!ids || ids.includes(c.id)));
-    const chosen = consent ? await consentCard(candidates) : candidates.map((c) => c.id);
+    let setup = activeSetup();
+    let blocked = null;
+    if (!setup) {
+      // WHY: a check that is here because the free one just failed goes straight to the visitor's own key.
+      const allowance = reason ? { open: false, reason } : await publicAllowance();
+      if (allowance.open) setup = FUNDED;
+      else blocked = allowance.reason;
+    }
+    let chosen = candidates.map((c) => c.id);
+    if (consent || !setup) ({ setup = null, chosen } = await consentCard(candidates, setup, blocked));
     run.allowed = chosen;
+    run.blocked = blocked;
     if (!chosen.length) {
       run.outcome = "declined";
-      state.notice = "No center was asked. Nothing left this tab.";
-      renderCenters();
-      return;
+      state.notice = DECLINED_SAID[reason]?.(candidates) ?? "No center was asked.";
+      return NO_FALLBACK;
     }
+    run.model = setup.funded ? "site-funded" : MODEL || "site default";
     const allowAt = performance.now();
     run.allowAt = allowAt;
     const picked = candidates.filter((c) => chosen.includes(c.id));
     for (const c of picked) setCenter(c.id, { ...c, status: "asking", statusText: "Asking…", reason: null });
-    setMode("running", "Asking centers…");
+    state.asking = picked.length;
     renderCenters();
     let engine;
     try {
@@ -747,13 +756,8 @@ async function runAsk(ids, { consent }) {
       run.outcome = "not started";
       run.detail = String(error?.message ?? error);
       for (const c of picked) setCenter(c.id, before.get(c.id));
-      state.notice = "The live ask could not start, so no center was contacted. Try again.";
-      if (state.asked.size) renderLive();
-      else {
-        setMode("prepared", "Prepared receipt");
-        renderCenters();
-      }
-      return;
+      state.notice = "The live check could not start, so no center was contacted. Try again.";
+      return NO_FALLBACK;
     }
     for (const c of picked) {
       engine.runtimeAllowedPeers.add(c.origin);
@@ -761,75 +765,65 @@ async function runAsk(ids, { consent }) {
     }
     await Promise.all(picked.map((c) => askOne(engine, c, allowAt, run)));
     run.totalMs = Math.round(performance.now() - allowAt);
-    state.lastAskMs = run.totalMs;
     run.outcome = "ran";
-    const updates = picked.flatMap((c) => (state.centers.get(c.id).updates ?? []).map((u) => ({ center: state.centers.get(c.id), update: u })));
-    run.updates = updates.map(({ center, update }) => ({ center: center.id, ...update }));
-    if (!state.selected && updates.length) state.selected = updates[0].update.offer_id;
+    // WHY: a free check that failed on the model side, whether the allowance ran out or the relay or provider was down, is not the center's answer. Its earlier offers come back and the visitor is offered their own key.
+    const cut = setup.funded ? picked.filter((c) => MODEL_SIDE.has(run.centers.find((r) => r.id === c.id)?.failure)) : [];
+    run.fallback = !cut.length ? null : (await publicAllowance()).open ? "stalled" : "ran-out";
+    for (const c of cut) {
+      setCenter(c.id, before.get(c.id));
+      if (!askedBefore.has(c.id)) state.asked.delete(c.id);
+    }
+    run.cut = cut.map((c) => c.id);
+    if (cut.length) postVault();
+    for (const c of picked) if (state.centers.get(c.id).status === "unavailable") state.expanded.add(c.id);
+    const updates = picked.flatMap((c) => (state.centers.get(c.id).updates ?? []).map((u) => ({ center: c.id, ...u })));
+    run.updates = updates;
+    state.asking = 0;
     renderLive();
+    return { cut: run.cut, reason: run.fallback };
   } finally {
     log.runs.push(run);
     state.liveBusy = false;
+    state.asking = 0;
     $("live").disabled = false;
     renderCenters();
+    refocus(opener ? [opener] : []);
   }
 }
 
-const askLive = (ids = null) => runAsk(ids, { consent: true });
-const retryCenter = (id) => runAsk([id], { consent: false });
+async function checkLive(ids, options) {
+  const { cut, reason } = await runAsk(ids, options);
+  if (cut.length) await runAsk(cut, { consent: true, reason });
+}
+
+const askLive = (ids = null) => checkLive(ids, { consent: true });
+const retryCenter = (id) => checkLive([id], { consent: false });
 
 function renderLive() {
   const { asked, answered, down } = liveTally([...state.centers.values()], state.asked);
-  const updates = answered.flatMap((center) => (center.updates ?? []).map((update) => ({ center, update })));
-  const took = `${(state.lastAskMs / 1000).toFixed(1)} s`;
-  setMode(answered.length ? "live" : "prepared", answered.length ? `Live · ${answered.length}/${asked.length} centers · ${took}${updates.length ? ` · ${updates.length} update${updates.length === 1 ? "" : "s"}` : ""}` : "No live answer");
-  renderCenters();
   const banner = $("live-banner");
-  banner.hidden = false;
+  banner.hidden = !asked.length;
+  if (!asked.length) return;
+  const updates = answered.flatMap((center) => (center.updates ?? []).map((update) => ({ center, update })));
   banner.dataset.state = down.length ? "partial" : "live";
   const offerOf = (center, id) => center.offers.find((o) => o.offer_id === id) ?? center.offers[0];
   banner.replaceChildren(...[
-    el("strong", { textContent: `${answered.length} of ${asked.length} centers answered live · ${took}` }),
-    ...down.map((center) => el("span", { className: "banner-down" }, el("b", { textContent: nameOf(center) }), " unavailable · retry on its card")),
-    ...updates.map(({ center, update }) => {
-      const offer = offerOf(center, update.offer_id);
-      return el("span", { className: "banner-update" }, el("b", { textContent: "Updated live" }), ` ${center.records.center.name} · ${update.removed ? update.offer_id : `${offer.trial.nct} ${offer.cohort.label.split(" · ")[0]}`} · ${changeText(update)}`);
-    }),
+    el("strong", { textContent: `${answered.length} of ${asked.length} centers answered live` }),
+    ...down.map((center) => el("span", { className: "banner-down" }, el("b", { textContent: nameOf(center) }), " unavailable, retry in its row")),
+    ...updates.map(({ center, update }) => el("span", { className: "banner-update" }, el("b", { textContent: "Updated live" }), ` ${center.records.center.name}, ${update.removed ? update.offer_id : trialName(offerOf(center, update.offer_id))}: ${changeText(update)}`)),
     updates.length || down.length ? null : el("span", { textContent: unchangedText(answered) }),
-    el("span", { className: "banner-seal" }, el("b", { textContent: seam.counts.bytes.toLocaleString("en-GB") }), " report bytes sent"),
   ].filter(Boolean));
 }
 
 function previewRequest(center, offer, args, check, current) {
-  const dialog = $("request");
-  const name = center.records.center.name;
-  $("request-dest").replaceChildren(el("strong", { textContent: name }), ` · ${host(center.origin)}`, el("br"), `${offer.trial.nct} · ${offer.cohort.label} · first visit ${fullDate(offer.cohort.first_visit)}`);
-  $("request-check").textContent = check;
-  $("request-title").textContent = ours(center) ? "Preview a demo slot request" : `Preview a slot request to ${host(center.origin)}`;
-  $("request-demo").textContent = ours(center)
-    ? `${name} is a test center operated by TrialMatch. Its slots and visit dates are simulated. No hospital receives this request and no clinical visit is booked.`
-    : `You added ${host(center.origin)}. TrialMatch does not operate it and has not verified who does. It describes itself as “${center.records.center.label}”.`;
-  $("request-fields").replaceChildren(...FIELDS.map((k) => el("tr", {}, el("th", { textContent: k }), el("td", { className: "mono", textContent: args[k] }))));
-  $("request-not-sent").replaceChildren(...NOT_SENT.map((t) => el("li", { textContent: t })));
-  $("request-go").textContent = `Continue to ${name}`;
-  dialog.showModal();
-  return answerOf(dialog, { go: false }, (answer) => {
-    $("request-cancel").onclick = () => answer({ go: false });
-    $("request-go").onclick = () => {
-      if (!current()) {
-        answer({ go: false, changed: true });
-        return;
-      }
-      const popup = window.open(center.bridgeUrl, "_blank", "popup,width=560,height=760");
-      answer(popup ? { go: true, popup } : { go: false, blocked: true });
-    };
-  });
+  return showRequestPreview(center, offer, args, check, current, { ours });
 }
 
 function noteRequest(about, result) {
   if (SENT.has(result.status)) state.receipts.push({ ...result, about });
   else state.results.set(about.offer_id, { ...result, about });
   renderCenters();
+  refocus([`request:${about.offer_id}`, `pick:${about.offer_id}`]);
 }
 
 // WHY: whatever reason a center gives for refusing, the records it publishes now say whether the offers shown are still its own.
@@ -848,7 +842,7 @@ async function startRequest(centerId, offerId) {
     renderCenters();
     return;
   }
-  const about = { center: centerId, origin: center.origin, own: ours(center), offer_id: offer.offer_id, offer_version: offer.offer_version, slot_id: offer.slot_id, nct: offer.trial.nct, label: offer.cohort.label };
+  const about = { center: centerId, center_name: nameOf(center), origin: center.origin, own: ours(center), offer_id: offer.offer_id, offer_version: offer.offer_version, slot_id: offer.slot_id, nct: offer.trial.nct, name: trialName(offer), label: offer.cohort.label };
   const entry = { offer_id: offer.offer_id, at: new Date().toISOString() };
   log.requests.push(entry);
   const check = { offerId, centerId, phase: "checking" };
@@ -892,7 +886,7 @@ async function startRequest(centerId, offerId) {
   renderCenters();
   const target = { ...center, ...live, bridgeUrl: plan.bridgeUrl };
   const args = requestArgs(offer);
-  const confirmed = `Offer version ${offer.offer_version} matches what ${live.records.center.name} publishes now, valid until ${fullDate(live.records.valid_until)}.`;
+  const confirmed = `${live.records.center.name} still publishes this offer, valid until ${fullDate(live.records.valid_until)}. It confirms the request in its own window.`;
   const choice = await previewRequest(target, offer, args, confirmed, current);
   finish();
   entry.args = args;
@@ -926,17 +920,16 @@ async function boot() {
     await start();
   } catch (error) {
     log.boot = String(error?.message ?? error);
-    setMode("prepared", "Not loaded");
     const again = el("button", { className: "link", type: "button", textContent: "Reload" });
     again.onclick = () => location.reload();
-    $("run-note").replaceChildren("The centers' prepared receipt could not be loaded. The private workspace is unaffected. ", again);
-    $("run-note").hidden = false;
+    $("run-note").replaceChildren("The centers' published cohorts could not be loaded. The private workspace is unaffected. ", again);
   }
 }
 
 async function start() {
   window.addEventListener("message", (event) => { if (seam.receive(event)) renderSeam(); });
   renderSeam();
+  startPrivacy();
   $("vault").addEventListener("load", () => { vaultLoaded = true; postVault(); });
   $("vault").src = "./vault/";
   $("live").onclick = () => askLive();
@@ -948,21 +941,23 @@ async function start() {
   };
   renderKey();
   renderJudge();
-  const connected = await finishConnect();
+  const [connected, prepared] = await Promise.all([finishConnect(), loadPrepared()]);
   if (connected) {
     state.notice = connected.message;
     renderKey();
+    if (connected.status === "connected" && !connected.waitingAsk) $("agents").open = true;
   }
-  const prepared = await loadPrepared();
-  setMode("prepared", "Prepared receipt");
-  const revealed = reveal(prepared);
+  showPrepared(prepared);
   for (const link of addedCenters()) {
     const remembered = rememberedCenter(link);
     setCenter(remembered.id, remembered);
+    state.expanded.add(remembered.id);
   }
   renderCenters();
+  renderRegistry();
+  postVault();
   const waiting = connected?.waitingAsk;
-  if (waiting && (!waiting.ids || waiting.ids.every((id) => state.centers.get(id)?.records))) revealed.then(() => askLive(waiting.ids));
+  if (waiting && (!waiting.ids || waiting.ids.every((id) => state.centers.get(id)?.records))) askLive(waiting.ids);
   await readRegistry([...new Set(prepared.centers.flatMap((c) => c.records.trials.map((t) => t.nct)))]);
 }
 

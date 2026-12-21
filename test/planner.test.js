@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { apiStudy, frozen, readJson } from "./support.js";
 import { prepared } from "../scripts/bundles.js";
 import { validateData } from "../runtime/actions.js";
-import { Engine } from "../runtime/engine.js";
+import { Engine, selectPeerRouter, selectTopRouter } from "../runtime/engine.js";
+import { JUDGE_MODEL, handlePlannerApi } from "../planner/api.js";
 import { LlmClient } from "../runtime/llm.js";
 import { dispatchToolCall } from "../runtime/runner.js";
 import { TraceBus } from "../runtime/trace.js";
@@ -40,7 +41,7 @@ test("a model override keeps the provider's router, and a custom base URL takes 
 });
 
 test("a key is never pointed at TrialMatch's own server, an unknown provider, or a plain-http host", () => {
-  for (const baseUrl of [`${SITE}/api/judge-otari`, `${SITE}/v1`, "http://llm.example/v1", "llm.example/v1", "https://user:pw@llm.example/v1", "https://llm.example/v1?key=1"]) {
+  for (const baseUrl of [`${SITE}/api/judge-otari`, `${SITE}/api/public-otari`, `${SITE}/v1`, "http://llm.example/v1", "llm.example/v1", "https://user:pw@llm.example/v1", "https://llm.example/v1?key=1"]) {
     const chosen = setupForKey("sk-stand-in-0004", { baseUrl, siteOrigin: SITE });
     assert.equal(chosen.setup, undefined, baseUrl);
     assert.ok(chosen.problem, baseUrl);
@@ -68,6 +69,34 @@ test("each provider's key leaves the browser once, as a bearer header to that pr
     assert.equal(init.headers.Authorization, `Bearer ${key}`, key);
     assert.ok(!url.includes(key) && !init.body.includes(key), key);
   }
+});
+
+test("a center using the caller's publisher-funded router streams through the public relay without a visitor credential", async (t) => {
+  const base = `${SITE}/api/public-otari`;
+  const manifest = { llm_router: { base_url: base, mock: false, publisher_funded: true } };
+  const router = selectPeerRouter(selectTopRouter(manifest, "", ""));
+  const messages = [{ role: "user", content: "Which cohorts are open?" }];
+  const received = [];
+  const env = {
+    otariKey: crypto.randomUUID(),
+    publicBudget: { reserve: () => ({ ok: true }) },
+    fetchImpl: async (url, init) => {
+      received.push({ url, request: JSON.parse(init.body) });
+      return new Response('data: {"choices":[{"delta":{"content":"Open"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n', { headers: { "content-type": "text/event-stream", "otari-request-id": "receipt" } });
+    },
+  };
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, `${base}/chat/completions`);
+    const request = new Request(url, init);
+    assert.equal(request.headers.has("authorization"), false);
+    request.headers.set("origin", SITE);
+    const response = await handlePlannerApi(request, env);
+    assert.equal(response.headers.get("otari-request-id"), "receipt");
+    return response;
+  });
+  const result = await new LlmClient({ ...router, apiKey: crypto.randomUUID() }).chat({ model: JUDGE_MODEL, messages });
+  assert.equal(result.content, "Open");
+  assert.deepEqual(received, [{ url: "https://api.otari.ai/api/v1/chat/completions", request: { model: JUDGE_MODEL, messages, stream: true, max_tokens: 4096 } }]);
 });
 
 function registry() {
@@ -197,4 +226,16 @@ test("a planner answer that repeats a failed center call's raw error is replaced
   assert.equal(plannerAnswer("I could not reach it: https://thoracic.test/agent-manifest.json answered 503.", failed), shown);
   assert.equal(plannerAnswer("Thoracic Center A did not answer, so there are no cohorts to report.", failed), "Thoracic Center A did not answer, so there are no cohorts to report.");
   assert.equal(plannerAnswer("NCT07087223 requires creatinine clearance of at least 60 mL/min.", []), "NCT07087223 requires creatinine clearance of at least 60 mL/min.");
+});
+
+test("public status reports a missing relay or spent allowance as an inactive 200 without reserving a request", async () => {
+  for (const [otariKey, remaining, reason] of [[undefined, 25, "relay_unavailable"], [" ", 25, "relay_unavailable"], [crypto.randomUUID(), 0, "quota_exhausted"], [crypto.randomUUID(), -1, "quota_exhausted"]]) {
+    const req = new Request(SITE + "/api/public-otari/status", { headers: { "sec-fetch-site": "same-origin" } });
+    const answer = await handlePlannerApi(req, { otariKey, publicBudget: { status: () => ({ remaining }) } });
+    assert.equal(answer.status, 200);
+    assert.equal(answer.headers.get("cache-control"), "no-store");
+    const { message, ...state } = await answer.json();
+    assert.deepEqual(state, { active: false, remaining: 0, reason, relayUnavailable: reason === "relay_unavailable", quotaExhausted: reason === "quota_exhausted" });
+    assert.match(message, remaining > 0 ? /unavailable/ : /limit/);
+  }
 });

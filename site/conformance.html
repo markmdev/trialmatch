@@ -6,60 +6,88 @@
   <meta name="referrer" content="no-referrer">
   <title>TrialMatch · Conformance</title>
   <meta name="description" content="TrialMatch against the Open Agentic Web profile: the seven profile checks, check_partner on all four live origins, and the trial-node CLI.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231257D6'/%3E%3Crect x='5.5' y='6.5' width='13' height='2.5' rx='1.25' fill='%23fff'/%3E%3Crect x='12' y='6.5' width='2.5' height='11.5' rx='1.25' fill='%23fff'/%3E%3Ccircle cx='8.25' cy='14' r='1.9' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./site/fonts.css">
-  <link rel="stylesheet" href="./site/style.css">
+  <link rel="stylesheet" href="./site/tokens.css">
   <link rel="stylesheet" href="./site/results.css">
   <script type="module" src="./site/conformance.js"></script>
 </head>
 <body>
-  <div class="mast">
-    <header class="top">
-      <div class="brand">
-        <a class="home" href="./" aria-label="TrialMatch home">
-          <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="3" class="m-sheet"/><path d="M1.7 4a2.3 2.3 0 0 1 2.3-2.3h7.4v18.6H4A2.3 2.3 0 0 1 1.7 18z" class="m-seal"/><path d="M14 7.2h4M14 11h4M14 14.8h4" class="m-lines"/></svg>
-          <span class="wordmark">TrialMatch</span>
-        </a>
-        <nav class="tabs" aria-label="Sections">
-          <a href="./">Screening</a>
-          <a href="./results">Results</a>
-          <a href="./conformance" aria-current="page">Conformance</a>
-        </nav>
+  <header class="top">
+    <a class="home" href="./" aria-label="TrialMatch home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" class="mark-tile"/><rect x="5.5" y="6.5" width="13" height="2.5" rx="1.25" class="mark-ink"/><rect x="12" y="6.5" width="2.5" height="11.5" rx="1.25" class="mark-ink"/><circle cx="8.25" cy="14" r="1.9" class="mark-ink"/></svg>
+      <span class="wordmark">TrialMatch</span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="./results">Benchmark</a>
+      <a href="./conformance" aria-current="page">Conformance</a>
+    </nav>
+    <a class="open" href="./">Open screening</a>
+  </header>
+  <main id="conformance" class="report" aria-busy="true">
+    <section class="lead" aria-labelledby="title">
+      <h1 id="title">Open Agentic Web conformance</h1>
+      <p class="dek">The planner and the three test centers are separate Cloudflare Workers. Each publishes an agent manifest and a network. The planner reaches a center only through that center's published network, only after the visitor allows it, and never with anything from the private workspace.</p>
+      <div class="figures three">
+        <article class="figure" data-figure="origins">
+          <h2>Origins answering now</h2>
+          <p class="figure-value"><b>–</b></p>
+          <p class="figure-what">Each origin's agent manifest and network, read from this browser.</p>
+          <p class="figure-raw">Reading the origins…</p>
+        </article>
+        <article class="figure" data-figure="partner">
+          <h2>Published artifacts pass</h2>
+          <p class="figure-value"><b>–</b></p>
+          <p class="figure-what">Origins where check_partner.mjs exits 0.</p>
+          <p class="figure-raw"></p>
+        </article>
+        <article class="figure" data-figure="profile">
+          <h2>Interoperability checks pass</h2>
+          <p class="figure-value"><b>–</b></p>
+          <p class="figure-what">The sponsor profile's MVP checks, on one live run with real model calls.</p>
+          <p class="figure-raw"></p>
+        </article>
       </div>
-      <div class="top-actions">
-        <span id="probe-mode" class="mode" data-mode="running"><i aria-hidden="true"></i><span id="probe-text">Reading the four origins</span></span>
-        <a class="btn" href="./"><span class="live-dot" aria-hidden="true"></span>Ask centers live</a>
+      <p id="operators" class="aside"></p>
+    </section>
+
+    <section id="origins-now" aria-labelledby="origins-title">
+      <h2 id="origins-title">Reachable now</h2>
+      <div class="sheet">
+        <div class="sheet-head"><p id="version-line" class="version"></p><span id="origins-meta" class="meta"></span></div>
+        <div class="table-wrap"><table id="origins" class="grid rows"></table></div>
       </div>
-    </header>
-    <p class="notice">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b></p>
-  </div>
-  <main class="results conformance" aria-busy="true" id="conformance">
-    <section class="intro">
-      <span class="lab">Open Agentic Web profile · four live origins</span>
-      <h1>Four agent sites, one public contract, and a private frame none of them can reach.</h1>
-      <p class="lede">The planner and the three test centers are separate Cloudflare Workers. Each publishes an agent manifest and a network. The planner reaches a center only through that center's published network, only after the visitor allows it, and never with anything from the private workspace.</p>
-      <p id="operators" class="provenance"></p>
     </section>
-    <section class="panel" aria-labelledby="origins-title">
-      <div class="panel-head"><h2 id="origins-title">1 · Reachable now · read from this browser</h2><span id="origins-meta" class="meta"></span></div>
-      <p id="version-line" class="foot"></p>
-      <div class="table-wrap"><table id="origins" class="grid rows"></table></div>
+
+    <section id="artifacts" aria-labelledby="partner-title">
+      <h2 id="partner-title">Published artifacts</h2>
+      <div class="sheet">
+        <div class="sheet-head"><h3>check_partner.mjs receipt</h3><span id="partner-meta" class="meta"></span></div>
+        <div class="table-wrap"><table id="partner" class="grid rows"></table></div>
+        <p id="partner-foot" class="foot"></p>
+      </div>
     </section>
-    <section class="panel" aria-labelledby="partner-title">
-      <div class="panel-head"><h2 id="partner-title">2 · check_partner.mjs receipt · public artifacts</h2><span id="partner-meta" class="meta"></span></div>
-      <div class="table-wrap"><table id="partner" class="grid"></table></div>
-      <p id="partner-foot" class="foot"></p>
+
+    <section id="checks" aria-labelledby="profile-title">
+      <h2 id="profile-title">The interoperability checks</h2>
+      <div class="sheet">
+        <div class="sheet-head"><h3>Live inference receipt</h3><span id="profile-meta" class="meta"></span></div>
+        <p id="profile-foot" class="foot"></p>
+        <ol id="profile" class="checklist"></ol>
+      </div>
     </section>
-    <section class="panel" aria-labelledby="profile-title">
-      <div class="panel-head"><h2 id="profile-title">3 · The seven interoperability checks · live inference receipt</h2><span id="profile-meta" class="meta"></span></div>
-      <p id="profile-foot" class="foot"></p>
-      <ol id="profile" class="checklist"></ol>
+
+    <section id="trial-node" aria-labelledby="node-title">
+      <h2 id="node-title">Any recruiting study becomes a center</h2>
+      <div class="sheet">
+        <div class="sheet-head"><h3>trial-node</h3><span id="node-meta" class="meta"></span></div>
+        <pre class="cmd"><code id="node-cmd"></code></pre>
+        <p id="node-what" class="foot"></p>
+        <div class="table-wrap"><table id="node-runs" class="grid rows"></table></div>
+      </div>
     </section>
-    <section class="panel" aria-labelledby="node-title">
-      <div class="panel-head"><h2 id="node-title">trial-node · any recruiting study becomes a center</h2><span id="node-meta" class="meta"></span></div>
-      <pre class="cmd"><code id="node-cmd"></code></pre>
-      <p id="node-what" class="foot"></p>
-      <div class="table-wrap"><table id="node-runs" class="grid"></table></div>
-    </section>
+
+    <p class="page-note">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b></p>
   </main>
 </body>
 </html>

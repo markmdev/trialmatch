@@ -8,73 +8,67 @@
   <link rel="stylesheet" href="./vault.css">
   <script type="module" src="./vault.js"></script>
 </head>
-<body>
-  <header class="vault-head">
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
-    <span class="vault-title">Private workspace</span>
-    <span class="vault-note">Stays in this browser · no network access</span>
-  </header>
-  <div class="vault-body" id="vault-body">
-    <section class="case" aria-label="Case">
-      <div class="case-id">
-        <label class="lab" for="case-select">Case</label>
-        <span class="case-pick">
-          <select id="case-select">
-            <option value="TM-0412">TM-0412</option>
-            <option value="TM-0413">TM-0413</option>
-            <option value="imported" disabled>Imported report</option>
-          </select>
-          <svg viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
-        </span>
-        <span class="tag" id="case-tag">Synthetic · not a patient</span>
-        <p class="case-sum" id="case-summary"></p>
-        <p class="keep-note" id="keep-note" hidden>Kept only on this page. Leaving Screening discards the imported report.</p>
-        <button type="button" class="jump" id="jump-intake">Import a report</button>
-      </div>
-      <ul class="facts" id="facts" aria-label="Confirmed facts"></ul>
-    </section>
-    <section class="screening" aria-label="Screening">
-      <div class="s-head">
-        <span class="lab">Screening against center offers</span>
-        <span id="receipt" class="receipt"></span>
-      </div>
-      <section id="summary" class="summary" aria-live="polite"></section>
-      <article id="finding" class="finding" aria-live="polite"></article>
-      <table class="ledger" id="ledger">
-        <thead><tr>
-          <th class="num lab" scope="col">No.</th><th class="w-verdict lab" scope="col">Screening result</th><th class="lab" scope="col">Study</th>
-          <th class="w-r lab" scope="col">Report</th><th class="w-p lab" scope="col">Protocol</th><th class="w-n lab" scope="col">Run</th><th class="w-u lab" scope="col">Not checked</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
-      <div class="export-row">
-        <button id="export" type="button" class="btn quiet">Export physician dossier</button>
-        <p id="export-note" class="export-note" aria-live="polite"></p>
-      </div>
-    </section>
-    <section class="intake" id="intake" aria-label="Import a report" tabindex="-1">
-      <div class="slot" id="slot">
-        <label class="drop" id="drop">
-          <input id="file" type="file" accept="application/pdf" multiple>
-          <svg viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path class="page" d="M2 1.5h9l5 5v14H2z"/><path d="M11 1.5v5h5M5 11h8M5 14h8M5 17h5"/></svg>
-          <span class="drop-text">Drop a pathology or NGS PDF, or choose a file. It is read here; nothing is uploaded.</span>
-        </label>
-        <span class="lab samples-lab">Synthetic samples</span>
-        <button type="button" class="chip" data-sample="synthetic-pathology-tm0412.pdf">Pathology + labs</button>
-        <button type="button" class="chip" data-sample="synthetic-scan-image-only.pdf">Scanned image</button>
-        <button type="button" class="chip more" id="more-samples" aria-expanded="false" aria-controls="more">More</button>
-        <div class="more-row" id="more" hidden>
-          <button type="button" class="chip" data-sample="synthetic-ngs-two-column.pdf">Two-column NGS</button>
-          <button type="button" class="chip" data-sample="synthetic-protected.pdf">Protected</button>
-          <button type="button" class="chip" data-sample="synthetic-corrupt.pdf">Damaged</button>
+<body data-view="start">
+  <main class="start" id="start" data-step="drop" data-scroll>
+    <div class="start-in">
+      <button class="back resume" id="resume" type="button" hidden><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>Back to screening</button>
+      <header class="hero-head">
+        <h1 id="start-title" tabindex="-1">Which open lung cancer trials fit this patient?</h1>
+        <p class="lede">Drop a pathology or NGS report to check it against non-small cell lung cancer studies, with the protocol line behind every conflict.</p>
+      </header>
+      <section class="dropzone" id="dropzone" aria-label="Add a report">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4 4m4-4 4 4M5 19h14"/></svg>
+        <p class="drop-title" id="drop-title"><span class="desk">Drop a PDF report here</span><span class="touch">Add a PDF report</span></p>
+        <div class="drop-actions">
+          <input id="file" type="file" accept="application/pdf" hidden>
+          <button class="btn primary" id="choose" type="button">Choose file</button>
+          <button class="btn" type="button" data-paste>Paste report text</button>
         </div>
-      </div>
+      </section>
+      <section class="dropzone pastezone" id="pastezone" aria-label="Paste report text">
+        <label for="paste-text">Report text</label>
+        <p class="paste-help" id="paste-help">Paste the complete report, including all gene results. A gene on the panel with no result line is read as negative.</p>
+        <textarea id="paste-text" aria-describedby="paste-help" spellcheck="false" autocomplete="off"></textarea>
+        <p class="paste-empty" id="paste-empty" role="alert" hidden>No values could be read from this text. TrialMatch reads labelled values such as “Creatinine clearance: 54 mL/min”, “ECOG performance status: 1” or “EGFR: exon 19 deletion”. Add the labels or paste the report's own text, then read it again.</p>
+        <div id="paste-unread"></div>
+        <div class="paste-actions">
+          <button class="btn" id="paste-cancel" type="button">Cancel</button>
+          <button class="btn primary" id="paste-read" type="button">Read report</button>
+        </div>
+      </section>
       <div id="intake-result" class="intake-panel" aria-live="polite"></div>
-    </section>
-    <footer class="vault-foot">
-      <p>Research and nurse-navigator pre-screening. Your oncology team confirms eligibility.</p>
-      <p>Your report and screening answers stay in this browser. A demo slot request sends only the fields shown.</p>
-    </footer>
-  </div>
+      <p class="privacy"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>Read on this device. Nothing is uploaded.</p>
+      <section class="examples-wrap" aria-labelledby="examples-label">
+        <h2 class="examples-label" id="examples-label">Or start from an example</h2>
+        <div class="examples">
+          <button class="example" type="button" data-example="TM-0412"><b>EGFR exon 19, after osimertinib</b><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+          <button class="example" type="button" data-example="TM-0413"><b>Same tumor, normal kidney function</b><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+          <button class="example" type="button" data-sample="synthetic-ngs-two-column.pdf"><b>Two-column NGS report</b><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <section class="work" id="work" data-pane="list" data-scroll aria-label="Screening workspace" hidden>
+    <header class="work-head">
+      <div class="work-id">
+        <h1 class="work-title" id="work-title" tabindex="-1"></h1>
+        <span class="tag" id="work-count"></span>
+        <p class="privacy"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>Read on this device. Nothing is uploaded.</p>
+      </div>
+      <div class="work-actions">
+        <button class="btn" id="export" type="button">Export physician dossier</button>
+        <button class="btn" id="replace" type="button">Replace report</button>
+      </div>
+      <p class="export-note" id="export-note" aria-live="polite"></p>
+    </header>
+    <ul class="facts" id="facts" aria-label="Values from the report"></ul>
+    <div class="split" id="split">
+      <div class="cohorts">
+        <nav class="list" id="cohorts" data-scroll aria-label="Cohorts"></nav>
+        <p class="receipt" id="receipt" hidden></p>
+      </div>
+      <div class="detail" id="detail" data-scroll><article class="finding" id="finding"></article></div>
+    </div>
+  </section>
 </body>
 </html>

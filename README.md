@@ -1,20 +1,33 @@
 # TrialMatch
 
-TrialMatch helps nurse navigators pre-screen a patient for recruiting oncology trials. Drop in the patient's report, ask the trial centers which cohorts are open, and see which eligibility criteria the report already conflicts with, which need an oncologist's check, and which raised no conflict. Every answer quotes the criterion it rests on and links to the trial on ClinicalTrials.gov.
+TrialMatch compares a pathology or sequencing report with the eligibility criteria for oncology trial cohorts. It shows the report values, the corresponding protocol clauses, and what still needs review.
 
-**Research and nurse-navigator pre-screening. Your oncology team confirms eligibility.**
+**For research and nurse-navigator pre-screening. Your oncology team confirms eligibility.**
 
-Live demo: https://trialmatch.markmorgan-dev.workers.dev
+[Open the demo](https://trialmatch.markmorgan-dev.workers.dev) · [Benchmark](https://trialmatch.markmorgan-dev.workers.dev/results) · [Conformance](https://trialmatch.markmorgan-dev.workers.dev/conformance)
 
-## How it works
+## Screen a report
 
-- **Centers' agents come to the browser.** Each center publishes its own agent network and offer records from its own origin. The planner asks each center's cohort desk for open cohorts. Centers only ever see a public pre-screen request, never the patient.
-- **The report stays sealed.** The report is read and screened inside a sandboxed workspace frame with `connect-src 'none'`. It has no network access and sends nothing out. Offers flow in; nothing flows back.
-- **Rules, not guesses.** Each trial's public eligibility text is compiled into typed rules by `criteria-kit`. Screening is deterministic and makes no model calls.
+1. **Start with a report or an example.** The workspace opens empty. Drop or choose a text-based PDF, or choose **Paste report text** and include the full report, including all gene results. A listed gene with no result line can be read as negative. To explore without a report, choose one of the two synthetic cases or the two-column sample PDF.
+2. **Confirm the values.** Compare each value with its source. Resolve conflicting readings or leave them unset. The PDF reader checks up to 12 pages and flags any it skipped. For scans, use a text-based export or paste the text.
+3. **Read the chart.** The cohort list separates trials to discuss, trials with a documented conflict, and cohorts that are closed or paused at the site. Select a row to compare the report with a protocol clause. Expand the checks for what was evaluated and what still needs review. **Edit values** lets you change a confirmation and update the screening.
+4. **Export physician dossier** downloads a PDF with the summary, confirmed values and an appendix of checks. It may contain identifying information, including the original file name for an imported PDF. Review it before sharing. **Replace report** returns to intake. **Back to screening** restores the current chart until another report is screened.
+
+The report, extracted values and screening stay inside a sandboxed browser frame. The page passes public offers, rules and cohort selections into it. The frame sends no messages back. **Privacy** shows the outgoing byte count. Screening uses deterministic rules from `criteria-kit` and needs no model key.
+
+## Check availability
+
+The chart starts with previously published offers. The **Centers** column appears alongside the chart on desktop and below it on a phone. Each center starts collapsed. Expand a row to see its cohorts, dates and request options. Choosing a cohort there also selects it in the private chart. **Add a center** expands a form for another publisher's network URL.
+
+**Check live availability** shows the public request and lets you choose which centers to ask. Each selected center publishes its own agent network and records. TrialMatch runs the agents in the tab and checks their answers against those records. The three included centers simulate availability.
+
+With no key saved, the page checks `/api/public-otari/status`. When funded, TrialMatch pays for model calls through `/api/public-otari` after consent. The shared allowance counts model calls, and one check can use several. If the allowance runs out or the relay is unavailable, the dialog offers **Connect with Otari** or **Use a model key instead**. A saved key uses your own provider.
+
+For a requestable cohort, **Request a slot** checks that the offer is current. Review the trial, center, cohort, visit window and exact fields, then continue to the center's own confirmation window. A test center records a simulated receipt. No hospital is contacted and no clinical visit is booked.
 
 ## Ask the planner with your own key
 
-The screening page has an **Ask TrialMatch planner** card. It runs the published `trialmatch_planner` network in the browser tab: `trial_planner` hands a study to `criteria_clerk`, which calls the `compile_public_criteria` site action to read the study's public eligibility text from ClinicalTrials.gov. Before the planner contacts a center, the page shows that center's origin and the request it would receive, and contacts it only if you allow it. The private workspace takes no part in a planner run.
+Use **Agent network** for public questions about studies and centers. Keep patient information out of this form. The planner runs in the tab and can read public eligibility text from ClinicalTrials.gov. It shows the center's origin and the proposed request before asking for permission to contact that center.
 
 Paste a model key and the page picks the provider by the key's prefix:
 
@@ -28,9 +41,9 @@ Paste a model key and the page picks the provider by the key's prefix:
 | `gsk_` | Groq | `openai/gpt-oss-120b` |
 | `hf_` | Hugging Face | `openai/gpt-oss-120b` |
 
-**Custom endpoint or model** takes any other OpenAI-compatible base URL and a model name. The key is kept in the tab's `sessionStorage` and sent only as a bearer header to that provider's `/chat/completions`. It never goes to TrialMatch's server, and closing the tab forgets it.
+**Custom endpoint** accepts an OpenAI-compatible base URL and a model name. The key is kept in the tab's `sessionStorage` and sent only as a bearer header to that provider's `/chat/completions`. It never goes to TrialMatch's server, and closing the tab forgets it.
 
-The page passes the Open Agentic Web Stage 1 conformance check (`conformance/check_site.mjs` in `cognizant-ai-labs/agentic-web`). Its controls carry the check's `data-agent-check` marks.
+The [conformance page](https://trialmatch.markmorgan-dev.workers.dev/conformance) separates recorded checks from live reads of the planner and center origins. It also compares the current planner version with the one used for the receipts.
 
 ## Reusable tools
 
@@ -89,14 +102,15 @@ git clone https://github.com/markmdev/trialmatch trialmatch
 cd trialmatch
 npm ci
 npm test
-node trial-node/cli.mjs NCT06908304 --out ./generated/thio --caller http://127.0.0.1:8090
 npm run build
 npm run serve
 ```
 
-`npm run build` writes the planner and the three test centers to `dist/`. `npm run serve` serves them on the origins in `origins.local.json`. Open http://127.0.0.1:8090 for screening and http://127.0.0.1:8090/results for the benchmark. Stop the server with Ctrl-C.
+`npm run build` rebuilds four bundles in `dist/` using `origins.local.json`. The planner, intake frame, results and conformance pages are in `dist/trialmatch/`. The test centers are in `dist/thoracic/`, `dist/biomarker/` and `dist/regional/`. Run the build again after changing source files.
 
-`npm run test:browser` builds a throwaway copy, serves it on spare loopback ports and drives it in Chromium with a stand-in model and a generated patient: one center late, down, republished or expired, and what reaches each center before and after consent. It needs Playwright, installed or named in `PLAYWRIGHT_MODULE`.
+`npm run serve` serves those bundles on separate loopback ports. Open [screening](http://127.0.0.1:8090), [results](http://127.0.0.1:8090/results) or [conformance](http://127.0.0.1:8090/conformance). The local server has no funded relay, so a live check offers the own-key options. Stop the servers with Ctrl-C.
+
+For the Chromium suite, install Playwright and its Chromium binary, then run `npm run test:browser`. If Playwright lives outside the project, set `PLAYWRIGHT_MODULE` to its `index.mjs`. The tests build fresh bundles on temporary loopback ports, use generated reports and stand-in model responses, and exercise consent, center failures, privacy, PDF downloads and keyboard navigation at desktop and phone sizes.
 
 ## Benchmark
 
@@ -113,7 +127,7 @@ The rule compiler is precise but cautious: it found about a third of the conflic
 
 ## What is simulated
 
-Center slots, stipends and visit dates are simulated placeholders, not availability from an authorized site. That includes centers generated by `trial-node`. All three demo centers (Thoracic Center A, Biomarker Center B and Regional Oncology C) are test publishers operated by the TrialMatch team. They wrap real ClinicalTrials.gov records but are not hospitals and are not affiliated with any sponsor or trial site. Every patient profile and sample report is synthetic.
+Center slots, stipends and visit dates are simulated placeholders, not availability from an authorized site. That includes centers generated by `trial-node`. The TrialMatch team operates all three test centers (Thoracic Center A, Biomarker Center B and Regional Oncology C). They wrap real ClinicalTrials.gov records but are not hospitals and are not affiliated with any sponsor or trial site. The bundled example profiles and sample reports are synthetic.
 
 ## License
 

@@ -79,6 +79,15 @@ export async function unfold(page, inside) {
   await page.locator(`details.fold:not([open]):has(${inside}) > summary`).click();
 }
 
+export async function confirmListed(vault) {
+  const bulk = vault.locator(".intake-actions .quiet");
+  if (await bulk.isEnabled()) await bulk.click();
+  const genes = vault.locator(".intake-list li[data-detected] .chip");
+  for (const button of await genes.all()) {
+    if (await button.getAttribute("aria-pressed") === "false") await button.click();
+  }
+}
+
 export async function pickSample(vault, file) {
   const button = vault.locator(`[data-sample="${file}"]`);
   if (!(await button.isVisible())) await vault.click("#more-samples");

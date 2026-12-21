@@ -8,7 +8,7 @@ const PUBLISHED = "2026-12-02";
 const NONE = new Set();
 
 test("the private receipt is labelled from the offers actually shown", () => {
-  assert.equal(receiptLabel([center("a", "prepared", true), center("b", "prepared", true), center("c", "prepared", true)], NONE, PUBLISHED), "Prepared receipt · published 2 Dec 2026 · no agent called");
+  assert.equal(receiptLabel([center("a", "prepared", true), center("b", "prepared", true), center("c", "prepared", true)], NONE, PUBLISHED), "Published 2 Dec 2026 · not checked live yet");
   assert.match(receiptLabel([center("a", "prepared", true), center("b", "live", true), center("c", "prepared", true)], new Set(["b"]), PUBLISHED), /^Live · 1 of 3 centers answered · \d{2}:\d{2}$/);
   assert.match(receiptLabel([center("a", "live", true), center("b", "live", false), center("c", "prepared", true)], new Set(["a", "b"]), PUBLISHED), /^Live · 1 of 3 centers answered · 1 unavailable · \d{2}:\d{2}$/);
 });
@@ -16,7 +16,7 @@ test("the private receipt is labelled from the offers actually shown", () => {
 test("a center whose live answer is gone no longer counts as live on the private receipt", () => {
   const label = receiptLabel([center("a", "prepared", true), center("b", "live", false), center("c", "prepared", true)], new Set(["b"]), PUBLISHED);
   assert.doesNotMatch(label, /Live/);
-  assert.equal(label, "Prepared receipt · published 2 Dec 2026 · no live answer");
+  assert.equal(label, "Published 2 Dec 2026 · no live answer");
 });
 
 test("a center that was never asked and shows no offers is not counted on the private receipt or in the live summary", () => {
@@ -32,7 +32,7 @@ test("a center that was never asked and shows no offers is not counted on the pr
 });
 
 test("the no-change line names what the answer was compared with", () => {
-  assert.equal(unchangedText([{ comparedWith: "prepared" }, { comparedWith: "prepared" }]), "No change from the prepared receipt");
+  assert.equal(unchangedText([{ comparedWith: "prepared" }, { comparedWith: "prepared" }]), "No change from what the centers published");
   assert.equal(unchangedText([{ comparedWith: "live" }]), "No change since the last live answer");
   assert.equal(unchangedText([{ comparedWith: "live" }, { comparedWith: "prepared" }]), "No change since each center's last answer");
 });
