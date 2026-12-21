@@ -1,15 +1,24 @@
 import { screen } from "../criteria-kit/index.js";
-import { ALTERATION_LABELS } from "../criteria-kit/variants.js";
+import { ALTERATION_LABELS, describe, matchesAlteration } from "../criteria-kit/variants.js";
 
 const OP = { ">=": "≥", ">": ">", "<=": "≤", "<": "<" };
 const UNIT = { "10^9/L": "×10⁹/L", "/mcL": "/µL", "/mm3": "/mm³", "mL/min/1.73m2": "mL/min/1.73 m²", years: "years", xULN: "× ULN" };
 const SHORT = { crcl: "CrCl", egfr_rate: "eGFR", creatinine: "Creatinine", anc: "ANC", platelets: "Platelets", wbc: "WBC", hemoglobin: "Hb", bilirubin: "Bilirubin", ast: "AST", alt: "ALT", ecog: "ECOG", age: "Age" };
-const METHOD = { "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", calculated: "calculated", "ckd-epi-2021": "CKD-EPI 2021", "ckd-epi-2009": "CKD-EPI 2009", "ckd-epi": "CKD-EPI", mdrd: "MDRD", "measured-gfr": "measured GFR" };
+export const METHOD = { unspecified: "method not stated", "cockcroft-gault": "Cockcroft-Gault", "measured-24h": "24-hour urine", calculated: "calculated", "ckd-epi-2021": "CKD-EPI 2021", "ckd-epi-2009": "CKD-EPI 2009", "ckd-epi": "CKD-EPI", mdrd: "MDRD", "measured-gfr": "measured GFR" };
 const CONCERN = { historical: "Historical, outside the screening window", unqualified: "Not a qualifying reading" };
 export const SECTION = { inclusion: "Inclusion", exclusion: "Exclusion", conditions: "Conditions studied", unknown: "Criteria" };
-export const SUPPORT = { reviewed: "hand-mapped rule", compiled: "compiled rule", registry: "registry conditions" };
+export const SUPPORT = { reviewed: "hand-mapped rule", compiled: "compiled rule", registry: "registry conditions", unsupported: "not checked" };
 
-export const quoted = (text) => text.trim().replace(/\\([<>\[\]^*_~#.()=-])/g, "$1");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function humanDay(day) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? "");
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : day ?? "";
+}
+
+export const humanDates = (text) => text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, humanDay);
+
+export const quoted = (text) => text.trim().replace(/\\([<>\[\]^*_~#.()=-])/g, "$1").replace(/^(?:\*+|[-•○–])\s+/gm, "");
 export const unitText = (u) => UNIT[u] ?? u ?? "";
 const alt = (id) => ALTERATION_LABELS[id] ?? id;
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
@@ -26,10 +35,52 @@ const severity = (entry) => (PERMANENT.includes(entry.finding?.kind) ? 0 : entry
 const offLimit = ({ value, threshold }) => Math.abs(Number(value) - Number(threshold)) / Number(threshold);
 const retestable = (f) => f?.kind === "lab" && !CLINICAL.includes(f.analyte) && !f.concern && offLimit(f.compared) <= RETEST_MARGIN;
 
-export function triage(run) {
-  const conflicts = [...run.conflicts].sort((a, b) => severity(a) - severity(b));
+const PRIORITY = ["variant", "tumor", "therapy", "progression", "lab", "ecog", "age"];
+const priority = ({ finding: f }) => {
+  const rank = PRIORITY.indexOf(CLINICAL.includes(f?.analyte) ? f.analyte : f?.kind);
+  return rank < 0 ? PRIORITY.length : rank;
+};
+
+const missingTargets = (required, excluded) => required.filter((id) => !excluded.some((a) => matchesAlteration(a, id)));
+
+function explained(entry, negatives) {
+  const f = entry.finding;
+  if (!entry.why) return entry;
+  let why = humanDates(entry.why).replace(/\becog\b/gi, "ECOG").replace(/\b(?:ast|alt)\b/g, (name) => name.toUpperCase()).replace(/\begfr\b/g, "eGFR").replace(/\bunspecified\b/g, METHOD.unspecified);
+  why = why.replaceAll("is not on the tested panel", "is not in this report");
+  if (f?.kind === "variant" && !f.found.length && negatives.has(f.gene)) {
+    const excluded = negatives.get(f.gene);
+    const wanted = f.required.map((id) => describe(f.gene, id)).join(" or ");
+    const tested = excluded.map(alt).join(", ");
+    const missing = missingTargets(f.required, excluded);
+    const evidence = `${f.gene} ${tested} not detected`;
+    if (!f.unconfirmed) {
+      why = why.replace(`${f.gene} was tested: no alteration reported; not ${wanted}`, evidence);
+    } else if (missing.length) {
+      const known = missing.length === f.required.length ? evidence : `${f.gene} was tested: no alteration reported for ${tested}`;
+      why = why.replace(`The report's ${f.gene} result is not confirmed, so ${wanted} not found is not a negative result`, `${known}. ${f.gene} ${missing.map(alt).join(" or ")} not confirmed`);
+    }
+    return { ...entry, why, finding: { ...f, excluded, missing } };
+  }
+  if (f?.kind === "progression" && f.outcome === "progression" && !f.end) {
+    why = why.replace(/ ended with documented progression\b/, " has documented progression (end date not reported)");
+  }
+  if (f?.compared && !f.compared.uln && (f.value_unit !== f.compared.unit || f.unit !== f.compared.unit)) {
+    const { value, threshold, unit } = f.compared;
+    why = why.replace(`${f.label} ${f.value} ${unitText(f.value_unit)}`, `${f.label} ${value} ${unitText(unit)}`)
+      .replace(`${OP[f.operator]} ${f.threshold} ${unitText(f.unit)}`, `${OP[f.operator]} ${threshold} ${unitText(unit)}`);
+  }
+  return { ...entry, why };
+}
+
+export function triage(run, negatives = new Map()) {
+  const explain = (entry) => explained(entry, negatives);
+  const conflicts = run.conflicts.map(explain).sort((a, b) => severity(a) - severity(b));
+  const unknowns = run.unknowns.map(explain).sort((a, b) => priority(a) - priority(b));
+  const clears = run.clears.map(explain);
   const verdict = conflicts.length && conflicts.every((c) => retestable(c.finding)) ? "borderline" : run.verdict;
-  return { ...run, conflicts, verdict, label: LABELS[verdict] };
+  const judged = run.judged?.map(explain);
+  return { ...run, judged, conflicts, unknowns, clears, verdict, label: LABELS[verdict] };
 }
 
 export function retestNote(run) {
@@ -42,16 +93,52 @@ export function retestNote(run) {
   return `${each.join("; ")}. ${clearance ? "The protocol does not fix the method, so a measured or 24-hour urine clearance could change it." : "A repeat test could change it."}`;
 }
 
+function variantRules(node, cohort) {
+  if (!node) return [];
+  if (node.type === "variant") return [node];
+  if (node.branches) return Object.entries(node.branches)
+    .filter(([name]) => !cohort || name.toLowerCase() === cohort.toLowerCase())
+    .flatMap(([, branch]) => variantRules(branch, cohort));
+  return (node.children ?? [node.child ?? node.condition]).flatMap((child) => variantRules(child, cohort));
+}
+
+// WHY: the evaluator treats a tested gene as fully covered. A targeted negative only excludes the named alternatives.
+function forCohort(profile, negatives, ruleset, cohort) {
+  if (!negatives.size) return profile;
+  const open = new Set(profile.genomics.unconfirmed_genes);
+  for (const { gene, any_of } of ruleset.criteria.flatMap((c) => variantRules(c.rule, cohort))) {
+    const excluded = negatives.get(gene);
+    if (excluded && missingTargets(any_of, excluded).length) open.add(gene);
+  }
+  return { ...profile, genomics: { ...profile.genomics, unconfirmed_genes: [...open] } };
+}
+
 export function screenOffers(offers, rulesets, profile) {
+  const negatives = new Map();
+  for (const { gene, alteration } of profile?.genomics?.negative ?? []) {
+    if (alteration && !profile.genomics.detected.some((d) => d.gene === gene)) negatives.set(gene, [...(negatives.get(gene) ?? []), alteration]);
+  }
   return offers.map((offer) => {
     const ruleset = rulesets.get(offer.nct);
-    return { offer, run: ruleset && profile ? triage(screen(ruleset, profile, { cohort: offer.cohort.protocol_cohort, anchor: anchorFor(offer.cohort), current_version: offer.registry_version })) : null };
+    if (!ruleset || !profile) return { offer, run: null };
+    const cohort = offer.cohort.protocol_cohort;
+    const run = screen(ruleset, forCohort(profile, negatives, ruleset, cohort), { cohort, anchor: anchorFor(offer.cohort), current_version: offer.registry_version });
+    return { offer, run: triage(run, negatives) };
   });
 }
 
 export function leadOf(run) {
   if (!run) return null;
-  return run.conflicts[0] ?? run.unknowns[0] ?? run.clears.find((c) => c.section !== "conditions") ?? run.clears[0] ?? null;
+  if (run.conflicts.length) return run.conflicts[0];
+  if (run.verdict === "unknown") {
+    const open = run.unknowns[0];
+    if (open) return open.finding ? open : { ...open, finding: { kind: "review", criterion: criterionText(open) } };
+    if (!run.unchecked.length) return null;
+    const checks = checksRun(run);
+    const summary = `${checks ? `No conflict in ${plural(checks, "check")}` : "No checks run"} · ${plural(run.unchecked.length, "clause")} to read`;
+    return { outcome: "unchecked", why: summary, finding: { kind: "review", criterion: summary } };
+  }
+  return run.clears.find((c) => c.section !== "conditions") ?? run.clears[0] ?? null;
 }
 
 export const checksRun = (run) => run.conflicts.length + run.unknowns.length + run.clears.length;
@@ -59,9 +146,9 @@ export const checksRun = (run) => run.conflicts.length + run.unknowns.length + r
 export function supersededNote(offer) {
   const s = offer.superseded;
   if (!s) return null;
-  const was = offer.cohort.status === "open" ? `${plural(offer.cohort.slots_open, "slot")}, first visit ${offer.cohort.first_visit}` : offer.cohort.status;
-  const now = !s.cohort ? "no longer lists this cohort" : s.cohort.status === "open" ? `lists this cohort with ${plural(s.cohort.slots_open, "slot")}, first visit ${s.cohort.first_visit}` : `lists this cohort as ${s.cohort.status}`;
-  return `Superseded: this offer is version ${s.offered} (${was}). ${offer.center.name} now publishes ${s.published}, which ${now}. Ask the center live before acting on this offer.`;
+  const was = offer.cohort.status === "open" ? `${plural(offer.cohort.slots_open, "slot")}, first visit ${humanDay(offer.cohort.first_visit)}` : offer.cohort.status;
+  const now = !s.cohort ? "no longer lists this cohort" : s.cohort.status === "open" ? `lists this cohort with ${plural(s.cohort.slots_open, "slot")}, first visit ${humanDay(s.cohort.first_visit)}` : `lists this cohort as ${s.cohort.status}`;
+  return `Superseded: this cohort is version ${s.offered} (${was}). ${offer.center.name} now publishes ${s.published}, which ${now}. Ask the center live before acting on this cohort.`;
 }
 
 const DISCUSS_ORDER = { unknown: 0, clear: 0, borderline: 1 };
@@ -77,11 +164,11 @@ export function summarize(runs) {
   const ordered = [...discuss, ...conflict, ...notOpen, ...pending];
   const screened = runs.length - pending.length;
   const stale = runs.filter((r) => r.offer.superseded).length;
-  const superseded = stale ? `${plural(stale, "superseded offer")}: ask the center live before acting on ${stale === 1 ? "it" : "them"}` : null;
+  const superseded = stale ? `${plural(stale, "superseded cohort")}: ask the center live before acting on ${stale === 1 ? "it" : "them"}` : null;
   const retests = discuss.filter((r) => r.run.verdict === "borderline").length;
-  const lead = discuss.length ? `${plural(discuss.length, "cohort")} to discuss with the oncologist` : runs.length ? "No cohort to discuss yet" : "Waiting for center offers…";
+  const lead = discuss.length ? `${plural(discuss.length, "cohort")} to discuss with the oncologist` : runs.length ? "No cohort to discuss yet" : "Waiting for cohorts…";
   const breakdown = [discuss.length - retests && plural(discuss.length - retests, "open check"), retests && plural(retests, "borderline lab re-test")].filter(Boolean).join(" · ");
-  const screenedText = pending.length ? `${screened} of ${plural(runs.length, "offer")} screened here` : `${plural(runs.length, "offer")} screened here`;
+  const screenedText = pending.length ? `${screened} of ${plural(runs.length, "cohort")} screened here` : `${plural(runs.length, "cohort")} screened here`;
   const counts = runs.length ? [
     plural(conflict.length, "documented conflict"),
     `${notOpen.length} not open at the site`,
@@ -127,30 +214,39 @@ export function rulerOf(f) {
 }
 
 const protocolTherapy = (f, section) => `${section === "exclusion" ? "No prior" : "Prior"} ${f.class}${f.except.length ? ` other than ${f.except.join(", ")}` : ""}`;
+const criterionText = (entry) => entry ? quoted(entry.text).replace(/^(?:[*•○–-]|\(?\d+[.)])\s+/, "") : "";
 
 export function present(entry) {
   const f = entry?.finding;
   const sub = `${SECTION[entry?.section] ?? "Criteria"} · ${SUPPORT[entry?.support] ?? "rule"}`;
-  if (!f) return { report: { text: "Not in the report", sub: "Read with the oncologist" }, protocol: { text: entry ? entry.text.trim().replace(/^[\s*•○\-–\d.)]+/, "") : "", sub }, ledger: { report: "Not in the report", protocol: entry ? entry.text.trim().replace(/^[\s*•○\-–\d.)]+/, "") : "" }, ruler: null };
+  if (!f || f.kind === "review") {
+    const report = f ? "Needs review" : "Not in the report";
+    const protocol = f?.criterion ?? criterionText(entry);
+    return { report: { text: report, sub: "Read with the oncologist" }, protocol: { text: protocol, sub }, ledger: { report, protocol }, ruler: null };
+  }
   if (f.kind === "lab") {
     const name = SHORT[f.analyte] ?? f.label;
-    const shown = f.compared?.uln ? { value: f.compared.threshold, unit: unitText(f.compared.unit) } : { value: f.threshold, unit: unitText(f.unit) };
+    const shown = { value: f.compared?.threshold ?? f.threshold, unit: unitText(f.compared?.unit ?? f.unit) };
+    const value = f.compared?.value ?? f.value;
+    const unit = unitText(f.compared?.unit ?? f.value_unit);
     const protocol = { big: `${OP[f.operator]} ${shown.value}`, unit: shown.unit, sub: f.compared?.uln ? `${f.threshold} × ULN ${f.compared.uln} · ${sub}` : f.methods.length ? `${[f.methods.map((m) => (m === "cockcroft-gault" && f.weight ? `${METHOD[m]} (${f.weight} weight)` : METHOD[m] ?? m)).join(" or "), f.within_days && `within ${f.within_days} days`].filter(Boolean).join(" · ")} · ${sub}` : sub };
-    const report = f.value === null ? { text: "not on file", sub: name } : { big: f.value, unit: unitText(f.value_unit), sub: [name, METHOD[f.method] ?? f.method, f.date, CONCERN[f.concern]].filter(Boolean).join(" · ") };
+    const report = f.value === null ? { text: "not on file", sub: name } : { big: value, unit, sub: [name, METHOD[f.method] ?? f.method, f.date, CONCERN[f.concern]].filter(Boolean).join(" · ") };
     return {
       report,
       protocol,
-      ledger: { report: f.value === null ? `${name}: not on file` : `${name} ${f.value}${f.value_unit ? ` ${unitText(f.value_unit)}` : ""}${f.concern ? ` (${CONCERN[f.concern].toLowerCase()})` : ""}`, protocol: `${protocol.big}${protocol.unit ? ` ${protocol.unit}` : ""}` },
+      ledger: { report: f.value === null ? `${name}: not on file` : `${name} ${value}${unit ? ` ${unit}` : ""}${f.concern ? ` (${CONCERN[f.concern].toLowerCase()})` : ""}`, protocol: `${protocol.big}${protocol.unit ? ` ${protocol.unit}` : ""}` },
       ruler: rulerOf(f),
     };
   }
   if (f.kind === "variant") {
-    const found = f.found.length ? f.found.map(alt).join(", ") : f.unconfirmed ? "not confirmed" : f.tested ? "no alteration reported" : "not tested";
+    const found = f.excluded ? `${f.excluded.map(alt).join(", ")} not detected` : f.found.length ? f.found.map(alt).join(", ")
+      : f.unconfirmed ? "not confirmed" : f.tested ? "no alteration reported" : "Not in this report";
+    const status = f.excluded ? "targeted test" : f.found.length ? "documented" : f.unconfirmed ? "result not confirmed" : f.tested ? "tested" : null;
     const wanted = f.required.map(alt).join(" or ");
     return {
-      report: { text: found, sub: `${f.gene} · ${f.found.length ? "documented" : f.unconfirmed ? "result not confirmed" : f.tested ? "tested" : "not on the panel"}` },
+      report: { text: found, sub: status ? `${f.gene} · ${status}` : f.gene },
       protocol: { text: wanted, sub },
-      ledger: { report: f.found.length ? `${f.gene} ${found}` : `${f.gene}: ${found}`, protocol: `${f.gene} ${wanted}` },
+      ledger: { report: f.excluded || f.found.length ? `${f.gene} ${found}` : `${f.gene}: ${found}`, protocol: `${f.gene} ${wanted}` },
       ruler: rulerOf(f),
     };
   }
@@ -161,7 +257,7 @@ export function present(entry) {
   }
   if (f.kind === "progression") {
     const rule = `Progression on ${f.generation ? `generation-${f.generation} ` : ""}${f.class}`;
-    const had = `${f.agent}${f.outcome ? ` → ${f.outcome}` : ""}`;
+    const had = `Prior ${f.agent}${f.outcome ? ` (${f.outcome})` : ""}`;
     return { report: { text: had, sub: "Most recent line" }, protocol: { text: rule, sub }, ledger: { report: had, protocol: rule }, ruler: null };
   }
   if (f.kind === "tumor") {
@@ -169,4 +265,47 @@ export function present(entry) {
     return { report: { text: f.value, sub: "Tumor type" }, protocol: { text: wanted, sub }, ledger: { report: f.value, protocol: wanted }, ruler: null };
   }
   return present({ ...entry, finding: undefined });
+}
+
+function gist(criterion) {
+  const progression = /^Progressive disease on a (\S+)-generation (?:\([^)]+\) )?(\S+)-based\b/.exec(criterion);
+  if (progression) return `Progression on ${progression[1]}-gen ${progression[2]}`;
+  const first = /^(.+?)(?:[(;,]|\.(?:\s|$))/.exec(criterion)?.[1].trim();
+  return first && first.length >= 12 ? first : criterion.replace(/[.;]$/, "");
+}
+
+export function rowReason(run) {
+  if (!run) return "No rules on file";
+  const lead = leadOf(run);
+  if (run.verdict === "clear" || !lead) return run.verdict === "clear" ? `No conflict in ${plural(checksRun(run), "check")}` : `${plural(run.unchecked.length, "clause")} to read`;
+  const f = lead.finding;
+  const view = present(lead);
+  if (!f) return view.ledger.report;
+  if (f.kind === "review") return lead.outcome === "unchecked" ? lead.why : gist(f.criterion);
+  if (f.kind === "lab") {
+    const name = view.report.sub.split(" · ")[0];
+    if (f.value === null) return `${name} not on file`;
+    if (!f.compared && f.unit === "xULN") return `${name} reference limit needed`;
+    if (f.concern || !f.compared) return view.ledger.report;
+    const value = Number(f.compared.value);
+    const limit = Number(f.compared.threshold);
+    return `${name} ${f.compared.value} ${value < limit ? "<" : value > limit ? ">" : "="} ${f.compared.threshold}`;
+  }
+  if (f.kind === "variant") {
+    const wanted = f.required.map(alt).join(" or ");
+    if (!f.unconfirmed && !f.tested && !f.found.length) return `${f.gene} not in report`;
+    if (lead.outcome === "unknown") {
+      if (f.missing?.length) return `${f.gene} ${f.missing.map(alt).join(" or ")} not confirmed`;
+      if (f.unconfirmed && !f.found.length) return `${f.gene} result not confirmed`;
+      if (lead.why.includes("specimen type is not on file")) return `Specimen type needed for ${f.gene}`;
+      if (lead.why.includes("needs copy number")) return `Copy number needed for ${f.gene}`;
+      return `${f.gene} ${wanted} not confirmed`;
+    }
+    if (f.excluded) return view.ledger.report;
+    if (f.exon !== null && f.required_exons.length) return `${f.gene} exon ${f.exon}, needs exon ${f.required_exons.join(" or ")}`;
+    if (f.found.length) return `${f.gene} ${f.found.map(alt).join(", ")}, needs ${wanted}`;
+    return f.unconfirmed ? `${f.gene} result not confirmed` : `No ${f.gene} ${wanted}`;
+  }
+  if (f.kind === "therapy") return f.agents.length ? `Prior ${f.agents.join(", ")}` : f.history_complete ? `No prior ${f.class} on file` : "Treatment history not confirmed";
+  return view.ledger.report;
 }

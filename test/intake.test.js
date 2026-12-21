@@ -1,26 +1,63 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PDFDocument, StandardFonts } from "pdf-lib";
 import { dossierIntro, dossierView, intakeStop, pagesNote } from "../vault/dossier-text.js";
-import { PAGE_LIMIT, extractFacts, profileFrom, readPdf } from "../vault/intake.js";
-import { present, screenOffers, summarize } from "../vault/screening.js";
+import { PAGE_LIMIT, kindOf, manualOption, manualText, extractFacts, extractReportFromText, profileFrom, readPdf, sourceLocation } from "../vault/intake.js";
+import { present, rowReason, screenOffers, summarize } from "../vault/screening.js";
 import { allConfirmed, demoOffers } from "./support.js";
+import { pdfjs, report, twoPages, pdfOf, orders, PATHOLOGY, EGFR_TRIALS, EGFR_NEGATIVE, panel, screenedFrom, confirmedPaste } from "./intake-support.js";
 
-const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-const report = (...rows) => [{ page: 1, items: rows.map((str, i) => ({ str, x: 56, y: 700 - i * 26, w: 300 })) }];
-const twoPages = (first, second) => [...report(...first), { page: 2, items: second.map((str, i) => ({ str, x: 56, y: 700 - i * 26, w: 300 })) }];
+test("pasting the same report as a PDF preserves four-decimal values, gene lines and confirmation choices", async () => {
+  const lines = [
+    "Report date: 2027-01-08", "Age: 61", "Hemoglobin: 11.8145 g/dL", "Absolute neutrophil count: 3.4842 x10^9/L",
+    "Genes tested: EGFR, MET, KRAS", "EGFR exon 19 deletion (E746_A750del)", "MET: amplification, copy number 2.8",
+    "KRAS: not detected", "Age: 62", "Comment: further testing requested",
+  ];
+  const name = "Lab report";
+  const found = extractReportFromText(lines.join("\r\n"), name);
+  const pdf = await readPdf(await pdfOf([lines]), pdfjs);
+  const fromPdf = extractFacts(pdf.pages, name, pdf.pagesTotal);
+  const withoutLocation = (report) => JSON.parse(JSON.stringify(report, (key, value) => ["id", "page"].includes(key) ? undefined : value));
+  assert.deepEqual(withoutLocation(found), withoutLocation(fromPdf));
+  assert.deepEqual(found.ambiguities[0].options.map((o) => o.facts.age.value), ["61", "62"]);
+  assert.deepEqual(found.unread, [lines.at(-1)]);
+  assert.deepEqual(found.candidates[0].source, { file: name, page: 0, line: 3, text: lines[2] });
+  assert.equal(sourceLocation(found.candidates[0].source), "line 3");
+  assert.equal(sourceLocation(fromPdf.candidates[0].source), "p1");
+  const confirmed = allConfirmed(found.candidates.filter((c) => c.detected?.gene !== "EGFR"));
+  const profile = profileFrom(found, confirmed, { asOf: "2027-01-12" });
+  assert.deepEqual(profile.facts.hemoglobin, { value: "11.8145", unit: "g/dL", date: "2027-01-08" });
+  assert.equal(profile.facts.anc.value, "3.4842");
+  assert.equal(profile.facts.age, undefined);
+  assert.deepEqual(profile.genomics.unconfirmed_genes, ["EGFR"]);
+  assert.deepEqual(profile.genomics.detected, [{ gene: "MET", alteration: "amplification", copy_number: "2.8" }]);
+});
 
-async function pdfOf(pages) {
-  const pdf = await PDFDocument.create();
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  for (const lines of pages) {
-    const page = pdf.addPage([612, 792]);
-    lines.forEach((text, i) => page.drawText(text, { x: 56, y: 740 - i * 26, size: 11, font }));
+test("pasted table cells keep competing readings separate and unknown gene results unresolved", () => {
+  const found = extractReportFromText("\nSerum creatinine (mg/dL)\t1.9000\t1.2000\rGenes tested: EGFR\nEGFR: see addendum");
+  assert.equal(found.ambiguities[0].sources[0].file, "Pasted report");
+  assert.deepEqual(found.ambiguities[0].options.map((o) => o.facts.creatinine.value), ["1.9000", "1.2000"]);
+  assert.deepEqual(found.unread, ["EGFR: see addendum"]);
+  const profile = profileFrom(found, allConfirmed(found.candidates), { asOf: "2027-01-12" });
+  assert.equal(profile.facts.creatinine, undefined);
+  assert.deepEqual(profile.genomics.unconfirmed_genes, ["EGFR"]);
+});
+
+test("empty and unparseable pastes yield no confirmable values and preserve unread lines", () => {
+  for (const text of ["", "  \r\n\t ", "free prose\nHemoglobin: pending"]) {
+    const found = extractReportFromText(text);
+    assert.deepEqual(found.candidates, []);
+    assert.deepEqual(found.ambiguities, []);
+    assert.deepEqual(found.unread, text.trim() ? ["free prose", "Hemoglobin: pending"] : []);
   }
-  return new Uint8Array(await pdf.save());
-}
+});
 
-const orders = (list) => (list.length <= 1 ? [list] : list.flatMap((item, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [item, ...rest])));
+test("a damaged PDF offers plain recovery with no parser exception name", async () => {
+  const read = await readPdf(new TextEncoder().encode("%PDF-1.4\ncut short"), pdfjs);
+  assert.equal(read.ok, false);
+  assert.equal(read.kind, "unreadable");
+  assert.match(read.reason, /could not be read.*paste the report text/i);
+  assert.doesNotMatch(intakeStop(read.kind, read.reason), /InvalidPDFException|Exception|Error/);
+});
 
 test("a PDF longer than the page limit says how many pages were read and that the rest were not parsed", async () => {
   const pages = [["Age: 57"], ...Array.from({ length: PAGE_LIMIT - 1 }, (_, i) => [`Filler page ${i + 2}`]), ["Hemoglobin: 9.1 g/dL"]];
@@ -97,11 +134,14 @@ test("a value repeated identically is offered once, and list-valued fields stay 
 test("two readings that differ only by date are told apart on the choice itself, and an undated one names its page", () => {
   const dated = extractFacts(twoPages(["Report date: 2026-11-18", "Serum creatinine: 1.9 mg/dL"], ["Report date: 2027-01-08", "Serum creatinine: 1.9 mg/dL"]), "x.pdf");
   assert.equal(dated.ambiguities.length, 1);
-  assert.deepEqual(dated.ambiguities[0].options.map((o) => o.display), ["Serum creatinine 1.9 mg/dL (no reference range), 2026-11-18", "Serum creatinine 1.9 mg/dL (no reference range), 2027-01-08"]);
+  assert.deepEqual(dated.ambiguities[0].options.map((o) => o.display), ["Serum creatinine 1.9 mg/dL (no reference range), 18 Nov 2026", "Serum creatinine 1.9 mg/dL (no reference range), 8 Jan 2027"]);
   assert.deepEqual(dated.ambiguities[0].options.map((o) => o.facts.creatinine.date), ["2026-11-18", "2027-01-08"]);
 
   const undated = extractFacts(twoPages(["Platelets: 210 x10^9/L"], ["Report date: 2027-01-08", "Platelets: 210 x10^9/L"]), "x.pdf");
-  assert.deepEqual(undated.ambiguities[0].options.map((o) => o.display), ["Platelets 210 ×10⁹/L, undated, p1", "Platelets 210 ×10⁹/L, 2027-01-08"]);
+  assert.deepEqual(undated.ambiguities[0].options.map((o) => o.display), ["Platelets 210 ×10⁹/L, undated, p1", "Platelets 210 ×10⁹/L, 8 Jan 2027"]);
+
+  const paste = extractReportFromText("Platelets: 210 x10^9/L\nReport date: 2027-01-08\nPlatelets: 210 x10^9/L");
+  assert.match(paste.ambiguities[0].options[0].display, /undated, line 1$/);
 
   const different = extractFacts(twoPages(["Report date: 2026-11-18", "Serum creatinine: 1.9 mg/dL"], ["Report date: 2027-01-08", "Serum creatinine: 1.4 mg/dL"]), "x.pdf");
   assert.deepEqual(different.ambiguities[0].options.map((o) => o.display), ["Serum creatinine 1.9 mg/dL (no reference range)", "Serum creatinine 1.4 mg/dL (no reference range)"]);
@@ -116,24 +156,6 @@ test("a truncated PDF with no text on the pages read claims only those pages, ne
   assert.doesNotMatch(message, /This PDF has no text layer/);
   assert.match(intakeStop("no-text", undefined, { read: 3, total: 3 }), /^This PDF has no text layer \(a scan or photo\)/);
 });
-
-const PATHOLOGY = [
-  "Report date: 2027-01-08", "Age: 62", "Diagnosis: Stage IV non-small cell lung cancer, adenocarcinoma", "ECOG performance status: 1",
-  "Creatinine clearance (Cockcroft-Gault): 72 mL/min (actual body weight)", "Specimen: tissue (FFPE, right lower lobe)",
-  "Genes tested: EGFR, KRAS, ALK, ROS1, MET, RET, BRAF, ERBB2", "EGFR: exon 19 deletion (E746_A750del)", "MET: amplification, copy number 2.8",
-  "Treatment: osimertinib 2025-02-11 to 2026-12-19, ended for progression", "Treatment history complete: yes",
-];
-const EGFR_TRIALS = ["NCT07087223", "NCT07100080"];
-const EGFR_NEGATIVE = /EGFR(?: was tested)?: no alteration reported/;
-
-function screenedFrom(lines, keep, { pages = report(...lines), total } = {}) {
-  const found = extractFacts(pages, "x.pdf", total);
-  const profile = profileFrom(found, allConfirmed(found.candidates.filter(keep)), { asOf: "2027-01-12" });
-  const { offers, rulesets } = demoOffers();
-  const runs = screenOffers(offers, rulesets, profile);
-  const view = dossierView({ profile, runs, generatedAt: "2027-01-12T10:00:00Z" });
-  return { found, profile, runs, view, said: JSON.stringify(view), verdictOf: (nct) => runs.filter((r) => r.offer.nct === nct).map((r) => r.run.verdict) };
-}
 
 test("a positive EGFR finding left unconfirmed beside a confirmed panel is never screened as a documented negative", () => {
   const every = screenedFrom(PATHOLOGY, () => true);
@@ -250,3 +272,188 @@ test("with the specimen also unconfirmed, the tissue-only EGFR check still shows
   assert.deepEqual([view.report.text, view.ledger.report], ["not confirmed", "EGFR: not confirmed"]);
   assert.doesNotMatch(JSON.stringify(view), /no alteration reported/);
 });
+
+test("four facts on one line have independent confirmation, the exact quote and the physical line number", () => {
+  const quote = "NSCLC, EGFR exon 19 deletion, CrCl 54 mL/min, prior osimertinib";
+  for (const line of [quote, quote.replaceAll(", ", "; "), "  " + quote + "  "]) {
+    const { found, profile } = confirmedPaste("\r\n\n" + line);
+    assert.deepEqual(found.unread, []);
+    assert.equal(found.candidates.length, 4);
+    assert.equal(new Set(found.candidates.map((c) => c.id)).size, 4);
+    for (const c of found.candidates) assert.deepEqual(c.source, { file: "Pasted report", page: 0, line: 3, text: line });
+    assert.equal(profile.tumor.histology, "nsclc");
+    assert.deepEqual(profile.genomics.detected, [{ gene: "EGFR", alteration: "exon19del" }]);
+    assert.deepEqual(profile.facts.crcl, { value: "54", unit: "mL/min", date: null });
+    assert.deepEqual(profile.therapies.items, [{ agent: "osimertinib", class: "EGFR-TKI", generation: 3 }]);
+    assert.equal(profile.therapies.history_complete, false);
+  }
+});
+
+test("nine findings in a pathology note keep explicit units and leave absent units, dates and outcomes unset", () => {
+  const rows = [
+    "Final diagnosis: Lung, right lower lobe, core biopsy - adenocarcinoma, consistent with non-small cell lung carcinoma, stage IV.",
+    "EGFR Exon 19 deletion (p.E746_A750del) - DETECTED",
+    "Labs: Hb 11.6 g/dL, ANC 1.8; Platelets 145, Creatinine 1.2 mg/dL, CrCl 54 mL/min.",
+    "ECOG PS 1", "Prior therapy: osimertinib.",
+  ];
+  const { found, profile } = confirmedPaste(rows.join("\n"));
+  assert.equal(found.candidates.length, 9);
+  assert.deepEqual(found.candidates.map((c) => c.source.line), [1, 2, 3, 3, 3, 3, 3, 4, 5]);
+  assert.deepEqual(found.unread, []);
+  assert.equal(profile.tumor.histology, "nsclc");
+  assert.deepEqual(profile.genomics.detected, [{ gene: "EGFR", alteration: "exon19del", detail: "p.E746_A750del" }]);
+  assert.deepEqual(profile.facts, {
+    hemoglobin: { value: "11.6", unit: "g/dL", date: null },
+    anc: { value: "1.8", date: null }, platelets: { value: "145", date: null },
+    creatinine: { value: "1.2", unit: "mg/dL", date: null },
+    crcl: { value: "54", unit: "mL/min", date: null }, ecog: { value: "1", date: null },
+  });
+  assert.equal(profile.therapies.items[0].agent, "osimertinib");
+  assert.equal(profile.therapies.items[0].outcome, undefined);
+  const { offers, rulesets } = demoOffers();
+  const runs = screenOffers(offers, rulesets, profile);
+  const counts = runs.flatMap((r) => r.run.judged).filter((j) => ["platelets", "anc"].includes(j.finding?.analyte));
+  assert.ok(counts.length > 0);
+  for (const check of counts) assert.equal(check.outcome, "unknown");
+});
+
+test("clinical labels work with or without a colon and avoid inventing a method or a tumor", () => {
+  const { profile } = confirmedPaste("Stage IV NSCLC; ECOG: 1; Hgb 11.6 g/dL; CrCl: 54 mL/min; Cr 1.2 mg/dL; Plt 145 x10^9/L; Prior treatment: osimertinib");
+  assert.equal(profile.tumor.histology, "nsclc");
+  assert.equal(profile.facts.ecog.value, "1");
+  assert.equal(profile.facts.hemoglobin.value, "11.6");
+  assert.equal(profile.facts.crcl.method, undefined);
+  assert.equal(profile.facts.creatinine.value, "1.2");
+  assert.equal(profile.facts.platelets.unit, "10^9/L");
+  assert.equal(profile.therapies.items[0].agent, "osimertinib");
+  assert.equal(confirmedPaste("Lung adenocarcinoma").profile.tumor.site, "lung");
+  for (const text of ["No prior osimertinib", "Prior therapy: none", "Diagnosis: no evidence of NSCLC", "Rule out NSCLC", "Possible lung adenocarcinoma", "No EGFR exon 19 deletion", "Prior therapy: constructor", "EGFR: exon 19 deletion, not detected"]) {
+    const { profile } = confirmedPaste(text);
+    assert.equal(profile.tumor, undefined, text);
+    assert.deepEqual(profile.therapies.items, [], text);
+    assert.deepEqual(profile.genomics.detected, [], text);
+  }
+});
+
+test("named months and unambiguous numeric dates become exact calendar days for screening", () => {
+  const { offers, rulesets } = demoOffers();
+  for (const [value, iso] of [
+    ["2027-01-08", "2027-01-08"], ["Jan 8, 2027", "2027-01-08"], ["8 Jan 2027", "2027-01-08"],
+    ["January 8, 2027", "2027-01-08"], ["01/18/2027", "2027-01-18"], ["18/01/2027", "2027-01-18"],
+    ["01/08/2027 (MM/DD/YYYY)", "2027-01-08"], ["29 Feb 2028", "2028-02-29"],
+  ]) {
+    const line = "Report date: " + value + ", Creatinine clearance (Cockcroft-Gault): 72 mL/min (actual body weight)";
+    const { found, profile } = confirmedPaste(line);
+    assert.equal(found.reportDate, iso, value);
+    assert.equal(profile.facts.crcl.date, iso, value);
+    assert.deepEqual(found.unread, []);
+    assert.doesNotThrow(() => screenOffers(offers, rulesets, profile));
+  }
+});
+
+test("an ambiguous or impossible report date clears an earlier date and stays visible for review", () => {
+  for (const value of ["01/08/2027", "unknown", "Feb 29, 2027", "2027-02-30", "2027-13-01", "Jan 8, 2027?", ""]) {
+    const line = "Report date: " + value;
+    const { found, profile } = confirmedPaste("Report date: 2027-01-02\n" + line + "\nCrCl 54 mL/min");
+    assert.equal(found.reportDate, null, value);
+    assert.equal(profile.facts.crcl.date, null, value);
+    assert.deepEqual(found.unread, [line]);
+  }
+});
+
+test("negative and unresolved gene qualifiers never become a detected alteration", () => {
+  for (const qualifier of ["not detected", "negative", "absent", "wild-type", "not found"]) {
+    for (const line of ["EGFR: exon 19 deletion (" + qualifier + ")", "EGFR exon 19 deletion (p.E746_A750del) - " + qualifier.toUpperCase()]) {
+      const read = screenedFrom([...panel, line], () => true);
+      assert.deepEqual(read.profile.genomics.detected, [], line);
+      assert.ok(read.found.candidates.some((c) => c.negative === "EGFR"), line);
+      assert.deepEqual(read.profile.genomics.unconfirmed_genes, [], line);
+      assert.match(read.said, EGFR_NEGATIVE);
+    }
+  }
+  for (const qualifier of ["indeterminate", "equivocal", "pending", "not assessed", "cannot exclude"]) {
+    const line = "EGFR: exon 19 deletion (" + qualifier + ")";
+    const read = screenedFrom([...panel, line], () => true);
+    assert.deepEqual(read.profile.genomics.detected, [], line);
+    assert.deepEqual(read.found.unreadGenes, ["EGFR"], line);
+    assert.doesNotMatch(read.said, EGFR_NEGATIVE);
+  }
+});
+
+test("a gene is case-insensitive while renal eGFR readings never become genetic evidence", () => {
+  for (const gene of ["egfr", "EgFr", "EGFR"]) {
+    for (const separator of [": ", " "]) {
+      const read = screenedFrom([...panel, gene + separator + "exon 19 deletion DETECTED"], () => true);
+      assert.deepEqual(read.profile.genomics.detected, [{ gene: "EGFR", alteration: "exon19del" }]);
+      assert.match(read.said, /EGFR exon 19 deletion documented/);
+      const pending = screenedFrom([...panel, gene + separator + "see addendum"], () => true);
+      assert.deepEqual(pending.found.unreadGenes, ["EGFR"]);
+      assert.doesNotMatch(pending.said, EGFR_NEGATIVE);
+    }
+  }
+  for (const line of ["eGFR 62 mL/min/1.73m2", "egfr: 62 mL/min/1.73 m²", "EGFR (CKD-EPI): 62 mL/min/1.73 m2"]) {
+    const { found, profile } = confirmedPaste(line);
+    assert.equal(profile.facts.egfr_rate.value, "62");
+    assert.deepEqual(profile.genomics.tested_genes, []);
+    assert.deepEqual(found.unreadGenes, []);
+    if (!line.includes("CKD-EPI")) assert.equal(profile.facts.egfr_rate.method, "unspecified");
+  }
+  assert.deepEqual(confirmedPaste("eGFR: pending").found.unreadGenes, []);
+  assert.deepEqual(confirmedPaste("Comment: egfr pending").found.unreadGenes, ["EGFR"]);
+  assert.deepEqual(confirmedPaste("egfr: see addendum, KRAS G12C").found.unreadGenes, ["EGFR", "KRAS"]);
+});
+
+test("a panel with competing gene results requires a choice in either order, including on one line", () => {
+  for (const pair of orders(["egfr: not detected", "EGFR exon 19 deletion"])) {
+    for (const separator of ["\n", ", ", "; "]) {
+      const { found, profile } = confirmedPaste([...panel, pair.join(separator)].join("\n"));
+      assert.deepEqual(profile.genomics.detected, []);
+      assert.deepEqual(profile.genomics.unconfirmed_genes, ["EGFR"]);
+      assert.equal(found.ambiguities.length, 1);
+      const [choice] = found.ambiguities;
+      assert.equal(choice.options.length, 2);
+      assert.deepEqual(choice.sources.map((s) => s.line), [3, separator === "\n" ? 4 : 3]);
+      for (const option of choice.options) {
+        const picks = allConfirmed(found.candidates);
+        picks.set(choice.id, option);
+        const picked = profileFrom(found, picks, { asOf: "2027-01-12" });
+        assert.deepEqual(picked.genomics.unconfirmed_genes, []);
+        assert.deepEqual(picked.genomics.detected.map((d) => d.alteration), option.negative ? [] : ["exon19del"]);
+        assert.ok(picked.genomics.tested_genes.includes("EGFR"));
+      }
+    }
+  }
+});
+
+test("a qualifier or unread column cannot be detached from a gene to create a result", () => {
+  for (const result of ["EGFR exon 19 deletion; not detected", "EGFR: exon 19 deletion (not negative)", "egfr\tpending\tnot detected", "EGFR\texon 19 deletion\tindeterminate"]) {
+    const { profile } = confirmedPaste([...panel, result].join("\n"));
+    assert.deepEqual(profile.genomics.detected, [], result);
+    if (!result.includes(";")) assert.deepEqual(profile.genomics.unconfirmed_genes, ["EGFR"], result);
+  }
+  assert.equal(confirmedPaste("egfr\t62 mL/min/1.73m2").profile.facts.egfr_rate.value, "62");
+});
+
+test("incomplete or excessive-precision measurements never acquire a fabricated unit or break screening", () => {
+  const { found, profile } = confirmedPaste("Cr 1.2\nCrCl 54.1234567890 mL/min\neGFR 62 mL/min/1.73m2");
+  assert.deepEqual(found.unread, ["Cr 1.2", "CrCl 54.1234567890 mL/min"]);
+  assert.deepEqual(Object.keys(profile.facts), ["egfr_rate"]);
+  const { offers, rulesets } = demoOffers();
+  const checks = screenOffers(offers, rulesets, profile).flatMap((r) => r.run.judged);
+  assert.doesNotMatch(checks.map((j) => j.why).join("\n"), /undefined/);
+});
+
+test("prior treatment in a history sentence does not imply a date, line of therapy or progression", () => {
+  for (const text of ["Prior therapy with osimertinib.", "Clinical history: prior osimertinib.", "Previously treated with osimertinib."]) {
+    assert.deepEqual(confirmedPaste(text).profile.therapies.items, [{ agent: "osimertinib", class: "EGFR-TKI", generation: 3 }], text);
+  }
+});
+
+test("a partly read lab note reports just the unresolved text and keeps full quotes on its readings", () => {
+  const text = "ECOG PS 1; ANC see addendum, CrCl 54 mL/min";
+  const { found } = confirmedPaste(text);
+  assert.deepEqual(found.unread, ["ANC see addendum"]);
+  assert.deepEqual(found.unreadGenes, []);
+  assert.deepEqual(found.candidates.map((c) => c.source.text), [text, text]);
+});
+

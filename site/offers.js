@@ -94,16 +94,26 @@ export function liveTally(centers, asked) {
 
 export function receiptLabel(centers, asked, published) {
   const { answered, down } = liveTally(centers, asked);
-  if (!answered.length) return `Prepared receipt · published ${fullDate(published)} · ${down.length ? "no live answer" : "no agent called"}`;
+  if (!answered.length) return `Published ${fullDate(published)} · ${down.length ? "no live answer" : "not checked live yet"}`;
   const covered = centers.filter((c) => c.shown || asked.has(c.id));
   const at = new Date(Math.max(...answered.map((c) => c.at))).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return `Live · ${answered.length} of ${covered.length} centers answered${down.length ? ` · ${down.length} unavailable` : ""} · ${at}`;
 }
 
+export function railStatus(centers, asked, published, asking) {
+  if (asking) return { mode: "running", text: `Checking ${asking} center${asking === 1 ? "" : "s"}` };
+  const { answered } = liveTally(centers, asked);
+  if (!answered.length) return { mode: "prepared", text: published ? `Published ${fullDate(published)}` : "" };
+  const at = new Date(Math.max(...answered.map((c) => c.at))).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return { mode: "live", text: `Live, checked ${at}` };
+}
+
+export const trialName = (offer) => offer.trial.short.split(" · ")[0];
+
 export function unchangedText(answered) {
   const compared = new Set(answered.map((c) => c.comparedWith));
   if (compared.size > 1) return "No change since each center's last answer";
-  return compared.has("live") ? "No change since the last live answer" : "No change from the prepared receipt";
+  return compared.has("live") ? "No change since the last live answer" : "No change from what the centers published";
 }
 
 export const resultApplies = (result, offer) => result.about.offer_id === offer.offer_id && result.about.offer_version === offer.offer_version && result.about.slot_id === offer.slot_id;

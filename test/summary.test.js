@@ -45,7 +45,7 @@ test("a study whose rules are missing is never counted as screened", () => {
   assert.deepEqual(s.groups.pending.map((r) => r.offer.nct), [MISSING]);
   assert.equal(s.total, 10);
   assert.equal(s.screened, 9);
-  assert.ok(s.counts.includes("9 of 10 offers screened here"), s.counts.join(" | "));
+  assert.ok(s.counts.includes("9 of 10 cohorts screened here"), s.counts.join(" | "));
   assert.ok(s.counts.includes("1 not screened, rules missing"), s.counts.join(" | "));
   assert.equal(s.lead, "1 cohort to discuss with the oncologist");
 });
@@ -55,7 +55,7 @@ test("with no rules at all, nothing is reported as screened", () => {
   const s = summarize(screened(CASES["TM-0412"], { without: all }));
   assert.equal(s.screened, 0);
   assert.equal(s.groups.pending.length, 10);
-  assert.ok(s.counts.includes("0 of 10 offers screened here"), s.counts.join(" | "));
+  assert.ok(s.counts.includes("0 of 10 cohorts screened here"), s.counts.join(" | "));
 });
 
 test("a conflict at a cohort that is closed at the site is counted once, as not open", () => {
@@ -69,7 +69,7 @@ test("a conflict at a cohort that is closed at the site is counted once, as not 
   }
   assert.equal(s.conflicts, s.groups.conflict.length);
   assert.equal(s.groups.discuss.length + s.conflicts + s.notOpen, s.total);
-  assert.deepEqual(s.counts, ["6 documented conflicts", "2 not open at the site", "10 offers screened here"]);
+  assert.deepEqual(s.counts, ["6 documented conflicts", "2 not open at the site", "10 cohorts screened here"]);
 });
 
 test("the Screening summary and the exported dossier agree on every group and every count, with a missing-rules study and a closed conflict on file", async () => {
@@ -95,7 +95,7 @@ test("the Screening summary and the exported dossier agree on every group and ev
 
 test("the dossier carries the summary's own screened-of-total line, whatever rules are missing", () => {
   const all = demoOffers().offers.map((o) => o.nct);
-  for (const [without, expected] of [[[], "10 offers screened here"], [[MISSING], "9 of 10 offers screened here"], [["NCT06109558"], "8 of 10 offers screened here"], [all, "0 of 10 offers screened here"]]) {
+  for (const [without, expected] of [[[], "10 cohorts screened here"], [[MISSING], "9 of 10 cohorts screened here"], [["NCT06109558"], "8 of 10 cohorts screened here"], [all, "0 of 10 cohorts screened here"]]) {
     const runs = screened(CASES["TM-0412"], { without });
     const view = dossierView({ profile: CASES["TM-0412"], runs, generatedAt: "2026-12-20T13:00:00Z" });
     assert.equal(view.cover.screened, expected);
@@ -132,7 +132,7 @@ test("a superseded offer is never the summary's next step while a current cohort
   assert.equal(s.groups.discuss.at(-1).offer.offer_id, B);
   assert.deepEqual(ids([...s.groups.discuss, ...s.groups.conflict, ...s.groups.notOpen, ...s.groups.pending]), ids(screened(profile)));
   assert.equal(before.superseded, null);
-  assert.equal(s.superseded, "3 superseded offers: ask the center live before acting on them");
+  assert.equal(s.superseded, "3 superseded cohorts: ask the center live before acting on them");
   assert.deepEqual(s.counts, before.counts);
   assert.ok(!s.hero.offer.superseded);
 
@@ -153,11 +153,11 @@ test("the dossier marks a superseded offer on the cover and in the appendix with
   const text = await wholeText(view);
   const cover = text.slice(0, text.indexOf("Appendix:"));
   const appendix = text.slice(text.indexOf("Appendix:"));
-  const told = "Superseded: this offer is version biomarker-2027-01.1 (3 slots, first visit 2027-01-20). Biomarker Center B now publishes biomarker-2027-01.3, which lists this cohort with 4 slots, first visit 2027-01-22. Ask the center live before acting on this offer.";
+  const told = "Superseded: this cohort is version biomarker-2027-01.1 (3 slots, first visit 20 Jan 2027). Biomarker Center B now publishes biomarker-2027-01.3, which lists this cohort with 4 slots, first visit 22 Jan 2027. Ask the center live before acting on this cohort.";
   assert.ok(cover.includes(told), cover);
   assert.ok(appendix.includes(told), appendix);
-  assert.ok(cover.includes("3 superseded offers: ask the center live before acting on them"), cover);
+  assert.ok(cover.includes("3 superseded cohorts: ask the center live before acting on them"), cover);
   assert.ok(text.includes("Biomarker Center B now publishes biomarker-2027-01.3, which no longer lists this cohort."), text);
   assert.ok(text.includes("Biomarker Center B now publishes biomarker-2027-01.3, which lists this cohort as paused."), text);
-  assert.equal(text.split("Superseded: this offer is version").length - 1, 6);
+  assert.equal(text.split("Superseded: this cohort is version").length - 1, 6);
 });

@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { allowAll, enterKey, launch, origins, previewRequest, recordEgress, save, stubRouter, vaultFrame, pickSample } from "./lib.mjs";
+import { confirmListed, allowAll, enterKey, launch, origins, previewRequest, recordEgress, save, stubRouter, vaultFrame, pickSample } from "./lib.mjs";
 import { buildAll } from "../scripts/build.mjs";
 import { serveAll, stopAll } from "../scripts/serve.mjs";
 
@@ -33,7 +33,7 @@ async function importPdf(vault, file) {
   const n = await vault.evaluate(() => window.vault.intakeResults.length);
   await pickSample(vault, file);
   await vault.waitForFunction((k) => window.vault.intakeResults.length > k, n);
-  await vault.click(".intake-actions .quiet");
+  await confirmListed(vault);
   await vault.click(".intake-actions .primary");
   await vault.waitForFunction(() => window.vault.rendered.caseId === "imported");
 }

@@ -1,6 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { RAW_ERROR, faults, startSite, visit, yearless } from "./harness.mjs";
+import { CENTERS, RAW_ERROR, example, faults, openCenter, openPlanner, startSite, visit, yearless } from "./harness.mjs";
 
 let site;
 before(async () => { site = await startSite(); });
@@ -10,24 +10,38 @@ const THORACIC = "thoracic:NCT07087223:phase-ii";
 const THORACIC_2 = "thoracic:NCT06908304:randomized";
 const BIOMARKER = "biomarker:NCT07100080:cohort-b";
 const REGIONAL = "regional:NCT06106802:main";
-const previews = (page) => page.locator("button.request").count();
+const preview = (page) => page.locator(".offer.selected button.request");
+const previews = (page) => preview(page).count();
 const posts = (session) => session.seen.filter((r) => r.center && r.method === "POST");
 
 for (const view of ["desktop", "phone"]) {
   test(`${view}: every date carries its year, and one request preview opens only for the selected offer`, async () => {
     const s = await visit(site, { view });
     const { page } = s;
-    assert.equal(await previews(page), 0);
+    assert.equal(await page.locator("button.request").count(), 0);
+    assert.equal(await page.locator("[data-agent-check]:visible").count(), 0);
+    await openPlanner(page);
     assert.deepEqual(await page.locator("[data-agent-check]").evaluateAll((nodes) => nodes.map((n) => [n.dataset.agentCheck, n.checkVisibility()])), [["key", true], ["key-save", true], ["input", true], ["send", true]]);
-    assert.match(await s.shown(), /One operator\. TrialMatch runs every Test center below\./);
-    assert.equal(await page.locator(".slip-head .tag").evaluateAll((tags) => tags.filter((t) => t.textContent === "Test center").length), 3);
+    const provenance = await s.context.newPage();
+    await provenance.goto(new URL(await page.locator('a[href$="#provenance"]').getAttribute("href"), page.url()).href);
+    const disclosure = await provenance.locator("#provenance").innerText();
+    assert.match(disclosure, /One operator\. TrialMatch runs every Test center\./);
+    assert.match(disclosure, /Simulated\. Open slots, first-visit dates, stipends and site memos/);
+    await provenance.close();
+    assert.deepEqual(await page.locator(".slip-head .slip-kind").allTextContents(), ["Test center", "Test center", "Test center"]);
+    assert.equal(await page.locator(".slip-head[aria-expanded=false]").count(), 3);
+    for (const id of CENTERS) await openCenter(page, id);
+    const actions = await page.locator(".offer").evaluateAll((rows) => rows.map((row) => [row.dataset.action, row.querySelectorAll("button.request").length]));
+    assert.equal(actions.length, 10);
+    for (const [action, count] of actions) assert.equal(count, action === "requestable" ? 1 : 0);
+    await example(s.vault);
     assert.equal(await page.locator("#added-note").isHidden(), true);
     assert.equal(await page.locator("#bytes-sent").textContent(), "0");
 
     const visits = await page.locator(".offer .visit").allTextContents();
     assert.equal(visits.filter(Boolean).length, 8);
-    for (const text of visits.filter(Boolean)) assert.match(text, /^first visit \d{1,2} [A-Z][a-z]+ 2027$/);
-    assert.match(await s.vault.locator("#receipt").innerText(), /Prepared receipt · published 2 Dec 2026 · no agent called/);
+    for (const text of visits.filter(Boolean)) assert.match(text, /^First visit \d{1,2} [A-Z][a-z]+ 2027$/);
+    assert.match(await s.vault.locator("#receipt").innerText(), /^Published 2 Dec 2026 · not checked live yet$/);
 
     await page.locator(".fold summary", { hasText: "ClinicalTrials.gov registry" }).click();
     const updated = await page.locator("#registry tbody td:nth-child(3)").allTextContents();
@@ -37,18 +51,24 @@ for (const view of ["desktop", "phone"]) {
     await s.pick(THORACIC);
     assert.equal(await previews(page), 1);
     assert.equal(await page.locator(`[data-offer="${THORACIC}"] .offer-pick`).getAttribute("aria-expanded"), "true");
-    assert.match(await page.locator(".offer-detail").innerText(), /valid until 31 Jan 2027/);
+    assert.match(await page.locator(".offer-detail").innerText(), /valid until 31 Jan 2027/i);
     await s.pick(THORACIC_2);
     assert.equal(await previews(page), 1);
     assert.equal(await page.locator(".offer-detail").count(), 1);
+    assert.equal(await page.locator(".offer.selected").count(), 1);
     assert.equal(await page.locator(`[data-offer="${THORACIC}"] .offer-pick`).getAttribute("aria-expanded"), "false");
 
-    await page.locator("button.request").click();
+    await preview(page).click();
     await page.waitForSelector("#request[open]");
     const dialog = await page.locator("#request").innerText();
-    assert.match(dialog, /first visit 26 Jan 2027/);
-    assert.match(dialog, /valid until 31 Jan 2027/);
-    assert.match(dialog, /test center operated by TrialMatch[\s\S]*No hospital receives this request and no clinical visit is booked/);
+    assert.match(dialog, /First visit 26 Jan 2027/);
+    await page.locator("#request .exact summary").click();
+    const fields = await page.locator("#request-raw tr").evaluateAll((rows) => rows.map((row) => [...row.cells].map((cell) => cell.textContent)));
+    assert.deepEqual(fields.map(([field]) => field), ["offer_id", "offer_version", "slot_id", "request_nonce"]);
+    assert.deepEqual(fields.slice(0, 3).map(([, value]) => value), [THORACIC_2, "thoracic-2027-01.1", "randomized@2027-01-26"]);
+    assert.match(fields[3][1], /^[0-9a-f-]{36}$/);
+    assert.match(dialog, /valid until 31 Jan 2027/i);
+    assert.match(dialog, /test center run by TrialMatch[\s\S]*No hospital receives this request and no clinical visit is booked/);
     assert.deepEqual(yearless(`${await s.shown()}\n${dialog}\n${await s.vault.locator("#receipt").innerText()}`), []);
     await page.click("#request-cancel");
     assert.match(await page.locator(".offer-detail .request-result").innerText(), /Cancelled before anything was sent/);
@@ -74,17 +94,18 @@ test("a late center is named, the healthy centers stay usable, and one click on 
   const thoracic = await s.card("thoracic");
   assert.equal(thoracic.state, "unavailable");
   assert.equal(thoracic.said, "Unavailable");
-  assert.equal(thoracic.reason, "Thoracic Center A did not answer within 8 seconds. Its offers are withheld until it answers. The other centers are unaffected.");
+  assert.equal(thoracic.reason, "Thoracic Center A did not answer within 8 seconds. Its cohorts are withheld until it answers. The other centers are unaffected.");
   assert.equal(thoracic.offers, 0);
   assert.equal(thoracic.retry, "Retry Thoracic Center A");
   for (const id of ["biomarker", "regional"]) assert.equal((await s.card(id)).state, "live", id);
   assert.match(await page.locator("#live-banner").innerText(), /2 of 3 centers answered live[\s\S]*Thoracic Center A unavailable/);
   assert.doesNotMatch(await s.shown(), RAW_ERROR);
 
+  await s.pick(BIOMARKER);
   assert.equal(await page.locator(`[data-offer="${BIOMARKER}"] .offer-pick`).getAttribute("aria-expanded"), "true");
-  assert.match(await page.locator(".offer-detail .live-update").innerText(), /Updated live from center agent[\s\S]*3 → 4 slots · first visit 20 Jan 2027 → 22 Jan 2027[\s\S]*checked against biomarker-2027-01\.3/i);
+  assert.match(await page.locator(".offer-detail .live-update").innerText(), /Updated live from center agent[\s\S]*3 → 4 slots, first visit 20 Jan 2027 → 22 Jan 2027[\s\S]*Quoted word for word from the center's memo/i);
   assert.equal(await previews(page), 1);
-  await page.locator("button.request").click();
+  await preview(page).click();
   await page.waitForSelector("#request[open]");
   await page.click("#request-cancel");
 
@@ -116,8 +137,8 @@ test("a center that is down, and one that answers with a stack trace, show plain
   s.fault.regional = faults.status(503, "Unhandled TypeError: Cannot read properties of undefined (reading 'records')\n    at handler (worker.js:42:7)");
   await s.askLive();
 
-  assert.equal((await s.card("biomarker")).reason, "Biomarker Center B could not be reached. Its offers are withheld until it answers. The other centers are unaffected.");
-  assert.equal((await s.card("regional")).reason, "Regional Oncology C answered with HTTP 503. Its offers are withheld until it answers. The other centers are unaffected.");
+  assert.equal((await s.card("biomarker")).reason, "Biomarker Center B could not be reached. Its cohorts are withheld until it answers. The other centers are unaffected.");
+  assert.equal((await s.card("regional")).reason, "Regional Oncology C answered with HTTP 503. Its cohorts are withheld until it answers. The other centers are unaffected.");
   const thoracic = await s.card("thoracic");
   assert.deepEqual([thoracic.state, thoracic.offers], ["live", 3]);
   const shown = await s.shown();
@@ -131,7 +152,7 @@ test("a center that is down, and one that answers with a stack trace, show plain
   const runs = await page.evaluate(() => window.trialmatch.log.runs.length);
   await page.locator('[data-center="regional"] .retry').click();
   await page.waitForFunction((n) => window.trialmatch.log.runs.length > n, runs, { timeout: 45_000 });
-  assert.equal((await s.card("regional")).reason, "Regional Oncology C published a file TrialMatch could not read. Its offers are withheld until it answers. The other centers are unaffected.");
+  assert.equal((await s.card("regional")).reason, "Regional Oncology C published a file TrialMatch could not read. Its cohorts are withheld until it answers. The other centers are unaffected.");
   assert.doesNotMatch(await s.shown(), RAW_ERROR);
   assert.equal(posts(s).length, 0);
   await s.context.close();
@@ -143,7 +164,7 @@ test("a center that now publishes a newer version: the earlier offer is refused 
   s.fault.thoracic = faults.records((r) => { r.records_version = "thoracic-2027-01.2"; });
 
   await s.pick(THORACIC);
-  await page.locator("button.request").click();
+  await preview(page).click();
   await page.waitForSelector(".offer-detail .request-result");
   assert.match(await page.locator(".offer-detail .request-result").innerText(), /Request refused[\s\S]*This offer is version thoracic-2027-01\.1; Thoracic Center A now publishes thoracic-2027-01\.2\. Ask the center live to refresh; nothing was sent\./);
   assert.equal(await page.locator("#request").evaluate((d) => d.open), false);
@@ -151,10 +172,10 @@ test("a center that now publishes a newer version: the earlier offer is refused 
   assert.deepEqual((await s.card("thoracic")).actions, ["superseded", "superseded", "superseded"]);
   await s.pick(THORACIC_2);
   assert.equal(await previews(page), 0);
-  assert.equal(await page.locator(".offer-detail .btn").textContent(), "Ask Thoracic Center A live");
+  assert.equal(await page.locator(".offer-detail .btn").textContent(), "Check Thoracic Center A live");
 
   await s.pick(BIOMARKER);
-  await page.locator("button.request").click();
+  await preview(page).click();
   await page.waitForSelector(".offer-detail .request-result");
   assert.match(await page.locator(".offer-detail .request-result").innerText(), /version biomarker-2027-01\.1; Biomarker Center B now publishes biomarker-2027-01\.3/);
   assert.equal(await previews(page), 0);
@@ -171,10 +192,11 @@ test("a center that now publishes a newer version: the earlier offer is refused 
 test("a center whose live records have expired: the request is refused, the center turns historical, and no slot stays requestable", async () => {
   const s = await visit(site);
   const { page } = s;
+  await example(s.vault);
   s.fault.regional = faults.records((r) => { r.valid_until = "2027-01-05"; });
 
   await s.pick(REGIONAL);
-  await page.locator("button.request").click();
+  await preview(page).click();
   await page.waitForSelector(".offer-detail .request-result");
   assert.match(await page.locator(".offer-detail .request-result").innerText(), /Request refused[\s\S]*Regional Oncology C's records expired on 5 Jan 2027\. This offer is historical; nothing was sent\./);
   assert.equal(await page.locator("#request").evaluate((d) => d.open), false);
@@ -185,7 +207,8 @@ test("a center whose live records have expired: the request is refused, the cent
   await s.pick("regional:NCT04780568:main");
   assert.equal(await previews(page), 0);
   assert.match(await page.locator(".offer-detail").innerText(), /records expired on 5 Jan 2027\. Shown for reference; slot requests are off\./);
-  await s.vault.waitForFunction(() => window.vault.rendered.verdicts && document.body.innerText.includes("Historical"));
+  await s.vault.waitForFunction(() => document.querySelectorAll('#cohorts [data-offer^="regional:"] .why').length === 4);
+  assert.deepEqual(await s.vault.locator('#cohorts [data-offer^="regional:"] .why').allTextContents(), Array(4).fill("Records expired"));
 
   await s.pick(THORACIC);
   assert.equal(await previews(page), 1);
@@ -216,18 +239,20 @@ test("a center that is late when a slot request is previewed: nothing opens, the
   const { page } = s;
   s.fault.thoracic = faults.late(9500);
   await s.pick(THORACIC);
-  await page.locator("button.request").click();
-  assert.equal(await page.locator("button.request").textContent(), "Checking the offer is current…");
+  await preview(page).click();
+  assert.equal(await preview(page).textContent(), "Checking…");
   await page.waitForSelector(".offer-detail .request-result", { timeout: 20_000 });
   assert.match(await page.locator(".offer-detail .request-result").innerText(), /Offer not confirmed[\s\S]*Thoracic Center A did not answer within 8 seconds\. The offer could not be confirmed current, so no preview was opened and nothing was sent\./);
   assert.equal(await page.locator("#request").evaluate((d) => d.open), false);
-  assert.equal(await page.locator("button.request").textContent(), "Try again");
+  assert.equal(await preview(page).textContent(), "Try again");
   assert.doesNotMatch(await s.shown(), RAW_ERROR);
 
   delete s.fault.thoracic;
-  await page.locator("button.request").click();
+  await preview(page).click();
   await page.waitForSelector("#request[open]");
-  assert.match(await page.locator("#request").innerText(), /Offer version thoracic-2027-01\.1 matches what Thoracic Center A publishes now/);
+  assert.match(await page.locator("#request-check").innerText(), /Thoracic Center A still publishes this offer/);
+  await page.locator("#request .exact summary").click();
+  assert.match(await page.locator("#request-raw").innerText(), /offer_version\s+thoracic-2027-01\.1/);
   await page.click("#request-cancel");
   assert.equal(posts(s).length, 0);
   await s.context.close();

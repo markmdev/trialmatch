@@ -1,4 +1,4 @@
-import { launch, origins, save, vaultFrame, pickSample } from "./lib.mjs";
+import { confirmListed, launch, origins, save, vaultFrame, pickSample } from "./lib.mjs";
 
 const o = origins(process.argv[2] ?? "origins.live.json");
 const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -70,7 +70,7 @@ async function run(kind) {
     }
     const requestsAfterSelection = after.length;
     await pickSample(vault, "synthetic-pathology-tm0412.pdf");
-    await vault.click(".intake-actions .quiet");
+    await confirmListed(vault);
     await vault.click(".intake-actions .primary");
     await vault.waitForSelector('.finding[data-verdict="borderline"]');
     await page.screenshot({ path: save(`a1/${kind}-imported.png`, new Uint8Array()) });

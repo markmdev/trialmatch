@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -5,16 +6,17 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomBytes, randomInt } from "node:crypto";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { confirmListed, playwright } from "../../proof/lib.mjs";
 import { buildAll } from "../../scripts/build.mjs";
 import { serveAll, stopAll } from "../../scripts/serve.mjs";
 import { apiStudy, frozen } from "../support.js";
 
-export const playwright = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+export { confirmListed, playwright };
 export const TODAY = "2027-01-12T10:00:00Z";
 export const ROUTER = "https://api.otari.ai/api/v1/chat/completions";
 export const REGISTRY = "https://clinicaltrials.gov";
 export const CENTERS = ["thoracic", "biomarker", "regional"];
-export const VIEWS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
+export const VIEWS = { desktop: { width: 1440, height: 900 }, laptop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
 export const KEY = "otk_stand_in_browser_test_not_a_real_key";
 export const RAW_ERROR = /TypeError|SyntaxError|AbortError|TimeoutError|Failed to fetch|NetworkError|Unexpected token|is not valid JSON|\[object |undefined|\bat \w+ \(|ERR_[A-Z_]+/;
 const YEARLESS = /\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?! \d{4})/g;
@@ -142,12 +144,41 @@ export function hold(session, center, path = "/offers/records.json") {
   return { arrived, release };
 }
 
-export async function visit(site, { view = "desktop", at = TODAY, model = echoModel(), wait = 10 } = {}) {
+export async function openCenter(page, id) {
+  const card = page.locator(`[data-center="${id}"]`);
+  const head = card.locator(".slip-head");
+  if (await head.getAttribute("aria-expanded") === "false") await head.click();
+  await card.locator(".slip-body").waitFor();
+  return card;
+}
+
+export async function openPlanner(page) {
+  const summary = page.locator("details:not([open]):has(#planner-key) > summary");
+  if (await summary.isVisible()) await summary.click();
+}
+
+export async function example(vault, id = "TM-0412") {
+  await vault.locator(`[data-example="${id}"]`).click();
+  await vault.waitForFunction((chosen) => window.vault.rendered.caseId === chosen, id);
+  await vault.locator("#work").waitFor();
+}
+
+export async function showFacts(vault) {
+  const more = vault.locator('#facts-more[aria-expanded="false"]');
+  if (await more.isVisible()) await more.click();
+}
+
+export async function visit(site, { view = "desktop", at = TODAY, model = echoModel(), wait = 10, init } = {}) {
   const context = await site.browser.newContext({ viewport: VIEWS[view], isMobile: view === "phone", hasTouch: view === "phone" });
   const seen = [];
   const blocked = [];
   const errors = [];
   const fault = {};
+  const failed = [];
+  if (init) await context.addInitScript(init);
+  context.on("response", (response) => {
+    if (response.status() >= 400) failed.push({ url: response.url(), status: response.status() });
+  });
   context.on("requestfailed", (request) => blocked.push({ url: request.url(), why: request.failure()?.errorText ?? "" }));
   context.on("request", (request) => {
     const url = new URL(request.url());
@@ -169,7 +200,15 @@ export async function visit(site, { view = "desktop", at = TODAY, model = echoMo
     return route.abort("blockedbyclient");
   });
   const page = await context.newPage();
-  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  const expectedHttp = new Map();
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const url = message.location().url;
+    const status = expectedHttp.get(url);
+    if (status && message.text().startsWith(`Failed to load resource: the server responded with a status of ${status} (`) &&
+        failed.some((r) => r.url === url && r.status === status)) return;
+    errors.push(message.text());
+  });
   page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
   await page.clock.install({ time: new Date(at) });
   await page.goto(`${site.origins.trialmatch}/`);
@@ -178,13 +217,21 @@ export async function visit(site, { view = "desktop", at = TODAY, model = echoMo
   await vault.waitForFunction((n) => Object.keys(window.vault.rendered?.verdicts ?? {}).length === n, wait);
   const to = (id) => seen.filter((r) => r.center === id);
   return {
-    context, page, vault, seen, blocked, errors, fault, model,
+    context, page, vault, seen, blocked, errors, failed, expectedHttp, fault, model,
+    async fundLive() {
+      await context.route(`${site.origins.trialmatch}/api/public-otari/status`, (route) => route.fulfill({ json: { active: true, remaining: 25 } }));
+      await context.route(`${site.origins.trialmatch}/api/public-otari/chat/completions`, model);
+    },
     to,
     partnerRequests: () => seen.filter((r) => r.center),
     shown: () => page.evaluate(() => document.body.innerText),
     overflow: () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-    pick: (offerId) => page.locator(`[data-offer="${offerId}"] .offer-pick`).click(),
+    async pick(offerId) {
+      const card = await openCenter(page, offerId.split(":")[0]);
+      await card.locator(`[data-offer="${offerId}"] .offer-pick`).click();
+    },
     async useKey() {
+      await openPlanner(page);
       await page.locator('[data-agent-check="key"]').fill(KEY);
       await page.locator('[data-agent-check="key-save"]').click();
       await page.waitForSelector("#planner-setup:not([hidden])");
@@ -198,11 +245,12 @@ export async function visit(site, { view = "desktop", at = TODAY, model = echoMo
       await page.waitForFunction((n) => window.trialmatch.log.runs.length > n, before, { timeout: 45_000 });
     },
     async askPlanner(text) {
+      await openPlanner(page);
       await page.locator('[data-agent-check="input"]').fill(text);
       await page.locator('[data-agent-check="send"]').click();
     },
     plannerDone: (n) => page.waitForFunction((count) => window.trialmatch.log.planner.filter((p) => p.outcome !== "running").length >= count, n, { timeout: 45_000 }),
-    card: (id) => page.locator(`[data-center="${id}"]`).evaluate((node) => ({ state: node.dataset.state, said: node.querySelector(".slip-state").textContent, reason: node.querySelector(".slip-reason")?.textContent ?? null, offers: node.querySelectorAll(".offer").length, actions: [...node.querySelectorAll(".offer")].map((o) => o.dataset.action), retry: node.querySelector(".retry")?.textContent ?? null })),
+    card: async (id) => (await openCenter(page, id)).evaluate((node) => ({ state: node.dataset.state, said: node.querySelector(".slip-state").textContent, reason: node.querySelector(".slip-reason")?.textContent ?? null, offers: node.querySelectorAll(".offer").length, actions: [...node.querySelectorAll(".offer")].map((o) => o.dataset.action), retry: node.querySelector(".retry")?.textContent ?? null })),
   };
 }
 
@@ -247,7 +295,7 @@ export async function syntheticPatient() {
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   lines.forEach((text, i) => page.drawText(text, { x: 56, y: 740 - i * 26, size: 11, font }));
   const canaries = [token, patient.id, patient.file, patient.weight, patient.creatinine, patient.anc, patient.hemoglobin, "E746_A750del"];
-  return { ...patient, bytes: Buffer.from(await pdf.save()), canaries };
+  return { ...patient, text: lines.join("\n"), bytes: Buffer.from(await pdf.save()), canaries };
 }
 
 export async function importReport(session, patient) {
@@ -255,7 +303,7 @@ export async function importReport(session, patient) {
   await vault.evaluate(() => window.vault.libs);
   await vault.locator("#file").setInputFiles({ name: patient.file, mimeType: "application/pdf", buffer: patient.bytes });
   await vault.waitForSelector(".intake-list");
-  await vault.click(".intake-actions .quiet");
+  await confirmListed(vault);
   await vault.click(".intake-actions .primary");
   await vault.waitForFunction(() => window.vault.rendered.caseId === "imported");
 }
@@ -265,9 +313,12 @@ export async function dossierText(session) {
   const download = session.page.waitForEvent("download");
   await session.vault.click("#export");
   const bytes = readFileSync(await (await download).path());
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, useWasm: false, verbosity: 0 }).promise;
+  assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, useWasm: false, verbosity: 0 });
+  const doc = await task.promise;
   const pages = [];
   for (let i = 1; i <= doc.numPages; i += 1) pages.push((await (await doc.getPage(i)).getTextContent()).items.map((item) => item.str).join(" "));
+  await task.destroy();
   return pages.join("\n").replace(/\s+/g, " ");
 }
 

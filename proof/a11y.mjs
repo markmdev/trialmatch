@@ -1,4 +1,4 @@
-import { launch, origins, save, vaultFrame } from "./lib.mjs";
+import { confirmListed, launch, origins, save, vaultFrame } from "./lib.mjs";
 
 const o = origins(process.argv[2] ?? "origins.local.json");
 const out = {};
@@ -45,7 +45,7 @@ async function webkitCsp(browser) {
   await vault.evaluate(() => window.vault.libs);
   await vault.click('[data-sample="synthetic-pathology-tm0412.pdf"]');
   await vault.waitForSelector(".intake-list");
-  await vault.click(".intake-actions .quiet");
+  await confirmListed(vault);
   await vault.click(".intake-actions .primary");
   await vault.waitForFunction(() => window.vault.rendered.caseId === "imported");
   const download = page.waitForEvent("download");
@@ -88,7 +88,7 @@ async function importGuard(browser) {
   await vault.evaluate(() => window.vault.libs);
   await vault.click('[data-sample="synthetic-pathology-tm0412.pdf"]');
   await vault.waitForSelector(".intake-list");
-  await vault.click(".intake-actions .quiet");
+  await confirmListed(vault);
   await vault.click(".intake-actions .primary");
   await vault.waitForFunction(() => window.vault.rendered.caseId === "imported");
   const note = await vault.locator("#keep-note").isVisible();

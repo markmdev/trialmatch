@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { origins, save, pickSample } from "./lib.mjs";
+import { confirmListed, origins, save, pickSample } from "./lib.mjs";
 import { ask, costOf, launch, livePage, settled } from "./live.mjs";
 import { otariKey } from "./otari.mjs";
 
@@ -24,7 +24,7 @@ try {
     await s.vault.waitForSelector(".intake-list");
     await s.vault.evaluate(() => window.scrollTo(0, document.getElementById("intake-result").offsetTop - 60));
     await shot("1-pdf-read");
-    await s.vault.click(".intake-actions .quiet");
+    await confirmListed(s.vault);
     await s.vault.click(".intake-actions .primary");
     await s.vault.waitForFunction(() => window.vault.rendered.caseId === "imported" && document.querySelector('.finding[data-verdict="borderline"]'));
     await shot("2-conflict");

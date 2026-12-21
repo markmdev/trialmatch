@@ -5,94 +5,58 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>TrialMatch · Oncology trial pre-screening across centers</title>
-  <meta name="description" content="TrialMatch asks each trial center's own agent which cohorts are open, then screens them against the patient's report inside the browser. The report never leaves it.">
+  <meta name="description" content="TrialMatch checks a patient's report against each trial's eligibility criteria inside the browser, then asks each trial center's own agent which cohorts are open. The report never leaves the browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231257D6'/%3E%3Crect x='5.5' y='6.5' width='13' height='2.5' rx='1.25' fill='%23fff'/%3E%3Crect x='12' y='6.5' width='2.5' height='11.5' rx='1.25' fill='%23fff'/%3E%3Ccircle cx='8.25' cy='14' r='1.9' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./site/fonts.css">
+  <link rel="stylesheet" href="./site/tokens.css">
   <link rel="stylesheet" href="./site/style.css">
   <script type="module" src="./site/app.js"></script>
 </head>
 <body>
-  <div class="mast">
-    <header class="top">
-      <div class="brand">
-        <a class="home" href="./" aria-label="TrialMatch home">
-          <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="3" class="m-sheet"/><path d="M1.7 4a2.3 2.3 0 0 1 2.3-2.3h7.4v18.6H4A2.3 2.3 0 0 1 1.7 18z" class="m-seal"/><path d="M14 7.2h4M14 11h4M14 14.8h4" class="m-lines"/></svg>
-          <span class="wordmark">TrialMatch</span>
-        </a>
-        <nav class="tabs" aria-label="Sections">
-          <a href="./" aria-current="page">Screening</a>
-          <a href="./results">Results</a>
-          <a href="./conformance">Conformance</a>
-        </nav>
+  <header class="top">
+    <a class="home" href="./" aria-label="TrialMatch home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" class="mark-tile"/><rect x="5.5" y="6.5" width="13" height="2.5" rx="1.25" class="mark-ink"/><rect x="12" y="6.5" width="2.5" height="11.5" rx="1.25" class="mark-ink"/><circle cx="8.25" cy="14" r="1.9" class="mark-ink"/></svg>
+      <span class="wordmark">TrialMatch</span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="./results" target="_blank" rel="noopener">Benchmark</a>
+      <a href="./conformance" target="_blank" rel="noopener">Conformance</a>
+    </nav>
+    <div class="top-actions">
+      <span id="judge" class="judge" hidden><span id="judge-text" role="status"></span><button id="judge-clear" class="link" type="button" hidden>Clear</button></span>
+      <div class="privacy-wrap">
+        <button id="privacy" class="privacy" type="button" aria-expanded="false" aria-controls="privacy-pop">
+          <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+          <span id="privacy-label">Privacy</span>
+        </button>
+        <div id="privacy-pop" class="popover" role="group" aria-label="Privacy" hidden>
+          <b id="bytes-sent">0</b>
+          <span>bytes sent from the private workspace</span>
+          <p>The private workspace reads your report on this device and blocks direct requests to outside sites. This counter measures messages from the workspace to this page.</p>
+        </div>
       </div>
-      <div class="top-actions">
-        <span id="mode" class="mode" data-mode="prepared"><i aria-hidden="true"></i><span id="mode-text">Prepared receipt</span></span>
-        <button id="live" class="btn" type="button"><span class="live-dot" aria-hidden="true"></span>Ask centers live</button>
-      </div>
-    </header>
-    <p class="notice">Research and nurse-navigator pre-screening. <b>Your oncology team confirms eligibility.</b> <span id="judge" class="judge" hidden><span id="judge-text" role="status"></span><button id="judge-clear" class="link" type="button" hidden>Clear judge access</button></span></p>
-  </div>
+      <button id="live" class="btn quiet" type="button">Check live availability</button>
+    </div>
+  </header>
 
   <main class="desk">
-    <p id="live-banner" class="live-banner" role="status" hidden></p>
     <section class="vault-frame" aria-label="Private workspace">
       <iframe id="vault" title="Private workspace: the report and screening stay in this browser" sandbox="allow-scripts allow-downloads allow-modals"></iframe>
-      <span class="head-meter" title="Counted by this page: bytes in messages from the private workspace, and offers passed in"><span><b data-bytes-sent>0</b> bytes out</span><span><b data-offers-in>0</b> offers in</span></span>
     </section>
 
-    <div class="seam" role="group" aria-label="Sealed boundary between the private workspace and this page">
-      <div class="meter" id="meter" title="Counted by this page: bytes in messages from the private workspace"><b data-bytes-sent id="bytes-sent">0</b><span>bytes sent</span></div>
-      <div class="valve in" id="valve-in" title="Offers this page has passed into the workspace">
-        <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M29 6H3M8 1.5 3 6l5 4.5"/></svg>
-        <b id="offers-in" data-offers-in>0</b><span>offers in</span><i class="packet" id="packet" aria-hidden="true"></i>
-      </div>
-      <div class="valve out" title="The workspace has no network access and sends this page nothing">
-        <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 6h17M24 1.5v9"/></svg>
-        <span>Nothing<br> out</span>
-      </div>
-      <span class="micro" aria-hidden="true">Sealed in this browser</span>
-    </div>
-
-    <aside class="wire" aria-label="Center dispatches">
-      <div class="w-head"><span class="lab">Center dispatches</span><span class="lab" id="run-meta"></span></div>
-      <p class="operator"><b>One operator.</b> TrialMatch runs every Test center below. Real ClinicalTrials.gov records; simulated slots, visit dates and memos.<span id="added-note" hidden></span></p>
+    <aside class="wire" aria-label="Centers">
+      <div class="w-head"><h2>Centers</h2><span id="run-meta" class="rail-status"></span></div>
+      <p id="live-banner" class="live-banner" role="status" hidden></p>
       <p id="run-note" class="w-note" aria-live="polite"></p>
-      <div id="centers" class="slips"></div>
-      <section class="planner" id="planner" aria-labelledby="planner-title">
-        <div class="w-head"><h2 class="lab" id="planner-title">Ask TrialMatch planner</h2><span class="lab">Public agent · runs in this tab</span></div>
-        <p class="planner-lede">The published <a href="./trialmatch_planner.network.json">trialmatch_planner</a> network, run in this browser tab on your own model key. It reads a study's public eligibility text and asks a center's cohort desk only after you allow it.</p>
-        <p class="planner-seal"><span>The private workspace is not part of it</span><span><b data-bytes-sent>0</b> bytes out</span></p>
-        <form id="planner-key-form" class="planner-key">
-          <label class="lab" for="planner-key">Your model API key</label>
-          <div class="add-row">
-            <input id="planner-key" data-agent-check="key" type="password" autocomplete="off" spellcheck="false" placeholder="otk_… sk-… sk-ant-… AIza…">
-            <button class="btn quiet" type="submit" data-agent-check="key-save">Use key</button>
-          </div>
-          <p class="w-small">Otari, OpenAI, Anthropic, OpenRouter, Gemini, Groq and Hugging Face keys are recognised by their prefix. The key stays in this tab and goes straight to that provider, never to TrialMatch. <button id="planner-connect" class="link" type="button">Connect with Otari</button> instead.</p>
-          <details class="planner-custom">
-            <summary>Custom endpoint or model</summary>
-            <label class="lab" for="planner-base">OpenAI-compatible base URL</label>
-            <input id="planner-base" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://llm.example/v1">
-            <label class="lab" for="planner-model">Model</label>
-            <input id="planner-model" type="text" spellcheck="false" autocomplete="off" placeholder="Provider default">
-          </details>
-          <p id="planner-key-note" class="planner-problem" role="status"></p>
-        </form>
-        <p id="planner-setup" class="planner-setup" hidden><span id="planner-setup-text"></span><button id="planner-forget" class="link" type="button">Forget key</button></p>
-        <form id="planner-form" class="planner-ask">
-          <label class="lab" for="planner-input">Ask a public question · never about a patient</label>
-          <textarea id="planner-input" data-agent-check="input" rows="2" maxlength="600" placeholder="Ask about a study's eligibility criteria or a center's open cohorts"></textarea>
-          <div class="planner-row">
-            <button id="planner-sample" class="chip" type="button">Which eligibility clauses of NCT07087223 can TrialMatch check automatically?</button>
-            <button id="planner-send" class="btn" type="submit" data-agent-check="send">Ask planner</button>
-          </div>
-          <p id="planner-note" class="planner-problem" role="status"></p>
-        </form>
-        <ol id="planner-log" class="planner-log" aria-live="polite" aria-label="Planner answers"></ol>
-      </section>
+      <ul id="centers" class="centers"></ul>
+      <p id="added-note" class="w-small" hidden></p>
+
+      <p id="planner-setup" class="key-status" hidden><span id="planner-setup-text"></span><button id="planner-forget" class="link" type="button">Forget key</button></p>
+
       <details class="fold">
-        <summary><span class="lab">Add a center by its agent network URL</span></summary>
+        <summary><span>Add a center</span><svg class="chev i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></summary>
         <form id="add-center" class="add-center fold-in">
-          <label class="w-small" for="center-url">Any site that publishes a trialmatch-offer/v1 contract can join. Its manifest and records are checked before it is listed.</label>
+          <label class="w-small" for="center-url">The web address of another trial center's agent network. It is checked before it is listed.</label>
           <div class="add-row">
             <input id="center-url" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://center.example/center_cohorts">
             <button class="btn quiet" type="submit">Add</button>
@@ -101,18 +65,51 @@
         </form>
       </details>
       <details class="fold">
-        <summary><span class="lab" id="registry-title">ClinicalTrials.gov registry</span><span id="registry-meta" class="lab">Live public registry</span></summary>
+        <summary><span id="registry-title">ClinicalTrials.gov registry</span><span id="registry-meta" class="fold-meta"></span><svg class="chev i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></summary>
         <div class="fold-in">
-          <p class="w-small">What the registry alone says about the same studies. Site status comes only from the centers.</p>
+          <p class="w-small">What the registry says about the same studies. Site status comes only from the centers.</p>
           <table class="registry" id="registry">
-            <thead><tr><th class="lab">Study</th><th class="lab">Registry</th><th class="lab">Record updated</th></tr></thead>
+            <thead><tr><th>Study</th><th>Registry</th><th>Record updated</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
       </details>
+      <details class="fold" id="agents">
+        <summary><span>Agent network</span><span class="fold-meta">For developers</span><svg class="chev i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></summary>
+        <section class="planner fold-in" id="planner" aria-label="Agent network">
+          <p class="planner-lede">Ask the public planner about a study or center. Never about a patient.</p>
+          <form id="planner-key-form" class="planner-key">
+            <div class="add-row">
+              <input id="planner-key" data-agent-check="key" type="password" autocomplete="off" spellcheck="false" aria-label="Model key" placeholder="Model key">
+              <button class="btn quiet" type="submit" data-agent-check="key-save">Use key</button>
+            </div>
+            <p class="w-small">Kept in this tab and sent only to your model provider.</p>
+            <div class="key-more">
+              <button id="planner-connect" class="link" type="button">Connect with Otari</button>
+              <details class="planner-custom">
+                <summary><span>Custom endpoint</span><svg class="chev i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></summary>
+                <label class="lab" for="planner-base">OpenAI-compatible base URL</label>
+                <input id="planner-base" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://llm.example/v1">
+                <label class="lab" for="planner-model">Model</label>
+                <input id="planner-model" type="text" spellcheck="false" autocomplete="off" placeholder="Provider default">
+              </details>
+            </div>
+            <p id="planner-key-note" class="planner-problem" role="status"></p>
+          </form>
+          <form id="planner-form" class="planner-ask">
+            <textarea id="planner-input" data-agent-check="input" rows="2" maxlength="600" aria-label="Question for the planner" placeholder="A study's eligibility criteria, or a center's open cohorts"></textarea>
+            <div class="planner-row">
+              <button id="planner-sample" class="chip" type="button">Which eligibility clauses of NCT07087223 can TrialMatch check automatically?</button>
+              <button id="planner-send" class="btn quiet" type="submit" data-agent-check="send">Ask planner</button>
+            </div>
+            <p id="planner-note" class="planner-problem" role="status"></p>
+          </form>
+          <ol id="planner-log" class="planner-log" aria-live="polite" aria-label="Planner answers"></ol>
+          <p class="foot-links"><a href="./agent-manifest.json" target="_blank" rel="noopener">Agent manifest</a><a href="./trialmatch_planner.network.json" target="_blank" rel="noopener">Planner network</a></p>
+        </section>
+      </details>
       <footer class="wire-foot">
-        <p>Your report and screening answers stay in this browser. A demo slot request sends only the fields shown.</p>
-        <p><a href="./agent-manifest.json">Agent manifest</a> · <a href="./trialmatch_planner.network.json">Planner network</a></p>
+        <p>Research and nurse-navigator pre-screening. Your oncology team confirms eligibility. The test centers and the examples are synthetic. <a href="./results#provenance" target="_blank" rel="noopener">Details</a></p>
       </footer>
     </aside>
   </main>
@@ -120,15 +117,34 @@
   <dialog id="consent" class="sheet" aria-labelledby="consent-title">
     <form method="dialog" id="consent-form">
       <div class="sheet-in">
-        <h2 id="consent-title">Ask the centers' agents?</h2>
-        <p id="consent-key">Each center's own cohort desk runs in this tab on your own model key. It receives only this public request:</p>
-        <blockquote id="consent-brief" class="brief"></blockquote>
-        <fieldset id="consent-centers" class="center-picks"><legend class="lab">Centers</legend></fieldset>
-        <p class="never">Never sent: the report, values read from it, screening results, the case.</p>
+        <h2 id="consent-title">Check live availability?</h2>
+        <div id="consent-ask">
+          <p id="consent-key"></p>
+          <blockquote id="consent-brief" class="brief"></blockquote>
+          <details class="exact">
+            <summary><span>Exact request sent</span><svg class="chev i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></summary>
+            <p id="consent-exact"></p>
+          </details>
+          <fieldset id="consent-centers" class="center-picks"><legend class="lab">Centers</legend></fieldset>
+          <p class="never">Never sent: the report, the values read from it, or your screening results.</p>
+        </div>
+        <div id="consent-connect" class="connect" hidden>
+          <p id="consent-why"></p>
+          <button id="consent-otari" type="button" class="btn">Connect with Otari</button>
+          <p class="w-small">You sign in at otari.ai and set a spending limit there. The key stays in this tab.</p>
+          <details class="own-key">
+            <summary><span>Use a model key instead</span><svg class="chev i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></summary>
+            <div class="add-row">
+              <input id="consent-own-key" type="password" autocomplete="off" spellcheck="false" aria-label="Model key" placeholder="Model key">
+              <button id="consent-own-key-save" type="button" class="btn quiet">Use key</button>
+            </div>
+          </details>
+          <p id="consent-connect-note" class="planner-problem" role="status"></p>
+        </div>
       </div>
       <div class="sheet-actions">
-        <button id="consent-deny" type="button" class="btn quiet">Don't ask</button>
-        <button id="consent-allow" type="submit" class="btn">Allow once</button>
+        <button id="consent-deny" type="button" class="btn quiet">Not now</button>
+        <button id="consent-allow" type="submit" class="btn">Ask centers</button>
       </div>
     </form>
   </dialog>
@@ -136,12 +152,11 @@
   <dialog id="partner" class="sheet" aria-labelledby="partner-title">
     <div class="sheet-in">
       <h2 id="partner-title"></h2>
-      <p>The planner wants to ask this center's own agent. Its published network is fetched from the origin below and runs in this tab on your key.</p>
-      <span class="lab">Contacted origin</span>
-      <p id="partner-origin" class="dest mono"></p>
-      <span class="lab">Purpose · the public request it receives</span>
+      <p>The planner wants to ask this center's agent. It receives only this public request:</p>
       <blockquote id="partner-request" class="brief"></blockquote>
-      <p class="never">Never sent: the report, values read from it, screening results, the case.</p>
+      <span class="lab">Center address</span>
+      <p id="partner-origin" class="dest"></p>
+      <p class="never">Never sent: the report, the values read from it, or your screening results.</p>
     </div>
     <div class="sheet-actions">
       <button id="partner-deny" type="button" class="btn quiet">Don't contact</button>
@@ -151,15 +166,19 @@
 
   <dialog id="request" class="sheet" aria-labelledby="request-title">
     <div class="sheet-in">
-      <h2 id="request-title">Preview a demo slot request</h2>
+      <h2 id="request-title">Request a pre-screen slot</h2>
       <p id="request-dest" class="dest"></p>
       <p id="request-demo" class="demo-note"></p>
-      <p id="request-check" class="w-small"></p>
+      <p id="request-screening">This page cannot see your private screening results. Before you request a slot, check in your chart that this cohort was not ruled out.</p>
       <span class="lab">Sent to the center</span>
       <table class="fields" id="request-fields"></table>
+      <details class="exact">
+        <summary><span>Exact fields sent</span><svg class="chev i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></summary>
+        <table class="fields" id="request-raw"></table>
+      </details>
       <span class="lab">Not sent</span>
       <ul id="request-not-sent" class="not-sent"></ul>
-      <p class="w-small">Your screening result for this trial stays in the private workspace. Check it there before you continue. The center confirms in its own window and checks the offer is still current.</p>
+      <p id="request-check" class="w-small"></p>
     </div>
     <div class="sheet-actions">
       <button id="request-cancel" type="button" class="btn quiet">Cancel</button>

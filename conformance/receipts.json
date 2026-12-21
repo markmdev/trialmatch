@@ -1,7 +1,7 @@
 {
   "contract": "trialmatch-conformance/v2",
   "checked_on": "2026-12-20",
-  "operators": "All three centers are test publishers operated by the TrialMatch team: four hostnames, one operator. Their site operations (slots, stipends, visit dates) are simulated; the trial records are real ClinicalTrials.gov entries.",
+  "operators": "All three are test centers operated by the TrialMatch team: four hostnames, one operator. Their site operations (slots, stipends, visit dates) are simulated; the trial records are real ClinicalTrials.gov entries.",
   "checker": {
     "name": "check_partner.mjs",
     "from": "the Open Agentic Web agentify-website skill",

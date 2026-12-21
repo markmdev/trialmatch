@@ -97,12 +97,12 @@ export function plannerManifest(origins) {
       tags: ["agentified-website", "borrowable", "clinical-trials"],
       sample_queries: ["Which eligibility clauses of NCT07087223 can TrialMatch check automatically?"],
     }],
-    llm_router: { base_url: "https://api.otari.ai/api/v1", mock: false, byok_router: "https://api.otari.ai/api/v1" },
+    llm_router: { base_url: `${origins.trialmatch}/api/public-otari`, publisher_funded: true, mock: false, byok_router: "https://api.otari.ai/api/v1" },
     allowed_peers: CENTER_IDS.map((id) => origins[id]),
     peer_policy: { mode: "closed", deny_origins: [], note: "Only the three linked test centers, plus a center the visitor adds by URL, and only after the visitor allows each ask." },
     actions: { version: 1, module: "./site/actions.js", bridge: "./bridge/action-bridge", agentTools: ["compile_public_criteria"] },
     agent_mcp: { protocol: "nsdeploy-agent-mcp/v1", network: "trialmatch_planner", front_man: "trial_planner", available: false, reason: "This is a static bundle; a public MCP facade requires an application host." },
-    theme: { primary: "#12343b" },
+    theme: { primary: "#1257D6" },
     linking: {
       protocol: "nsdeploy-link/v1",
       exports: [{ network: "trialmatch_planner", front_man: "trial_planner", aliases: ["trialmatch_planner", "trial_planner"], url: "trialmatch_planner" }],
@@ -182,7 +182,7 @@ export function plannerBundle(origins, { receiptsKv = "local-only" } = {}) {
   for (const [path, bytes] of tree("criteria-kit")) if (path.endsWith(".js")) pub(`criteria-kit/${path}`, bytes);
   pub("publisher/offer.js", read("publisher/offer.js"));
   for (const name of ["index.html", "cases.js", "intake.js", "dossier.js", "dossier-text.js", "samples.js", "screening.js"]) pub(`vault/${name}`, read(`vault/${name}`));
-  pub("vault/vault.css", `${text("fonts/fonts.css")}\n${text("vault/vault.css")}`);
+  pub("vault/vault.css", `${text("fonts/fonts.css")}\n${text("site/tokens.css")}\n${text("vault/vault.css")}`);
   pub("vault/vault.js", withOrigins(text("vault/vault.js"), origins));
   pub("vendor/pdf.mjs", read("node_modules/pdfjs-dist/build/pdf.min.mjs"));
   pub("vendor/pdf.worker.mjs", read("node_modules/pdfjs-dist/build/pdf.worker.min.mjs"));
@@ -213,6 +213,7 @@ export function plannerBundle(origins, { receiptsKv = "local-only" } = {}) {
   const cors = ["/agent-manifest.json", "/trialmatch_planner.network.json", "/links.json", "/agent-mcp.json", "/.well-known/*", "/criteria-kit/*", "/vendor/*"];
   pub("_headers", [
     ...cors.map((p) => `${p}\n  Access-Control-Allow-Origin: *\n`),
+    ...["/", "/index", "/index.html"].map((p) => `${p}\n  Content-Security-Policy: frame-src 'self'\n`),
     `/vault/*\n  Access-Control-Allow-Origin: *\n  Content-Security-Policy: ${vaultCsp(origins.trialmatch)}\n`,
     "/runtime/sandbox-worker.js\n  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'\n",
     "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n",
