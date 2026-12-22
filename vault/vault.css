@@ -83,6 +83,8 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .unread ul { margin-top: 6px; border: 1px solid var(--hairline); border-radius: var(--radius-control); background: var(--surface); }
 .unread li { padding: 6px 12px; border-top: 1px solid var(--hairline); color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
 .unread li:first-child { border-top: 0; }
+.unread li:has(button) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.unread li button { flex: none; }
 .intake-list .hand { font-weight: 500; color: var(--ink-2); }
 .intake-list .acts { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; gap: 4px; }
 .intake-list .acts .chip { min-width: 104px; }
@@ -150,6 +152,9 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .sum-superseded { padding: 10px 16px 0 18px; font-size: 12px; font-weight: 600; color: var(--review); }
 .receipt { flex: none; padding: 8px 16px 8px 18px; border-top: 1px solid var(--hairline); font-size: 12px; color: var(--ink-3); }
 .list-empty { padding: 16px 18px; color: var(--ink-3); }
+.split.outside { display: block; }
+.split.outside .cohorts { display: block; border: 0; }
+.split.outside .detail { display: none; }
 
 .detail { position: relative; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 22px 28px 28px; }
 .finding { max-width: 680px; }

@@ -344,7 +344,7 @@ test("an unread negative list stays out of confirmed values, trial matches and t
   const line = "Patient is negative for EGFR L858R, KRAS G12C, BRAF V600E";
   await review(vault, "Specimen: tissue\nTreatment history complete: yes\n" + line);
   assert.deepEqual(await vault.locator(".intake-list [data-clinical-value]").allTextContents(), ["Specimen tissue", "Treatment history complete: yes"]);
-  assert.equal(await vault.locator(".unread[open] li").innerText(), line);
+  assert.equal(await vault.locator(".unread[open] li > span").innerText(), line);
   await screen(vault);
   await showFacts(vault);
   assert.doesNotMatch(await vault.locator("#facts").innerText(), /L858R|G12C|V600E/);
@@ -367,7 +367,7 @@ test("a blank line and a subheading cannot separate a pasted list from its conte
   const genes = ["EGFR L858R", "KRAS G12C", "BRAF V600E"];
   await review(vault, "Age 65\nNegative Biomarkers\n\nHotspot results:\n" + genes.join("\n\n"));
   assert.deepEqual(await vault.locator(".intake-list [data-clinical-value]").allTextContents(), ["Age 65"]);
-  assert.deepEqual((await vault.locator(".unread[open] li").allTextContents()).slice(0, 3), genes);
+  assert.deepEqual((await vault.locator(".unread[open] li > span").allTextContents()).slice(0, 3), genes);
   await screen(vault);
   for (const id of ["NCT06248606", ...EXON_20]) assert.equal(await verdict(vault, id), "unknown");
   assert.doesNotMatch((await dossierText(s)).split("Confirmed facts used")[1].split(/NCT\d{8} -/)[0], /L858R|G12C|V600E/);

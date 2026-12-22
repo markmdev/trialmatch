@@ -213,11 +213,11 @@ async function receipts() {
       const popups = [];
       s.context.on("page", (p) => popups.push(p.url()));
       await previewRequest(s.page, "thoracic");
-      await s.page.waitForSelector('[data-center="thoracic"] .request-result');
-      const shown = await s.page.locator('[data-center="thoracic"] .request-result').innerText();
+      await s.page.waitForSelector("#consent[open]");
+      const shown = await s.page.locator('[data-center="thoracic"] .offer-why').innerText();
       const previewed = await s.page.evaluate(() => document.getElementById("request").open);
       const posts = s.egress.filter((r) => r.method === "POST" && r.url.endsWith("/api/prescreen-requests")).length;
-      out.push({ name: "A republished center refuses a stale offer before any preview or window", shown, previewed, popups: popups.length, posts, ledger_writes: servers.thoracic.ledger.count() - before, pass: !previewed && popups.length === 0 && posts === 0 && servers.thoracic.ledger.count() === before && /now publishes/.test(shown) });
+      out.push({ name: "A republished center routes a stale offer to live consent before any preview or window", shown, previewed, popups: popups.length, posts, ledger_writes: servers.thoracic.ledger.count() - before, pass: !previewed && popups.length === 0 && posts === 0 && servers.thoracic.ledger.count() === before && /listing has changed/.test(shown) });
     } finally {
       writeFileSync(file, original);
       await s.context.close();

@@ -127,7 +127,7 @@ for (const view of Object.keys(VIEWS)) {
     assert.equal(await bulk.innerText(), "Confirm other values");
     assert.doesNotMatch(await vault.locator("#intake-result").innerText(), /OMIT-/);
     assert.equal(await vault.locator(".intake-list [data-detected]").count(), 2);
-    for (const [finding, expected] of [[egfr, [3, 6, 8]], [met, [9, 10, 11]]]) {
+    for (const [finding, expected] of [[egfr, [6, 3, 8]], [met, [10, 9, 11]]]) {
       await finding.evaluate((node) => node.scrollIntoView({ block: "center" }));
       const quotes = finding.locator(".gene-quote > span");
       assert.deepEqual(await quotes.allInnerTexts(), expected.map((n) => "line " + n + " · “" + lines[n - 1] + "”"));
@@ -386,3 +386,108 @@ for (const view of ["desktop", "phone"]) {
     assert.deepEqual(s.errors, []);
   });
 }
+
+for (const view of ["desktop", "phone"]) {
+  test(view + ": clinical review offers a prefilled correction and requires a separate gene confirmation", async (t) => {
+    const s = await visit(site, { view });
+    t.after(() => s.context.close());
+    const { vault } = s;
+    await vault.evaluate(() => window.vault.libs);
+    const mark = s.seen.length;
+    const notes = ["PD-L1: 60%", "Brain metastases: untreated, symptomatic", "Interstitial lung disease: yes", "CrCl: 54", "EGFR: see addendum"];
+    await paste(vault, ["Stage: IV", "KRAS G12C mutation detected", "ALK: positive", "Hgb 8.1", ...notes].join("\n"));
+    assert.deepEqual(await listed(vault), ["KRAS G12C", "ALK positive", "Hemoglobin 8.1 (unit not stated)"]);
+    const list = vault.locator(".unread[open] ul").first();
+    assert.deepEqual(await list.locator("li > span").allTextContents(), ["Stage: IV", ...notes]);
+    assert.equal(await list.getByRole("button").count(), 2);
+    const addLine = (text) => list.locator("li", { hasText: text }).getByRole("button").click();
+    await addLine("EGFR:");
+    assert.equal(await vault.inputValue("#entry-kind"), "gene");
+    assert.equal(await vault.inputValue("#entry-text"), "EGFR: see addendum");
+    await vault.press("#entry-text", "Escape");
+    await addLine("CrCl:");
+    assert.equal(await vault.inputValue("#entry-kind"), "crcl");
+    assert.equal(await vault.inputValue("#entry-text"), "54");
+    await vault.click('[data-key="entry-save"]');
+    assert.ok(await vault.locator(".entry-problem").isVisible());
+    await enter(vault, "54 mL/min");
+    await vault.click(".intake-actions .quiet");
+    assert.equal(await vault.locator('[data-detected] .chip[aria-pressed=true]').count(), 0);
+    await vault.locator('[data-detected="KRAS"] .chip').click();
+    await primary(vault).click();
+    await vault.locator("#work").waitFor();
+    const facts = (await dossierText(s)).split("Confirmed facts used")[1].split(/NCT\d{8} -/)[0];
+    assert.match(facts, /CrCl 54 mL\/min .*Entered by hand/);
+    assert.match(facts, /KRAS G12C/);
+    assert.doesNotMatch(facts, /ALK positive|PD-L1|brain metastases|interstitial lung disease/i);
+    assert.deepEqual(s.seen.slice(mark), []);
+    assert.deepEqual(s.errors, []);
+  });
+}
+
+test("plain text files point to paste, and an out-of-scope diagnosis keeps editing available", async (t) => {
+  const s = await visit(site);
+  t.after(() => s.context.close());
+  const { vault } = s;
+  await vault.locator("#file").setInputFiles({ name: "test.txt", mimeType: "text/plain", buffer: Buffer.from("Age 41") });
+  await vault.locator(".intake-stop").waitFor();
+  assert.match(await vault.locator(".intake-stop").innerText(), /paste plain text/i);
+  await paste(vault, "Diagnosis: breast cancer\nAge: 54");
+  await vault.click(".intake-actions .quiet");
+  await primary(vault).click();
+  await vault.locator("#work").waitFor();
+  assert.match(await vault.locator("#work").innerText(), /covers lung cancer only/);
+  assert.equal(await vault.locator("#cohorts .row").count(), 0);
+  await vault.click("#edit-values");
+  await vault.locator(".intake-list li").first().locator(".chip").click();
+  await primary(vault).click();
+  await vault.locator("#cohorts .row").first().waitFor();
+  assert.deepEqual(s.errors, []);
+});
+
+test("unsupported clinical lines stay visible without Add, while CrCl offers its own correction", async (t) => {
+  const s = await visit(site, { view: "phone" });
+  t.after(() => s.context.close());
+  const { vault } = s;
+  const notes = ["Stage: IV", "PD-L1: 60%", "Brain metastases: untreated, symptomatic",
+    "Interstitial lung disease: yes", "WBC", "Brain mets", "CNS metastases", "pneumonitis"];
+  await paste(vault, [...notes, "CrCl: 54"].join("\n"));
+  const list = vault.locator(".unread[open] ul").first();
+  for (const note of notes) {
+    const line = list.locator("li", { hasText: note });
+    assert.ok(await line.isVisible(), note);
+    assert.equal(await line.getByRole("button").count(), 0, note);
+  }
+  assert.equal(await list.getByRole("button").count(), 1);
+  await list.locator("li", { hasText: "CrCl: 54" }).getByRole("button").click();
+  assert.equal(await vault.inputValue("#entry-kind"), "crcl");
+  assert.equal(await vault.inputValue("#entry-text"), "54");
+  assert.deepEqual(s.errors, []);
+});
+
+test("leaving a pasted review and cancelling the paste clears the old report from the upload screen", async (t) => {
+  const s = await visit(site);
+  t.after(() => s.context.close());
+  const { vault } = s;
+  await paste(vault, "Stage: IV\nEGFR: exon 19 deletion");
+  assert.equal(await vault.locator('[data-detected="EGFR"]').count(), 1);
+  await vault.click("#review-back");
+  await vault.click("#paste-cancel");
+  await vault.locator("#dropzone").waitFor();
+  assert.equal(await vault.locator("#intake-result").innerText(), "");
+});
+
+test("Add cannot promote a gene from a family history section by accepting a detached line", async (t) => {
+  const s = await visit(site);
+  t.after(() => s.context.close());
+  const { vault } = s;
+  await paste(vault, "Family history:\nStage IV\nKRAS G12C mutation detected\nECOG 1");
+  await vault.locator(".unread li", { hasText: "KRAS" }).getByRole("button").click();
+  assert.equal(await vault.inputValue("#entry-kind"), "gene");
+  assert.match(await vault.inputValue("#entry-text"), /KRAS/);
+  await vault.click('[data-key="entry-save"]');
+  assert.equal(await vault.locator(".added").count(), 0);
+  assert.ok(await vault.locator(".entry-problem").isVisible());
+  await enter(vault, "KRAS not detected");
+  assert.equal(await vault.locator(".added .v").innerText(), "KRAS not detected");
+});

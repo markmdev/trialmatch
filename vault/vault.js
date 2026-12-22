@@ -1,6 +1,6 @@
 import { checkRuleset } from "../criteria-kit/index.js";
 import { CASES } from "./cases.js";
-import { MANUAL, extractFacts, extractReportFromText, kindOf, manualOption, manualText, profileFrom, readPdf, sourceLocation } from "./intake.js";
+import { MANUAL, extractFacts, extractReportFromText, kindOf, manualDraft, manualOption, manualText, profileFrom, readPdf, sourceLocation } from "./intake.js";
 import { SAMPLES } from "./samples.js";
 import { dossierView, factView, humanDates, humanDay, identifierNote, intakeStop, pagesNote } from "./dossier-text.js";
 import { SECTION, SUPPORT, checksRun, leadOf, present, quoted, retestNote, rowReason, screenOffers, summarize, supersededNote } from "./screening.js";
@@ -320,7 +320,13 @@ function clearChart() {
 
 function render(runs = screenOffers(state.offers, state.rulesets, currentCase())) {
   const profile = currentCase();
+  const outside = profile?.tumor && profile.tumor.site !== "lung" && runs.length && runs.every(({ run }) =>
+    run?.tumor?.outcome === "conflict" && run.tumor.finding.required.every((target) => target.site === "lung"));
+  const canExport = runs.length > 0;
+  if (outside) runs = [];
   const s = summarize(runs);
+  if (outside) s.lead = "TrialMatch covers lung cancer only.";
+  $("split").classList.toggle("outside", Boolean(outside));
   const first = s.groups.discuss.includes(s.hero) ? s.hero : s.groups.discuss[0] ?? s.hero;
   if (!runs.some((r) => r.offer.offer_id === state.selected)) state.selected = first?.offer.offer_id ?? null;
   last = { runs, s, profile };
@@ -331,7 +337,7 @@ function render(runs = screenOffers(state.offers, state.rulesets, currentCase())
   $("cohorts").replaceChildren(...listView(s));
   $("receipt").textContent = state.receipt?.label ?? "";
   $("receipt").hidden = !state.receipt || !s.total;
-  $("export").disabled = !runs.length;
+  $("export").disabled = !canExport;
   renderSelection();
   if (focused) [...$("cohorts").querySelectorAll(".row")].find((row) => row.dataset.offer === focused)?.focus({ preventScroll: true });
 }
@@ -458,7 +464,7 @@ function stopIntake(name, status, message, pages) {
   show("start", "drop");
 }
 
-const canReview = (found) => found.candidates.length || found.ambiguities.length || found.unreadGenes.length;
+const canReview = (found) => found.candidates.length || found.ambiguities.length || found.unreadClinical.length;
 
 async function intake(name, bytes, { fixture = false } = {}) {
   if (reading) return;
@@ -509,11 +515,20 @@ function unreadView({ unread, unreadClinical }, open) {
   const clinical = new Set(unreadClinical);
   const first = unread.filter((line) => clinical.has(line));
   const rest = unread.filter((line) => !clinical.has(line));
-  const list = (lines) => el("ul", {}, ...lines.map((text) => el("li", { textContent: text })));
+  const list = (lines) => el("ul", {}, ...lines.map((text, i) => {
+    if (!clinical.has(text)) return el("li", { textContent: text });
+    const draft = manualDraft(text);
+    const quote = el("span", { textContent: text });
+    if (!draft) return el("li", {}, quote, el("div", { className: "s", textContent: "Not auto-screened — discuss with oncologist" }));
+    const add = el("button", { className: "btn quiet", type: "button", textContent: "Add", ariaLabel: `Add from “${text}”` });
+    add.dataset.key = `unread:${i}`;
+    add.onclick = () => openEntry({ adding: true, from: add.dataset.key, quote: text, ...draft });
+    return el("li", {}, quote, add);
+  }));
   const total = `${plural(unread.length, "line")} not read as ${unread.length === 1 ? "a value" : "values"}`;
   const details = el("details", { className: "unread", open },
     el("summary", {}, chevron(), first.length ? `${total} · ${first.length} ${first.length === 1 ? "looks like a clinical value" : "look like clinical values"}` : total),
-    first.length ? el("p", { className: "s", textContent: `Check ${first.length === 1 ? "this line" : `these ${first.length} lines`} first. Nothing here is used in the screening.` }) : el("p", { className: "s", textContent: "Nothing on these lines is used in the screening." }),
+    first.length ? el("p", { className: "s", textContent: `Check ${first.length === 1 ? "this line" : `these ${first.length} lines`} first. Screening does not automatically evaluate ${first.length === 1 ? "it" : "them"}.` }) : el("p", { className: "s", textContent: "Nothing on these lines is used in the screening." }),
     first.length ? list(first) : null,
     first.length && rest.length ? el("p", { className: "s", textContent: "Other lines" }) : null,
     rest.length ? list(rest) : null);
@@ -528,7 +543,14 @@ function showPasteEmpty(found) {
 }
 
 const readSample = (name) => intake(name, Uint8Array.from(atob(SAMPLES[name]), (c) => c.charCodeAt(0)), { fixture: true });
-const readFile = async (file) => intake(file.name, new Uint8Array(await file.arrayBuffer()));
+async function readFile(file) {
+  if (reading) return;
+  if (file.type === "text/plain" || /\.txt$/i.test(file.name)) {
+    beginIntake(false);
+    return stopIntake(file.name, "not-pdf", "Upload a PDF, or paste plain text directly into the box.", null);
+  }
+  return intake(file.name, new Uint8Array(await file.arrayBuffer()));
+}
 
 function pagesWarning(pages) {
   const note = pages && pagesNote(pages);
@@ -581,7 +603,7 @@ function openEntry(entry) {
   showEntry();
 }
 
-function closeEntry(focus = state.entry.adding ? "add" : `edit:${state.entry.key}`) {
+function closeEntry(focus = state.entry.from ?? (state.entry.adding ? "add" : `edit:${state.entry.key}`)) {
   state.entry = null;
   renderIntake();
   focusKeyed(focus);
@@ -602,7 +624,7 @@ const UNREAD_ENTRY = {
 function saveEntry() {
   const entry = state.entry;
   const text = entry.text.trim();
-  if (text && text === entry.original) {
+  if (!entry.adding && text && text === entry.original) {
     closeEntry();
     return true;
   }
@@ -643,7 +665,8 @@ function entryRow(keyed) {
   input.oninput = () => { entry.text = input.value; };
   let name = el("label", { className: "entry-name", htmlFor: "entry-text", textContent: label });
   if (entry.adding) {
-    name = keyed(el("select", { id: "entry-kind", ariaLabel: "Value to add" }, ...Object.entries(FIELDS).map(([kind, [title]]) => el("option", { value: kind, textContent: title, selected: kind === entry.kind }))), "kind");
+    name = keyed(el("select", { id: "entry-kind", ariaLabel: "Value to add" },
+      ...Object.entries(FIELDS).map(([kind, [title]]) => el("option", { value: kind, textContent: title, selected: kind === entry.kind }))), "kind");
     name.onchange = () => {
       state.entry = { ...entry, kind: name.value, problem: null };
       renderIntake();
@@ -677,9 +700,11 @@ function reportQuote(options, sources) {
   for (const { context } of options) {
     for (const line of Object.values(context ?? {})) if (line) lines.add(line);
   }
-  const ordered = [...lines].sort((a, b) => a.page - b.page || a.line - b.line);
-  return el("span", { className: "gene-quote" }, ...ordered.map((line) =>
-    el("span", { className: sources.includes(line) ? "s" : "neighbor", textContent: sourced(line) })));
+  const nearby = [...lines].filter((line) => !sources.includes(line)).sort((a, b) => a.page - b.page || a.line - b.line);
+  return el("span", { className: "gene-quote" },
+    ...sources.map((line) => el("span", { className: "s", textContent: sourced(line) })),
+    nearby.length ? el("strong", { textContent: "Context from nearby lines:" }) : null,
+    ...nearby.map((line) => el("span", { className: "neighbor", textContent: sourced(line) })));
 }
 
 function renderIntake(fresh = false) {
@@ -765,7 +790,10 @@ function renderIntake(fresh = false) {
   back.onclick = () => {
     state.problem = null;
     state.entry = null;
-    if (!state.applied) return show("start", state.pasted ? "paste" : "drop");
+    if (!state.applied) {
+      $("intake-result").replaceChildren();
+      return show("start", state.pasted ? "paste" : "drop");
+    }
     state.confirmed = new Map(state.applied);
     show("chart");
   };

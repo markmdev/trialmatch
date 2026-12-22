@@ -201,8 +201,10 @@ function offerDetail(center, offer, action, update, result, id) {
 
 function offerRow(center, offer) {
   const reg = state.registry.get(offer.trial.nct);
-  const open = offer.cohort.status === "open";
   const action = actionFor(center, offer);
+  const stale = ["expired", "superseded", "visit-passed"].includes(action.kind);
+  const open = !stale && offer.cohort.status === "open";
+  const published = open && center.source !== "live";
   const update = center.updates?.find((u) => u.offer_id === offer.offer_id);
   const receipts = receiptsFor(offer.offer_id).filter((r) => r.status === "received");
   const requested = receipts.some((r) => resultApplies(r, offer));
@@ -218,10 +220,11 @@ function offerRow(center, offer) {
   pick.dataset.focusKey = `pick:${offer.offer_id}`;
   pick.onclick = () => select(offer.offer_id);
   const cells = el("div", { className: "cells" },
-    el("span", { className: `st st-${offer.cohort.status}` }, el("i", { ariaHidden: "true" }), SITE[offer.cohort.status] ?? offer.cohort.status),
+    stale ? null : published ? el("span", { textContent: "Not checked live" }) :
+      el("span", { className: `st st-${offer.cohort.status}` }, el("i", { ariaHidden: "true" }), SITE[offer.cohort.status] ?? offer.cohort.status),
     open ? el("span", { className: "sl", textContent: `${offer.cohort.slots_open} slot${offer.cohort.slots_open === 1 ? "" : "s"}` }) : null,
     open ? el("span", { className: "visit", textContent: `First visit ${fullDate(offer.cohort.first_visit)}` }) : null,
-    update ? el("span", { className: "updated", textContent: "Updated" }) : null,
+    update && !stale ? el("span", { className: "updated", textContent: "Updated" }) : null,
     flag ? el("span", { className: "flag", textContent: flag }) : null);
   const row = el("li", { className: `offer${update ? " updated" : ""}${selected ? " selected" : ""}` }, pick, cells,
     receipts.length && !selected ? el("span", { className: "row-note", textContent: ours(center) ? OWN_RECEIPT : "Receipt recorded" }) : null,
@@ -714,7 +717,7 @@ function refocus(keys) {
   (opener ?? $("live")).focus({ preventScroll: true });
 }
 
-async function runAsk(ids, { consent, reason = null }) {
+async function runAsk(ids, { consent, reason = null, returnTo = null }) {
   if (state.liveBusy) return NO_FALLBACK;
   state.liveBusy = true;
   state.notice = null;
@@ -787,13 +790,13 @@ async function runAsk(ids, { consent, reason = null }) {
     state.asking = 0;
     $("live").disabled = false;
     renderCenters();
-    refocus(opener ? [opener] : []);
+    refocus(returnTo ?? (opener ? [opener] : []));
   }
 }
 
 async function checkLive(ids, options) {
   const { cut, reason } = await runAsk(ids, options);
-  if (cut.length) await runAsk(cut, { consent: true, reason });
+  if (cut.length) await runAsk(cut, { ...options, consent: true, reason });
 }
 
 const askLive = (ids = null) => checkLive(ids, { consent: true });
@@ -879,6 +882,11 @@ async function startRequest(centerId, offerId) {
     entry.refusal = plan.kind;
     finish();
     markStale(center, live);
+    if (plan.kind === "superseded") {
+      renderCenters();
+      await checkLive([centerId], { consent: true, returnTo: [`request:${offerId}`, `ask:${centerId}`, `pick:${offerId}`] });
+      return;
+    }
     noteRequest(about, { status: "refused", message: plan.problem });
     return;
   }

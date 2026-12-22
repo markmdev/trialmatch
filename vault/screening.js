@@ -143,12 +143,13 @@ export function leadOf(run) {
 
 export const checksRun = (run) => run.conflicts.length + run.unknowns.length + run.clears.length;
 
-export function supersededNote(offer) {
+export function supersededNote(offer, { versions = false } = {}) {
   const s = offer.superseded;
   if (!s) return null;
   const was = offer.cohort.status === "open" ? `${plural(offer.cohort.slots_open, "slot")}, first visit ${humanDay(offer.cohort.first_visit)}` : offer.cohort.status;
   const now = !s.cohort ? "no longer lists this cohort" : s.cohort.status === "open" ? `lists this cohort with ${plural(s.cohort.slots_open, "slot")}, first visit ${humanDay(s.cohort.first_visit)}` : `lists this cohort as ${s.cohort.status}`;
-  return `Superseded: this cohort is version ${s.offered} (${was}). ${offer.center.name} now publishes ${s.published}, which ${now}. Ask the center live before acting on this cohort.`;
+  if (versions) return `Superseded: this cohort is version ${s.offered} (${was}). ${offer.center.name} now publishes ${s.published}, which ${now}. Ask the center live before acting on this cohort.`;
+  return `This listing has changed. ${offer.center.name} now ${now}. Check the center for current slots.`;
 }
 
 const DISCUSS_ORDER = { unknown: 0, clear: 0, borderline: 1 };

@@ -10,7 +10,7 @@ function el(tag, props = {}, ...children) {
 }
 
 const $ = (id) => document.getElementById(id);
-const NAMES = { hybrid: "TrialMatch rule compiler", raw: "Raw model" };
+const NAMES = { hybrid: "TrialMatch", raw: "Raw model" };
 const ARMS = ["hybrid", "raw"];
 const SHORT = { conflict: "Conflict", unknown: "Oncologist check", clear: "No conflict" };
 const interval = (i) => (i ? `${(i.low * 100).toFixed(0)}–${(i.high * 100).toFixed(0)}%` : "n/a");

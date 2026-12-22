@@ -12,6 +12,7 @@ export function factView(profile, { all = false } = {}) {
   const out = [];
   const push = (key, label, value, unit, detail, source = f[key]?.source ?? src) => out.push({ key, label, value, unit, detail, source, display: `${label} ${value}${unit ? ` ${unit}` : ""}${detail ? ` · ${detail}` : ""}` });
   for (const d of profile.genomics?.detected ?? []) push(d.gene.toLowerCase(), d.gene, ALTERATION_LABELS[d.alteration] ?? d.alteration, "", d.copy_number ? `CN ${d.copy_number}` : d.detail, d.source);
+  for (const d of profile.genomics?.positive ?? []) push(d.gene.toLowerCase(), d.gene, "positive", "", null, d.source);
   for (const n of profile.genomics?.negative ?? []) push(n.gene.toLowerCase(), n.gene, [ALTERATION_LABELS[n.alteration], "not detected"].filter(Boolean).join(" "), "", null, n.source);
   if (f.crcl) push("crcl", "CrCl", f.crcl.value, "mL/min", METHOD[f.crcl.method] ?? f.crcl.method);
   if (f.egfr_rate) push("egfr_rate", "eGFR", f.egfr_rate.value, "mL/min/1.73 m²", METHOD[f.egfr_rate.method] ?? f.egfr_rate.method);
@@ -19,13 +20,13 @@ export function factView(profile, { all = false } = {}) {
   const treatments = [...(profile.therapies?.items ?? [])].sort((a, b) => String(b.start).localeCompare(String(a.start)));
   for (const t of all ? treatments : treatments.slice(0, 1)) {
     const dates = [t.start, t.end].filter(Boolean).map(humanDay).join(" → ");
-    push("therapy", t === treatments[0] && t.start ? "Last line" : "Prior", t.agent, "", [t.outcome, dates].filter(Boolean).join(", "), t.source);
+    push("therapy", t === treatments[0] && t.start ? "Last line" : "Prior", t.agent, "", [t.outcome, dates || humanDay(t.progression_date)].filter(Boolean).join(", "), t.source);
   }
   if (f.age) push("age", "Age", f.age.value, "", null);
   if (f.ecog) push("ecog", "ECOG", f.ecog.value, "", null);
   if (f.anc) push("anc", "ANC", f.anc.value, unitText(f.anc.unit), null);
   if (f.platelets) push("platelets", "Platelets", f.platelets.value, unitText(f.platelets.unit), null);
-  if (f.hemoglobin) push("hemoglobin", "Hb", f.hemoglobin.value, unitText(f.hemoglobin.unit), null);
+  if (f.hemoglobin) push("hemoglobin", "Hb", f.hemoglobin.value, unitText(f.hemoglobin.unit) || "(unit not stated)", null);
   if (all) {
     if (f.bilirubin) push("bilirubin", "Bilirubin", f.bilirubin.value, "mg/dL", f.bilirubin.uln ? `ULN ${f.bilirubin.uln}` : null);
     if (f.sex) push("sex", "Sex", f.sex.value, "", null);
@@ -35,8 +36,13 @@ export function factView(profile, { all = false } = {}) {
     for (const [key, fact] of Object.entries(f)) if (fact?.value !== undefined && !listed.has(key)) push(key, titled(key), fact.value, unitText(fact.unit), null);
   }
   if (profile.therapies) push("history", "History complete", profile.therapies.history_complete ? "yes" : "not confirmed", "", null);
-  const unconfirmed = profile.genomics?.unconfirmed_genes ?? [];
-  if (profile.genomics?.tested_genes?.length) push("panel", "Panel", profile.genomics.tested_genes.join(", "), "", unconfirmed.length ? `${unconfirmed.join(", ")} result${unconfirmed.length === 1 ? "" : "s"} not confirmed` : null);
+  const positive = (profile.genomics?.positive ?? []).map((p) => p.gene);
+  const unconfirmed = (profile.genomics?.unconfirmed_genes ?? []).filter((g) => !positive.includes(g));
+  const notes = [
+    unconfirmed.length && `${unconfirmed.join(", ")} result${unconfirmed.length === 1 ? "" : "s"} not confirmed`,
+    positive.length && `${positive.join(", ")} alteration not specified`,
+  ];
+  if (profile.genomics?.tested_genes?.length) push("panel", "Panel", profile.genomics.tested_genes.join(", "), "", notes.filter(Boolean).join(" · ") || null);
   return out;
 }
 
@@ -111,7 +117,7 @@ function hardest(run) {
 const conflictText = (h) => `${h.report} (protocol: ${h.protocol})${h.more ? `, ${h.more}` : ""}`;
 const trial = (offer) => offer.short.split(" · ")[0];
 const where = ({ offer }) => `${offer.nct} ${trial(offer)} · ${offer.center.name} · ${offer.cohort.label}`;
-const placed = (r) => ({ where: where(r), nct: r.offer.nct, trial: trial(r.offer), center: r.offer.center.name, cohort: r.offer.cohort.label, superseded: supersededNote(r.offer) });
+const placed = (r) => ({ where: where(r), nct: r.offer.nct, trial: trial(r.offer), center: r.offer.center.name, cohort: r.offer.cohort.label, superseded: supersededNote(r.offer, { versions: true }) });
 
 export function dossierView({ profile, runs, generatedAt, receipt, includeUnchecked = false }) {
   const s = summarize(runs);
@@ -134,7 +140,7 @@ export function dossierView({ profile, runs, generatedAt, receipt, includeUnchec
     notScreened: s.groups.pending.map((r) => ({ ...placed(r), superseded: null, status: STATUS[r.offer.cohort.status], reason: `${STATUS[r.offer.cohort.status]} · no compiled rules for this study were on file at export` })),
   };
   const screenings = s.ordered.filter((r) => r.run).map(({ offer, run }) => ({
-    nct: offer.nct, title: offer.short, center: offer.center.name, cohort: offer.cohort.label, status: offer.cohort.status, slots: offer.cohort.slots_open, version: humanDay(run.version_date), superseded: supersededNote(offer),
+    nct: offer.nct, title: offer.short, center: offer.center.name, cohort: offer.cohort.label, status: offer.cohort.status, slots: offer.cohort.slots_open, version: humanDay(run.version_date), superseded: supersededNote(offer, { versions: true }),
     verdict: run.verdict, label: run.label, conflicts: run.conflicts, clears: run.clears, unknowns: run.unknowns,
     unchecked: run.unchecked.map((u) => ({ ...u, section: SECTION[u.section] ?? SECTION.unknown })),
   }));

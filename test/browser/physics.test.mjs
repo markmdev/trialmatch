@@ -320,3 +320,35 @@ for (const [view, { width, height }] of Object.entries(VIEWS)) {
     await measure(s, "center home", { vault: false });
   });
 }
+
+test("390 px benchmark header text stays inside its own column, including wrapped fragments", async (t) => {
+  const s = await visit(site, { view: "phone" });
+  t.after(() => s.context.close());
+  const { page } = s;
+  await page.goto(site.origins.trialmatch + "/results");
+  await page.locator('#results[aria-busy="false"] #compare tbody').waitFor();
+  for (const id of ["matrices", "stress-pairs", "every-pair"]) await page.locator("#" + id + " summary").click();
+  const metrics = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const overlaps = [];
+    let compared = 0;
+    for (const cell of document.querySelectorAll("th")) {
+      const col = cell.getBoundingClientRect();
+      const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      while (text.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(text.currentNode);
+        for (const rect of range.getClientRects()) {
+          if (cell.closest("#compare thead")) compared++;
+          const pixels = Math.max(col.left - rect.left, rect.right - col.right);
+          if (pixels > 0) overlaps.push({ header: cell.textContent, pixels });
+        }
+      }
+    }
+    return { width: innerWidth, compared, overlaps };
+  });
+  assert.equal(metrics.width, 390);
+  assert.ok(metrics.compared >= 3);
+  assert.deepEqual(metrics.overlaps, []);
+  assert.deepEqual(s.errors, []);
+});

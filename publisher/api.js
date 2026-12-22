@@ -1,4 +1,4 @@
-import { requestBlock } from "./offer.js";
+import { changedListing, requestBlock } from "./offer.js";
 
 export const FIELDS = ["offer_id", "offer_version", "slot_id", "request_nonce"];
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -23,7 +23,7 @@ function validRequest(body) {
 const REFUSAL = {
   unknown: () => "No such offer at this site",
   expired: ({ records }) => `This site's offers expired on ${records.valid_until}`,
-  superseded: ({ records, body }) => `Offer version ${body.offer_version} is out of date; the site publishes ${records.records_version}`,
+  superseded: ({ records }) => changedListing(records.center),
   "no-requests": () => "This study does not take requests here",
   "not-open": ({ cohort }) => `${cohort.label} is ${cohort.status} at this site`,
   "slot-changed": () => "That slot is no longer published",

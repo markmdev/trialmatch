@@ -1,5 +1,5 @@
 import { sameOriginAsset } from "../runtime/action-transport.js";
-import { offerId, recordsExpired, requestBlock, slotId, takesRequests, visitPassed } from "../publisher/offer.js";
+import { changedListing, offerId, recordsExpired, requestBlock, slotId, takesRequests, visitPassed } from "../publisher/offer.js";
 import { fullDate } from "./dates.js";
 
 export function offersFrom(records, now = new Date()) {
@@ -40,7 +40,7 @@ const REFRESH = "Ask the center live to refresh; nothing was sent.";
 const BEFORE_PREVIEW = {
   unknown: ({ live }) => `${live.center.name} no longer publishes this cohort. ${REFRESH}`,
   expired: ({ live }) => `${live.center.name}'s records expired on ${fullDate(live.valid_until)}. This offer is historical; nothing was sent.`,
-  superseded: ({ live, offer }) => `This offer is version ${offer.offer_version}; ${live.center.name} now publishes ${live.records_version}. ${REFRESH}`,
+  superseded: ({ live }) => changedListing(live.center),
   "no-requests": ({ live }) => `${live.center.name} takes no slot requests for this study now. Nothing was sent.`,
   "not-open": ({ live, cohort }) => `${cohort.label} is ${cohort.status} at ${live.center.name} now. ${REFRESH}`,
   "slot-changed": ({ live }) => `${live.center.name} now publishes a different first visit for this cohort. ${REFRESH}`,
@@ -77,7 +77,7 @@ export function supersededBy(offer, records) {
 const NOT_OPEN = { paused: "This cohort is paused at this site, so it takes no slot request.", closed: "This cohort is closed at this site, so it takes no slot request." };
 
 export function offerAction(offer, { records, superseded = null, registryStatus = null, now = new Date() }) {
-  if (superseded) return { can: false, kind: "superseded", why: `${records.center.name} now publishes ${superseded}; this offer is version ${offer.offer_version}. Ask the center live before requesting a slot.` };
+  if (superseded) return { can: false, kind: "superseded", why: changedListing(records.center) };
   if (recordsExpired(records, now)) return { can: false, kind: "expired", why: `${records.center.name}'s records expired on ${fullDate(records.valid_until)}. Shown for reference; slot requests are off.` };
   if (offer.cohort.status !== "open") return { can: false, kind: offer.cohort.status, why: NOT_OPEN[offer.cohort.status] ?? "This cohort takes no slot request." };
   if (!(offer.cohort.slots_open > 0)) return { can: false, kind: "full", why: "No slot is open in this cohort right now." };

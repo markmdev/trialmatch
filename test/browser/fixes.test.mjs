@@ -253,32 +253,6 @@ test("the private receipt follows the offers shown: a live center that then fail
   await s.context.close();
 });
 
-test("a refusal for an earlier version disappears once the center is refreshed, and the refreshed offer can be previewed", async () => {
-  const s = await visit(site);
-  const { page } = s;
-  await s.useKey();
-  await s.pick(B);
-  await preview(page, B);
-  await page.waitForSelector(".offer-detail .request-result");
-  assert.match(await page.locator(".offer-detail .request-result").innerText(), /Request refused[\s\S]*version biomarker-2027-01\.1/);
-
-  const before = await runs(page);
-  await page.locator(".offer-detail .btn", { hasText: "Check Biomarker Center B live" }).click();
-  await page.waitForSelector("#consent[open]");
-  await page.click("#consent-allow");
-  await untilRuns(page, before + 1);
-  if ((await page.locator(`[data-offer="${B}"] .offer-pick`).getAttribute("aria-expanded")) !== "true") await s.pick(B);
-  assert.equal(await page.locator(`[data-offer="${B}"] button.request`).count(), 1);
-  assert.equal(await page.locator(`[data-offer="${B}"] .request-result`).count(), 0);
-  assert.doesNotMatch(await page.locator(`[data-offer="${B}"]`).innerText(), /Request refused|must be refreshed|Ask the center live to refresh/);
-  await preview(page, B);
-  await page.waitForSelector("#request[open]");
-  await page.locator("#request .exact summary").click();
-  assert.match(await page.locator("#request-raw").innerText(), /biomarker-2027-01\.3/);
-  await page.click("#request-cancel");
-  await s.context.close();
-});
-
 test("Retry waits, visibly, while another center is still being asked, and works as soon as the ask ends", async () => {
   const s = await visit(site);
   const { page } = s;
@@ -447,7 +421,7 @@ test("Pathology + labs with only the EGFR exon 19 deletion left unconfirmed: no 
 });
 
 for (const view of ["desktop", "phone"]) {
-  test(`${view}: an offer the center refused as superseded stops being the workspace's next step and is marked in a fresh dossier`, async () => {
+  test(`${view}: declining a live check keeps the changed listing out of the next step and preserves the dossier warning`, async () => {
     const s = await visit(site, { view });
     const { page, vault } = s;
     await example(vault);
@@ -457,11 +431,15 @@ for (const view of ["desktop", "phone"]) {
 
     await s.pick(B);
     await preview(page, B);
-    await page.waitForSelector(".offer-detail .request-result");
-    assert.match(await page.locator(".offer-detail .request-result").innerText(), /This offer is version biomarker-2027-01\.1; Biomarker Center B now publishes biomarker-2027-01\.3/);
+    await page.waitForSelector("#consent[open]");
+    await page.click("#consent-deny");
+    await untilRuns(page, 1);
+    assert.equal(await page.locator(".offer-detail .offer-why").innerText(), "This listing has changed. Check Biomarker Center B for current slots.");
+    assert.equal(await page.locator('[data-center="biomarker"] .st-open').count(), 0);
+    assert.doesNotMatch(await page.locator(".offer-detail").innerText(), /biomarker-2027|Request refused/);
     await vault.waitForFunction((b) => window.vault.rendered.next !== b, B);
 
-    const told = "Superseded: this cohort is version biomarker-2027-01.1 (3 slots, first visit 20 Jan 2027). Biomarker Center B now publishes biomarker-2027-01.3, which lists this cohort with 4 slots, first visit 22 Jan 2027. Ask the center live before acting on this cohort.";
+    const told = TOLD_B;
     assert.equal(await next(), A);
     assert.equal(await vault.locator("#next").textContent(), "Next: Vebreltinib + furmonertinib at Thoracic Center A");
     assert.equal(await vault.locator("#sum-superseded").innerText(), "3 superseded cohorts: ask the center live before acting on them");
@@ -472,7 +450,7 @@ for (const view of ["desktop", "phone"]) {
     assert.match(rows.find((r) => r.offer === B).label, /superseded/i);
     assert.ok(rows.findIndex((r) => r.offer === A) < rows.findIndex((r) => r.offer === B), "the superseded cohort is listed after the current one");
     await vault.locator(`#cohorts .row[data-offer="${B}"]`).click();
-    assert.equal(await vault.locator("#finding .v-superseded").innerText(), told);
+    await checkChangedListing(vault, told);
     assert.equal(await s.overflow(), 0);
 
     const dossier = await dossierText(s);
@@ -581,6 +559,13 @@ test("Pathology + labs with EGFR, specimen and serum creatinine unconfirmed: the
 
 const TOLD_B = "Superseded: this cohort is version biomarker-2027-01.1 (3 slots, first visit 20 Jan 2027). Biomarker Center B now publishes biomarker-2027-01.3, which lists this cohort with 4 slots, first visit 22 Jan 2027. Ask the center live before acting on this cohort.";
 
+async function checkChangedListing(vault, dossierWarning) {
+  const warning = await vault.locator("#finding .v-superseded").innerText();
+  assert.match(warning, /Biomarker Center B/);
+  assert.match(warning, dossierWarning === TOLD_B ? /4 slots, first visit 22 Jan 2027/ : /no longer lists this cohort/);
+  assert.doesNotMatch(warning, /biomarker-2027/);
+}
+
 async function warned(s, told) {
   const { vault } = s;
   await vault.waitForSelector("#sum-superseded");
@@ -589,7 +574,7 @@ async function warned(s, told) {
   assert.equal(await vault.locator("#cohorts .superseded").count(), 3);
   assert.deepEqual((await s.card("biomarker")).actions, ["superseded", "superseded", "superseded"]);
   await vault.locator(`#cohorts .row[data-offer="${B}"]`).click();
-  assert.equal(await vault.locator("#finding .v-superseded").innerText(), told);
+  await checkChangedListing(vault, told);
   const dossier = await dossierText(s);
   const cover = dossier.slice(0, dossier.indexOf("Appendix:"));
   assert.ok(cover.includes(told), cover);
@@ -615,7 +600,7 @@ test("a center that refuses in its own confirmation window because it published 
   const owner = await popup;
   await owner.getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForSelector(".offer-detail .request-result");
-  assert.match(await page.locator(".offer-detail .request-result").innerText(), /Request refused[\s\S]*the site now publishes biomarker-2027-01\.3/);
+  assert.match(await page.locator(".offer-detail .request-result").innerText(), /Request refused[\s\S]*This listing has changed. Check Biomarker Center B for current slots/);
   await warned(s, TOLD_B);
   await s.context.close();
 });
@@ -762,3 +747,42 @@ for (const mode of [503, 429, "network"]) {
     assert.deepEqual(s.errors.filter((msg) => mode !== "network" || !msg.endsWith("net::ERR_FAILED")), []);
   });
 }
+
+test("first request on the older Biomarker listing opens consent for just that center, then previews only current slots", async (t) => {
+  const s = await visit(site);
+  t.after(() => s.context.close());
+  const { page } = s;
+  await s.fundLive();
+  const card = await openCenter(page, "biomarker");
+  const offer = card.locator(`[data-offer="${B}"]`);
+  assert.equal(await offer.locator(".st-open").count(), 0);
+  const before = await runs(page);
+  await preview(page, B);
+  await page.waitForSelector("#consent[open]");
+  assert.deepEqual(await page.locator("#consent-centers input:checked").evaluateAll((boxes) => boxes.map((b) => b.value)), ["biomarker"]);
+  assert.equal(await card.locator(".st-open, .sl, button.request, .request-result").count(), 0);
+  assert.equal(await previewOpen(page), false);
+  assert.equal(s.model.calls.length, 0);
+  assert.equal(ledger("biomarker"), 0);
+  await page.click("#consent-allow");
+  await untilRuns(page, before + 1);
+  assert.equal(await offer.locator(".st-open").count(), 1);
+  assert.equal((await row(page, B)).slots, "4 slots");
+  assert.equal(await offer.locator("button.request:focus").count(), 1);
+  assert.doesNotMatch(await card.innerText(), /Request refused|biomarker-2027/);
+  await preview(page, B);
+  await page.waitForSelector("#request[open]");
+  assert.match(await page.locator("#request").innerText(), /First visit 22 Jan 2027/);
+  assert.doesNotMatch(await page.locator("#request").innerText(), /biomarker-2027/);
+  await page.locator("#request .exact summary").click();
+  assert.match(await page.locator("#request-raw").innerText(), /biomarker-2027-01\.3/);
+  assert.equal(ledger("biomarker"), 0);
+  await send(s);
+  await offer.locator(".receipt-id").waitFor();
+  assert.equal(ledger("biomarker"), 1);
+  const sent = s.to("biomarker").filter((r) => r.method === "POST");
+  assert.equal(sent.length, 1);
+  const { offer_id, offer_version, slot_id } = JSON.parse(sent[0].body);
+  assert.deepEqual([offer_id, offer_version, slot_id], [B, "biomarker-2027-01.3", "cohort-b@2027-01-22"]);
+  assert.deepEqual(s.errors, []);
+});

@@ -158,15 +158,17 @@ test("a center that is down, and one that answers with a stack trace, show plain
   await s.context.close();
 });
 
-test("a center that now publishes a newer version: the earlier offer is refused before any preview and stops being requestable", async () => {
+test("a center that now publishes a newer version: the earlier offer routes to live consent and stops being requestable", async () => {
   const s = await visit(site);
   const { page } = s;
   s.fault.thoracic = faults.records((r) => { r.records_version = "thoracic-2027-01.2"; });
 
   await s.pick(THORACIC);
   await preview(page).click();
-  await page.waitForSelector(".offer-detail .request-result");
-  assert.match(await page.locator(".offer-detail .request-result").innerText(), /Request refused[\s\S]*This offer is version thoracic-2027-01\.1; Thoracic Center A now publishes thoracic-2027-01\.2\. Ask the center live to refresh; nothing was sent\./);
+  await page.waitForSelector("#consent[open]");
+  await page.click("#consent-deny");
+  await page.waitForFunction((n) => window.trialmatch.log.runs.length === n, 1);
+  assert.equal(await page.locator(".offer-detail .offer-why").innerText(), "This listing has changed. Check Thoracic Center A for current slots.");
   assert.equal(await page.locator("#request").evaluate((d) => d.open), false);
   assert.equal(await previews(page), 0);
   assert.deepEqual((await s.card("thoracic")).actions, ["superseded", "superseded", "superseded"]);
@@ -176,8 +178,10 @@ test("a center that now publishes a newer version: the earlier offer is refused 
 
   await s.pick(BIOMARKER);
   await preview(page).click();
-  await page.waitForSelector(".offer-detail .request-result");
-  assert.match(await page.locator(".offer-detail .request-result").innerText(), /version biomarker-2027-01\.1; Biomarker Center B now publishes biomarker-2027-01\.3/);
+  await page.waitForSelector("#consent[open]");
+  await page.click("#consent-deny");
+  await page.waitForFunction((n) => window.trialmatch.log.runs.length === n, 2);
+  assert.equal(await page.locator(".offer-detail .offer-why").innerText(), "This listing has changed. Check Biomarker Center B for current slots.");
   assert.equal(await previews(page), 0);
 
   await s.pick(REGIONAL);

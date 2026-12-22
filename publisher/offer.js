@@ -1,5 +1,6 @@
 export const OFFER_CONTRACT = "trialmatch-offer/v1";
 export const REQUEST_ACTION = "request_prescreen_slot";
+export const changedListing = (center) => `This listing has changed. Check ${center.name} for current slots.`;
 
 const text = (maxLength = 600) => ({ type: "string", maxLength });
 const list = (items, maxItems) => ({ type: "array", items, maxItems });
