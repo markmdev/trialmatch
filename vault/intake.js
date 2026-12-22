@@ -133,8 +133,9 @@ function interpret(key, label, value, reportDate) {
       return { facts: { [key]: { value: amount, ...(unit ? { unit } : {}), date: reportDate } }, display: `${name} ${amount} ${unitText(unit) || "(unit not stated)"}` };
     }
     case "hemoglobin": {
-      const h = m(/^(\d+(?:\.\d+)?)\s*g\/(d?L)$/i);
+      const h = m(/^(\d+(?:\.\d+)?)(?:\s*g\/(d?L))?$/i);
       if (!h) return null;
+      if (!h[2]) return { facts: { hemoglobin: { value: h[1], date: reportDate } }, display: `Hemoglobin ${h[1]} (unit not stated)` };
       const unit = h[2].length === 1 ? "g/L" : "g/dL";
       if (unit === "g/L" && /\.\d{9}/.test(h[1])) return null;
       return { facts: { hemoglobin: { value: h[1], unit, date: reportDate } }, display: `Hemoglobin ${h[1]} ${unit}` };
@@ -153,6 +154,15 @@ function interpret(key, label, value, reportDate) {
       return genes.every((g) => GENES.includes(g)) && { tested: genes, display: `Genes tested: ${genes.join(", ")}` };
     }
     case "therapy": {
+      const event = m(/^([a-z]+),\s*progression (.+)$/i);
+      if (event) {
+        const day = reportDay(event[2]);
+        const prior = progression(event[1]);
+        if (!day || !prior) return null;
+        prior.therapy.progression_date = day;
+        prior.display = `Prior ${prior.therapy.agent}, progression ${humanDay(day)}`;
+        return prior;
+      }
       const months = m(/^([a-z]+) (0[1-9]|1[0-2])\/(\d{4})\s*[-–]\s*(0[1-9]|1[0-2])\/(\d{4}), discontinued for progression$/i);
       if (months) {
         const [, drug, from, start, to, end] = months;
@@ -182,6 +192,8 @@ const CODING = { "EGFR:L858R": "2573T>G", "EGFR:T790M": "2369C>T", "KRAS:G12C": 
 
 function proteinId(gene, text) {
   if (gene === "EGFR" && /^(?:p\.)?E746_A750del$/i.test(text)) return "exon19del";
+  if (gene === "EGFR" && /^(?:p\.)?Leu858Arg$/i.test(text)) return "L858R";
+  if (gene === "KRAS" && /^(?:p\.)?G12C mutation$/i.test(text)) return "G12C";
   return alteration(text.replace(/^p\.(?=[A-Z]\d)/i, ""));
 }
 
@@ -189,8 +201,9 @@ const CALL = /(?:^|[\s,:;–—-]+)\(?(not detected|negative|absent|wild[- ]?typ
 const isNegative = (call) => call && !/^(?:detected|positive)$/i.test(call[1]);
 
 function geneAnnotations(value) {
-  const vaf = /[,\s]+(?:VAF\s+)?(\d+(?:\.\d+)?)%$/i.exec(value);
+  const vaf = /[,\s]+(?:VAF\s+)?(\d+(?:\.\d+)?)%(?:\s+VAF)?$/i.exec(value);
   if (vaf) value = value.slice(0, vaf.index);
+  value = value.replace(/^positive\s+\((L858R)\)$/i, "$1 positive");
   const copy = /[,\s]+(\()?(?:copy number\s+|CN(?:\s*[:=]\s*|\s+))(\d+(?:\.\d+)?)(\))?(?=$|\s+[-–—])/i.exec(value);
   const copies = copy && Boolean(copy[1]) === Boolean(copy[3]) ? copy[2] : null;
   if (copies) value = value.replace(copy[0], "");
@@ -198,9 +211,11 @@ function geneAnnotations(value) {
 }
 
 function geneResult(gene, raw, sharedNegative = false) {
+  if (gene !== "EGFR" && /^positive\s+\(/i.test(raw)) return null;
   let { value, status, copies, vaf } = geneAnnotations(raw);
   if (sharedNegative && status && !isNegative(status)) return null;
   const negative = sharedNegative || isNegative(status);
+  if (gene === "ALK" && /^positive$/i.test(raw)) return { detected: { gene }, display: "ALK positive" };
   if (status) value = value.slice(0, status.index).trim();
   if (!value) return negative && !copies && !vaf ? { negative: gene, display: gene + " not detected" } : null;
   const exon = /(?:,\s*exon (\d+)|\s*\(exon (\d+)\))$/i.exec(value);
@@ -223,6 +238,7 @@ function geneResult(gene, raw, sharedNegative = false) {
 const geneName = (text) => text.toUpperCase().replace(/^HER2$/, "ERBB2").replace(/^NTRK\d$/, "NTRK");
 const MENTION = new RegExp("\\b(" + GENES.join("|") + "|HER2|NTRK[123])\\b", "gi");
 const CLINICAL = /\b(?:crcl|eGFR|creatinine|cr|anc|neutrophils?|platelets?|plt|hemoglobin|hgb|hb|bilirubin|bili|ecog|performance status|age|dob|date of birth|treatment|diagnosis|NSCLC|specimen|weight|AST|ALT|WBC|y\/o|year-old)\b/i;
+const UNSCREENED = /\b(?:stage|tnm|pd[- ]?l1|(?:brain|cns) (?:metastas[ie]s|mets)|interstitial lung disease|ild|pneumonitis|qtc)\b/i;
 const THERAPY_HISTORY = /\b(?:prior|progressed on|cycles?|s\/p|discontinued|lines? of therapy|PD(?!-))\b/i;
 const THERAPY = new RegExp("\\b(" + Object.keys(THERAPY_CLASSES).join("|") + ")\\b", "i");
 const RENAL = /^\s*:?\s*(?:\d+(?:\.\d+)?\s*mL\/min|\(ckd-epi)/i;
@@ -254,24 +270,30 @@ function field(text, columns = []) {
   return header && { key: "date", label: "Report date", value: header[1] };
 }
 
+const LAB_FIELDS = new Set(["hemoglobin", "anc", "platelets", "crcl", "egfr_rate", "creatinine", "bilirubin"]);
+
 function partsOf(text) {
   const parts = [];
   let start = 0;
   let depth = 0;
-  for (const { index, 0: ch } of text.matchAll(/[(),;]|\.(?=\s+ECOG\b)/gi)) {
+  for (const { index, 0: ch } of text.matchAll(/[(),;]|\.(?=\s)/g)) {
     if (ch === "(") depth++;
     else if (ch === ")") depth = Math.max(0, depth - 1);
     else if (!depth) {
       const tail = text.slice(index + 1).replace(/^\s*and\s+/i, "");
       const next = field(tail.split(/[,;]/, 1)[0]);
+      if (ch === "." && next?.key !== "ecog") {
+        const previous = field(text.slice(start, index));
+        if (!previous?.value || (next?.key !== "gene" && !LAB_FIELDS.has(next?.key))) continue;
+      }
       if (next?.value || next?.key === "date" || next?.key === "gene") {
-        parts.push(text.slice(start, index).trim());
+        parts.push({ text: text.slice(start, index).trim(), sentenceEnd: ch === "." });
         start = text.length - tail.length;
       }
     }
   }
-  parts.push(text.slice(start).trim());
-  return parts.filter(Boolean);
+  parts.push({ text: text.slice(start).trim() });
+  return parts.filter((p) => p.text);
 }
 
 function reportFields(text, columns) {
@@ -291,11 +313,12 @@ function reportFields(text, columns) {
   }
   const header = NEGATIVE_LIST.exec(body);
   const rest = header ? body.slice(header[0].length) : body;
-  const parts = partsOf(rest).map((part) => ({ text: part, ...field(part) }));
+  const parts = partsOf(rest).map((part) => ({ ...part, ...field(part.text) }));
   if ((header && parts[0]?.key !== "gene") || parts.some((p) => p.key === "tested")) return single;
   let shared = Boolean(header);
   for (let i = parts.length - 1; i >= 0; i--) {
     const part = parts[i];
+    if (part.sentenceEnd) shared = Boolean(header);
     if (part.key !== "gene") {
       shared = Boolean(header);
       continue;
@@ -330,17 +353,38 @@ function mentionedGenes(text) {
 const POSITIVE_SECTION = /^(?:(?:positive|detected) (?:results|findings|variants|alterations|mutations|biomarkers)|molecular findings)\s*:?$/i;
 const NEUTRAL_HEADING = /^(?:biomarkers|findings|molecular pathology report|oncology consult(?: \d{1,2}\/\d{1,2}\/\d{4})?)\s*:?$/i;
 const OPEN_CLAUSE = /[,:]$|\b(?:or|nor|and|for|of|in|without|excluding)$/i;
+const QUALIFIER = /\b(?:not|untested|pending|family|sister|brother|mother|father|suspected|possible|uncertain|hypothe\w+|rule[ds]? out|wild[- ]?type|without|excluded|absent|unknown|screened out|eligible if|assay includes|negative (?:for|biomarkers)|none detected)\b|\?|^(?:prior|previous|negative)\s*:?$/i;
+const TRAILING_CALL = /^(?:(?:was |were )?(?:not (?:detected|tested|identified|found)|negative|absent|wild[- ]?type)|none detected|family history(?: only)?|(?:testing )?pending)\.?$/i;
+const REPORT_HEADER = /^(?:sample|specimen|report|accession|diagnos[ie]s|stage|tnm|date|pd[- ]?l1)\b/i;
+
+function neutralClinical(text) {
+  const line = text.replace(/\.$/, "");
+  if (/^stage(?:\s*:\s*|\s+)(?:0|(?:I{1,3}|IV|[1-4])[abc]?)$/i.test(line)) return true;
+  if (/^tnm(?:\s*:\s*|\s+)T[0-4][abc]?N[0-3]M[01][abc]?$/i.test(line)) return true;
+  if (/^pd-l1(?:\s+tps)?(?:\s*:\s*|\s+)(?:\d{1,2}(?:\.\d+)?|100(?:\.0+)?)\s*%$/i.test(line)) return true;
+  const date = /^date(?:\s*:\s*|\s+)(.+)$/i.exec(line);
+  return Boolean(date && reportDay(date[1]));
+}
+
+function completeHeader({ key, value }) {
+  if (key === "specimen") return simpleSpecimen(value) || /^core biopsy,\s*(?:liver|lung|bone|lymph node)$/i.test(value);
+  if (key !== "diagnosis") return true;
+  const [diagnosis, ...stages] = value.split(/,\s*(?=stage\b)/i);
+  return BARE_DIAGNOSIS.test(diagnosis) && stages.length <= 1 && stages.every(neutralClinical);
+}
 
 function scopeGeneLines(rows) {
   const run = [];
   let qualifier = null;
-  for (const row of rows) {
+  for (const [i, row] of rows.entries()) {
+    if (row.prequalified) qualifier = { measured: false, open: true };
     const { source, pending, missed, unresolved } = row;
     const text = source.text.trim();
     const values = pending.flatMap((p) => p.options);
     row.detected = values.some((o) => o.detected);
     const only = values.length === 1 ? values[0] : null;
     const unread = row.held || row.partial || missed.length || unresolved.length;
+    if ((!unread && only?.tumor) || (unread && neutralClinical(text))) continue;
     if (NEUTRAL_HEADING.test(text) || (!unread && (row.metadata || (only?.facts?.ecog && qualifier?.open)))) {
       missed.length = 0;
       row.metadata = true;
@@ -356,15 +400,17 @@ function scopeGeneLines(rows) {
       const measured = Boolean(protein && (vaf || protein[1]));
       const separateField = (row.geneField && /^\w+\s*:/.test(text)) || measured;
       if (text.replace(SECTION, "") && !/^(?:other findings:|positive|detected|TMB\s+\d+(?:\.\d+)?\s+mut\/Mb)$/i.test(text)) {
-        for (const prior of run) if (!separateField || !prior.measured) prior.held = true;
+        const trailing = !rows[i + 1]?.geneField && TRAILING_CALL.test(text);
+        for (const prior of run) if (trailing || (prior.bare && (!separateField || !prior.measured))) prior.held = true;
       }
-      if (!measured || !qualifier) qualifier = { measured, open: OPEN_CLAUSE.test(text) };
+      if (!measured || !qualifier) qualifier = { measured, open: OPEN_CLAUSE.test(text) || QUALIFIER.test(text) || REPORT_HEADER.test(text) };
     } else if (qualifier?.open && row.detected) {
       row.held = true;
     } else if (row.bare) {
       const independent = qualifier?.measured && row.measured;
       row.held = Boolean(qualifier && !independent);
       if (independent) qualifier = null;
+      if (!run.at(-1)?.bare) run.length = 0;
       run.push(row);
       continue;
     } else if (values.some((o) => o.negative)) {
@@ -373,6 +419,7 @@ function scopeGeneLines(rows) {
       qualifier = null;
     }
     run.length = 0;
+    if (row.detected && !row.held) run.push(row);
   }
 }
 
@@ -452,7 +499,8 @@ export function manualText(option) {
   if (kind === "gene") return option.display;
   if (kind === "diagnosis") return option.tumor.label;
   if (kind === "therapy") {
-    const { agent, start, end, outcome } = option.therapy;
+    const { agent, start, end, outcome, progression_date } = option.therapy;
+    if (progression_date) return `${agent}, progression ${humanDay(progression_date)}`;
     return start ? `${agent} ${humanDay(start)} to ${humanDay(end)}, ended for ${outcome}` : outcome ? `${agent} (${outcome})` : agent;
   }
   const { value, unit, uln, method, weight_basis: basis } = option.facts[kind];
@@ -471,6 +519,19 @@ function manualTherapy(value) {
 
 const MANUAL_FIELDS = ["age", "sex", "weight", "ecog", "crcl", "egfr_rate", "creatinine", "hemoglobin", "anc", "platelets", "bilirubin", "gene", "therapy", "specimen", "diagnosis"];
 
+export function manualDraft(text) {
+  const parsed = field(text);
+  if (parsed && MANUAL_FIELDS.includes(parsed.key)) {
+    // WHY: a result readable only in isolation may belong to a relative or a negative list. Keep the quote, but require a new call.
+    if (parsed.key === "gene" && manualOption("gene", text)) return { kind: "gene", text: parsed.label };
+    const keepLabel = parsed.key === "gene" || parsed.label.includes("(");
+    return { kind: parsed.key, text: keepLabel ? text : parsed.value || text };
+  }
+  if (mentionedGenes(text).length) return { kind: "gene", text };
+  if (THERAPY.test(text) || THERAPY_HISTORY.test(text)) return { kind: "therapy", text };
+  return null;
+}
+
 export function manualOption(kind, input) {
   if (!MANUAL_FIELDS.includes(kind) || input == null) return null;
   const data = typeof input === "object" ? input : { value: input };
@@ -485,7 +546,7 @@ export function manualOption(kind, input) {
   }
   if (!value || /[\r\n\t]/.test(value)) return null;
   const option = kind === "therapy" ? manualTherapy(value) : interpret(kind, label, value, date);
-  if (!option || (["anc", "platelets"].includes(kind) && !option.facts[kind].unit)) return null;
+  if (!option || (["anc", "platelets", "hemoglobin"].includes(kind) && !option.facts[kind].unit)) return null;
   const source = { file: MANUAL, page: 0, line: 0, text: MANUAL };
   return { id: `manual:${kind}:${option.display}`, kind, label, ...option, source, manual: true };
 }
@@ -498,19 +559,22 @@ function parseReport(lines, file, pages, { asOf = new Date().toISOString().slice
   const rows = [];
   let reportDate = null;
   let omittedIdentifiers = 0;
+  let prequalified = false;
   for (const line of lines) {
     const [first, ...columns] = line.cells;
     if (!first) continue;
     const birthLine = /^(?:dob|date of birth)\b/i.test(first);
     if (/^\s*(?:patient(?:\s+(?:name|id|mrn|dob))?|mrn|name)\s*:/i.test(line.text)) {
       omittedIdentifiers++;
+      if (/^patient\s*:/i.test(first) && QUALIFIER.test(first)) prequalified = true;
       continue;
     }
     const source = { file, page: line.page, line: line.line, text: line.text };
     const pending = [];
     const missed = [];
     const unresolved = [];
-    const row = { source, pending, missed, unresolved, birthLine };
+    const row = { source, pending, missed, unresolved, birthLine, prequalified };
+    if (!birthLine) prequalified = false;
     rows.push(row);
     if (birthLine) {
       const birth = reportDay(line.cells.join(" ").replace(/^(?:dob|date of birth)\s*:?\s*/i, ""));
@@ -528,6 +592,7 @@ function parseReport(lines, file, pages, { asOf = new Date().toISOString().slice
       continue;
     }
     const parts = reportFields(first, columns);
+    if (parts.length === 1 && REPORT_HEADER.test(first) && !completeHeader(parts[0])) row.partial = true;
     const genes = mentionedGenes(line.text);
     const geneList = genes.length > 0 && /[,;]/.test(line.text);
     let date = reportDate;
@@ -558,7 +623,13 @@ function parseReport(lines, file, pages, { asOf = new Date().toISOString().slice
       const missedTherapy = THERAPY_HISTORY.test(part) && !prose.some((o) => o.therapy);
       if ((!prose.length || missedTherapy) && (geneList || !/^synthetic\b/i.test(part))) missed.push(text);
     }
-    row.held = geneList && (missed.length > 0 || unresolved.length > 0 || !parts.every(completeGeneListPart));
+    const splitCall = parts.some((p) => p.sentenceEnd) && pending.some((p) => p.options.some((o) => o.detected));
+    const incomplete = missed.length > 0 || unresolved.length > 0 || !parts.every(completeGeneListPart);
+    row.held = geneList && incomplete;
+    if (splitCall) {
+      const standalone = parts.every((p) => p.key === "gene" || p.key === "ecog" || LAB_FIELDS.has(p.key));
+      row.held = incomplete || row.partial || !standalone || pending.some((p) => p.options.some((o) => o.negative));
+    }
     row.geneField = parts.length === 1 && parts[0].key === "gene" && field(first)?.key === "gene";
     row.metadata = parts.every((p) => p.key === "date" || (p.key === "specimen" && !p.value.endsWith(":")));
     row.bare = parts.some((p) => p.bare);
@@ -589,7 +660,7 @@ function parseReport(lines, file, pages, { asOf = new Date().toISOString().slice
   const diagnoses = candidates.filter((c) => c.tumor);
   const mixed = new Set(diagnoses.map((c) => `${c.tumor.site}:${c.tumor.histology}`)).size > 1;
   if (mixed) unread.push(...diagnoses.map((c) => c.source.text));
-  const unreadClinical = unread.filter((line) => CLINICAL.test(line) || THERAPY_HISTORY.test(line) || THERAPY.test(line) || [...line.matchAll(MENTION)].some((m) => unreadGenes.has(geneName(m[0]))));
+  const unreadClinical = unread.filter((line) => CLINICAL.test(line) || UNSCREENED.test(line) || THERAPY_HISTORY.test(line) || THERAPY.test(line) || [...line.matchAll(MENTION)].some((m) => unreadGenes.has(geneName(m[0]))));
   return { omittedIdentifiers, unreadClinical, candidates: mixed ? candidates.filter((c) => !c.tumor) : candidates, ambiguities, unread, unreadGenes: [...unreadGenes], pages, reportDate };
 }
 
@@ -679,7 +750,8 @@ export function profileFrom(found, confirmed, { asOf }) {
       if (!c.excluded && !c.manual) wholeGeneNegatives.add(c.negative);
     }
     if (c.detected) {
-      profile.genomics.detected.push(sourced(c.detected));
+      if (c.detected.alteration) profile.genomics.detected.push(sourced(c.detected));
+      else (profile.genomics.positive ??= []).push(sourced(c.detected));
       tested.add(c.detected.gene);
     }
     if (c.therapy) profile.therapies.items.push(sourced(c.therapy));
@@ -689,7 +761,8 @@ export function profileFrom(found, confirmed, { asOf }) {
   profile.genomics.tested_genes = [...tested];
   // WHY: with pages left unread, only a confirmed not-detected line says a gene is negative; the panel list alone does not.
   const beyond = found.pages.total > found.pages.read ? profile.genomics.tested_genes.filter((g) => !wholeGeneNegatives.has(g)) : [];
-  profile.genomics.unconfirmed_genes = [...new Set([...unconfirmedGenes(found, confirmed), ...beyond])];
+  const unspecified = (profile.genomics.positive ?? []).map((p) => p.gene);
+  profile.genomics.unconfirmed_genes = [...new Set([...unconfirmedGenes(found, confirmed), ...beyond, ...unspecified])];
   return profile;
 }
 

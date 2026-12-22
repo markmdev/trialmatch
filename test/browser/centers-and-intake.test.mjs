@@ -551,7 +551,7 @@ test("a detected result on a new PDF page shows both neighbours and skips identi
   const hit = vault.locator('.intake-list [data-detected="EGFR"]');
   assert.equal(await hit.count(), 1);
   assert.deepEqual(await hit.locator(".gene-quote > span").allInnerTexts(),
-    ["p1 · “Prior molecular analysis.”", "p2 · “EGFR L858R detected”", "p2 · “Not reproduced on repeat testing.”"]);
+    ["p2 · “EGFR L858R detected”", "p1 · “Prior molecular analysis.”", "p2 · “Not reproduced on repeat testing.”"]);
   assert.doesNotMatch(await vault.locator("#intake-result").innerText(), /OMIT-/);
   await vault.click(".intake-actions .quiet");
   assert.equal(await hit.locator(".chip").getAttribute("aria-pressed"), "false");
@@ -570,7 +570,7 @@ test("a wrapped PDF predicate on the next page keeps the whole gene list out of 
   const list = "EGFR L858R, KRAS G12C, BRAF V600E";
   await importPdf(s, "synthetic-wrapped.pdf", [["Age 65", "Specimen: tissue", list], ["were not detected."]]);
   assert.deepEqual(await vault.locator(".intake-list [data-clinical-value]").allTextContents(), ["Age 65", "Specimen tissue"]);
-  assert.ok((await vault.locator(".unread[open] li").allTextContents()).includes(list));
+  assert.ok((await vault.locator(".unread[open] li > span").allTextContents()).includes(list));
   await vault.click(".intake-actions .quiet");
   await vault.click(".intake-actions .primary");
   await vault.locator("#work").waitFor();

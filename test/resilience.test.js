@@ -184,7 +184,7 @@ test("an offer stops being requestable the day its records expire, even if the p
 test("once a center is known to publish a newer version, its earlier offers cannot be requested", () => {
   const action = offerAction(open, { records: snapshot, superseded: "thoracic-2027-01.2", now: NOW });
   assert.deepEqual([action.can, action.kind], [false, "superseded"]);
-  assert.match(action.why, /now publishes thoracic-2027-01\.2/);
+  assert.equal(action.why, "This listing has changed. Check Thoracic Center A for current slots.");
 });
 
 test("a slot request is refused before any preview when the center's live records are newer or expired, and says which", () => {

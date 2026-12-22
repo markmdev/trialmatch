@@ -1,4 +1,4 @@
-import { RECEIPT_SCHEMA, REQUEST_ACTION, REQUEST_SCHEMA, findCohort, requestBlock } from "../tm/offer.js";
+import { RECEIPT_SCHEMA, REQUEST_ACTION, REQUEST_SCHEMA, changedListing, findCohort, requestBlock } from "../tm/offer.js";
 
 const CALLERS = JSON.parse(document.querySelector("meta[name=trialmatch-callers]")?.content ?? "[]");
 const FIELDS = ["offer_id", "offer_version", "slot_id", "request_nonce"];
@@ -61,7 +61,7 @@ const recorded = (record) => [["Receipt", record.receipt_id], ["Received", time(
 const NOT_SENT = {
   unknown: () => "This site publishes no such cohort.",
   expired: ({ recs }) => `This site's offers expired on ${day(recs.valid_until)}.`,
-  superseded: ({ recs, args }) => `This offer is version ${args.offer_version}; the site now publishes ${recs.records_version}. Refresh the offer first.`,
+  superseded: ({ recs }) => changedListing(recs.center),
   "no-requests": () => "This study does not take requests here.",
   "not-open": ({ cohort }) => `${cohort.label} is ${cohort.status} at this site.`,
   "slot-changed": () => "That slot is no longer published.",

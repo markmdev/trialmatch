@@ -91,5 +91,5 @@ test("after the records expire, offers are refused, slot requests are refused wi
 test("a center that republishes a newer version makes an older prepared offer refusable before any window opens", () => {
   const recs = records("thoracic");
   const [offer] = offersFrom(recs, new Date(JUDGING[0][0]));
-  assert.match(requestProblem(offer, { ...recs, records_version: `${recs.records_version}-next` }, new Date(JUDGING[0][0])), /version/);
+  assert.match(requestProblem(offer, { ...recs, records_version: `${recs.records_version}-next` }, new Date(JUDGING[0][0])), /This listing has changed.*current slots/);
 });
